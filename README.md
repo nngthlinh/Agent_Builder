@@ -4,17 +4,15 @@
 
 Người dùng mô tả một nhu cầu. Các agent được tạo bằng Agent Builder sẽ xác định agent mục tiêu cần làm gì, cần công cụ và dữ liệu nào, tổ chức vòng lặp thực thi ra sao, và cần kiểm chứng những gì trước khi triển khai. Kết quả là một bản thiết kế có cấu trúc, đi kèm các công việc triển khai và tiêu chí nghiệm thu.
 
-README này mô tả bức tranh kiến trúc và các nguyên lý định hướng việc xây dựng hệ thống. Jupyter/Colab notebook dự kiến sẽ là môi trường thực thi để kiểm chứng bức tranh đó.
+README này mô tả bức tranh kiến trúc và các nguyên lý định hướng việc xây dựng hệ thống. Jupyter/Colab notebook dự kiến sẽ là môi trường thực thi để kiểm chứng.
 
 > **Trạng thái hiện tại:** dự án ở giai đoạn thiết kế. Thư mục `Agent_Builder/` mới có file giữ chỗ `.gitkeep`; chưa có runtime Python, agent, notebook hay bộ kiểm thử chạy được. Các thành phần, giao diện và ví dụ bên dưới là thiết kế đề xuất, chưa phải tính năng đã triển khai.
 
 ## 1. Bài toán cần giải quyết
 
-Một yêu cầu như “tạo agent hỗ trợ nghiên cứu tài liệu” còn thiếu nhiều quyết định kỹ thuật: nguồn tài liệu, cách truy xuất, quyền truy cập, công cụ, bộ nhớ, tiêu chí trả lời và điều kiện dừng. Trước khi viết code, cần biến yêu cầu đó thành một thiết kế đủ rõ để triển khai và đánh giá.
+Agent Builder hướng tới việc cung cấp nền móng tái sử dụng cho quá trình đưa ra quyết định kĩ thuật. Các agent thiết kế sử dụng công cụ để đọc thông tin về baseline, nhận diện những phần còn thiếu, đề xuất kiến trúc và lập kế hoạch có bằng chứng hỗ trợ.
 
-Agent Builder hướng tới việc cung cấp nền móng tái sử dụng cho quá trình này. Các agent thiết kế sử dụng công cụ để đọc thông tin về baseline, nhận diện những phần còn thiếu, đề xuất kiến trúc và lập kế hoạch có bằng chứng hỗ trợ.
-
-Phạm vi đầu tiên là **thiết kế agent và xác định công việc cần làm**. Sinh code, chạy thử agent mục tiêu và tự động sửa lỗi là các bước mở rộng sau khi luồng thiết kế được kiểm chứng. Việc xuất ra một bản thiết kế không đồng nghĩa đã tạo được một agent hoạt động.
+Phạm vi đầu tiên là **thiết kế agent và xác định công việc cần làm**. Sinh code, chạy thử agent mục tiêu và tự động sửa lỗi là các bước mở rộng sau khi luồng thiết kế được kiểm chứng. Việc xuất ra một bản thiết kế không đồng nghĩa đã tạo được một agent hoạt động. *Ứng dụng quy tắc của Humans in the Loops và quy tắc 7-5 để xác định khi nào cần sự kiểm duyệt của user về sản phẩm được tạo ra.*
 
 ## 2. Ba tầng của hệ thống
 

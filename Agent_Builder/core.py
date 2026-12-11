@@ -1,0 +1,419 @@
+"""Core GAME framework building blocks for Agent Builder.
+
+Implements the Goal, Action, Memory, Environment (GAME) architecture,
+decorator-based tool registration (`@tool_register(tags=[...])`),
+dependency-injecting `PythonEnvironment`, `Persona` abstraction, and a
+sealed `StaticAgentRegistry` that forbids runtime agent creation.
+"""
+
+from __future__ import annotations
+
+import inspect
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, get_type_hints
+
+# Global tool registries populated by @tool_register / @register_tool
+TOOLS: Dict[str, Dict[str, Any]] = {}
+TOOLS_BY_TAG: Dict[str, List[str]] = {}
+
+
+def _get_json_type(py_type: Any) -> str:
+    """Map basic Python types to JSON Schema type strings."""
+    mapping = {
+        str: "string",
+        int: "integer",
+        float: "number",
+        bool: "boolean",
+        list: "array",
+        dict: "object",
+    }
+    return mapping.get(py_type, "string")
+
+
+def get_tool_metadata(
+    func: Callable[..., Any],
+    tool_name: Optional[str] = None,
+    description: Optional[str] = None,
+    parameters_override: Optional[Dict[str, Any]] = None,
+    terminal: bool = False,
+    tags: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Extract tool metadata while hiding injected dependencies (`action_context`, `_...`)."""
+    resolved_name = tool_name or func.__name__
+    resolved_desc = description or (
+        func.__doc__.strip() if func.__doc__ else "No description provided."
+    )
+
+    if parameters_override is None:
+        signature = inspect.signature(func)
+        try:
+            type_hints = get_type_hints(func)
+        except Exception:
+            type_hints = {}
+
+        args_schema: Dict[str, Any] = {
+            "type": "object",
+            "properties": {},
+            "required": [],
+        }
+
+        for param_name, param in signature.parameters.items():
+            # Hide runtime-injected parameters from the LLM tool schema
+            if param_name in ("action_context", "action_agent") or param_name.startswith("_"):
+                continue
+
+            param_type = type_hints.get(param_name, str)
+            args_schema["properties"][param_name] = {
+                "type": _get_json_type(param_type)
+            }
+            if param.default is inspect.Parameter.empty:
+                args_schema["required"].append(param_name)
+    else:
+        args_schema = parameters_override
+
+    return {
+        "tool_name": resolved_name,
+        "description": resolved_desc,
+        "parameters": args_schema,
+        "function": func,
+        "terminal": terminal,
+        "tags": list(tags or []),
+    }
+
+
+def register_tool(
+    tool_name: Optional[str] = None,
+    description: Optional[str] = None,
+    parameters_override: Optional[Dict[str, Any]] = None,
+    terminal: bool = False,
+    tags: Optional[List[str]] = None,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Register a Python function as a tagged agent tool."""
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        metadata = get_tool_metadata(
+            func=func,
+            tool_name=tool_name,
+            description=description,
+            parameters_override=parameters_override,
+            terminal=terminal,
+            tags=tags,
+        )
+        name = metadata["tool_name"]
+        TOOLS[name] = {
+            "description": metadata["description"],
+            "parameters": metadata["parameters"],
+            "function": metadata["function"],
+            "terminal": metadata["terminal"],
+            "tags": metadata["tags"],
+        }
+        for tag in metadata["tags"]:
+            TOOLS_BY_TAG.setdefault(tag, [])
+            if name not in TOOLS_BY_TAG[tag]:
+                TOOLS_BY_TAG[tag].append(name)
+        return func
+
+    return decorator
+
+
+# Alias matching the requested @tool_register(tags=[...]) syntax
+tool_register = register_tool
+
+
+@dataclass(frozen=True)
+class Goal:
+    """Represents a prioritized objective for an agent."""
+
+    priority: int
+    name: str
+    description: str
+
+
+@dataclass(frozen=True)
+class Persona:
+    """Explicit expert persona attached to an agent as a modular building block."""
+
+    role: str
+    expertise: str
+    communication_style: str
+    constraints: List[str] = field(default_factory=list)
+
+    def to_system_block(self) -> str:
+        """Render the persona into a concise, token-efficient system instruction."""
+        constraint_lines = "\n".join(f"- {c}" for c in self.constraints)
+        return (
+            f"Role: {self.role}\n"
+            f"Expertise: {self.expertise}\n"
+            f"Style: {self.communication_style}\n"
+            f"Constraints:\n{constraint_lines}"
+        ).strip()
+
+
+@dataclass
+class Action:
+    """Executable tool binding exposed to an agent."""
+
+    name: str
+    function: Callable[..., Any]
+    description: str
+    parameters: Dict[str, Any]
+    terminal: bool = False
+    tags: List[str] = field(default_factory=list)
+
+    def execute(self, **kwargs: Any) -> Any:
+        return self.function(**kwargs)
+
+
+class ActionRegistry:
+    """Curated set of actions filtered by tool tags or explicit names."""
+
+    def __init__(
+        self,
+        tags: Optional[List[str]] = None,
+        tool_names: Optional[List[str]] = None,
+    ) -> None:
+        self._actions: Dict[str, Action] = {}
+        if tags or tool_names:
+            self.load_from_global(tags=tags, tool_names=tool_names)
+
+    def load_from_global(
+        self,
+        tags: Optional[List[str]] = None,
+        tool_names: Optional[List[str]] = None,
+    ) -> None:
+        selected: set[str] = set(tool_names or [])
+        for tag in tags or []:
+            selected.update(TOOLS_BY_TAG.get(tag, []))
+
+        for name in sorted(selected):
+            meta = TOOLS.get(name)
+            if meta is None:
+                continue
+            self._actions[name] = Action(
+                name=name,
+                function=meta["function"],
+                description=meta["description"],
+                parameters=meta["parameters"],
+                terminal=meta["terminal"],
+                tags=list(meta["tags"]),
+            )
+
+    def register(self, action: Action) -> None:
+        self._actions[action.name] = action
+
+    def get_action(self, name: str) -> Optional[Action]:
+        return self._actions.get(name)
+
+    def get_actions(self) -> List[Action]:
+        return list(self._actions.values())
+
+
+class Memory:
+    """Stores conversation/execution items for a single agent run."""
+
+    def __init__(self) -> None:
+        self.items: List[Dict[str, Any]] = []
+
+    def add_memory(self, item: Dict[str, Any]) -> None:
+        self.items.append(item)
+
+    def get_memories(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
+        if limit is None:
+            return list(self.items)
+        return self.items[-limit:]
+
+
+class ActionContext:
+    """Runtime dependency container passed selectively to tools."""
+
+    def __init__(self, properties: Optional[Dict[str, Any]] = None) -> None:
+        self.properties: Dict[str, Any] = dict(properties or {})
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.properties.get(key, default)
+
+    def get_agent_registry(self) -> Optional["StaticAgentRegistry"]:
+        return self.properties.get("agent_registry")
+
+
+class Environment:
+    """Base execution environment boundary for an agent."""
+
+    def __init__(self, name: str = "default", allowed_scopes: Optional[List[str]] = None) -> None:
+        self.name = name
+        self.allowed_scopes = list(allowed_scopes or [])
+
+    def execute_action(
+        self,
+        agent: "Agent",
+        action_context: ActionContext,
+        action: Action,
+        args: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        raise NotImplementedError
+
+
+def _has_named_parameter(func: Callable[..., Any], param_name: str) -> bool:
+    return param_name in inspect.signature(func).parameters
+
+
+class PythonEnvironment(Environment):
+    """Environment that performs automatic dependency injection for tools."""
+
+    def format_result(self, result: Any) -> Dict[str, Any]:
+        return {"tool_executed": True, "environment": self.name, "result": result}
+
+    def execute_action(
+        self,
+        agent: "Agent",
+        action_context: ActionContext,
+        action: Action,
+        args: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        try:
+            args_copy = dict(args)
+            if _has_named_parameter(action.function, "action_context"):
+                args_copy["action_context"] = action_context
+
+            for key, value in action_context.properties.items():
+                injected_name = f"_{key}"
+                if _has_named_parameter(action.function, injected_name):
+                    args_copy[injected_name] = value
+
+            result = action.execute(**args_copy)
+            return self.format_result(result)
+        except Exception as exc:
+            return {
+                "tool_executed": False,
+                "environment": self.name,
+                "error": str(exc),
+            }
+
+
+class StaticAgentRegistry:
+    """Fixed registry of pre-built agents.
+
+    Once sealed, no agent can register or spawn new agents at runtime.
+    """
+
+    def __init__(self) -> None:
+        self._agents: Dict[str, "Agent"] = {}
+        self._sealed: bool = False
+
+    def register_agent(self, name: str, agent: "Agent") -> None:
+        if self._sealed:
+            raise RuntimeError(
+                "StaticAgentRegistry is sealed: runtime agent creation is forbidden."
+            )
+        self._agents[name] = agent
+
+    def seal(self) -> None:
+        """Freeze the registry so no new agents can be added during execution."""
+        self._sealed = True
+
+    @property
+    def is_sealed(self) -> bool:
+        return self._sealed
+
+    def get_agent(self, name: str) -> Optional["Agent"]:
+        return self._agents.get(name)
+
+    def list_agents(self) -> List[str]:
+        return sorted(self._agents.keys())
+
+
+class Agent:
+    """GAME-based expert agent with an explicit Persona and bounded Environment."""
+
+    def __init__(
+        self,
+        name: str,
+        persona: Persona,
+        goals: List[Goal],
+        action_registry: ActionRegistry,
+        environment: Environment,
+        generate_response: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+    ) -> None:
+        self.name = name
+        self.persona = persona
+        self.goals = sorted(goals, key=lambda g: g.priority)
+        self.action_registry = action_registry
+        self.environment = environment
+        self.generate_response = generate_response
+
+    def build_prompt_context(self, user_input: str, memory: Memory) -> Dict[str, Any]:
+        """Construct structured GAME context for the model or caller."""
+        return {
+            "agent": self.name,
+            "environment": self.environment.name,
+            "persona": self.persona.to_system_block(),
+            "goals": [
+                {"priority": g.priority, "name": g.name, "description": g.description}
+                for g in self.goals
+            ],
+            "available_tools": [
+                {
+                    "name": a.name,
+                    "description": a.description,
+                    "parameters": a.parameters,
+                    "terminal": a.terminal,
+                }
+                for a in self.action_registry.get_actions()
+            ],
+            "memory": memory.get_memories(),
+            "user_input": user_input,
+        }
+
+    def run(
+        self,
+        user_input: str,
+        memory: Optional[Memory] = None,
+        action_context_props: Optional[Dict[str, Any]] = None,
+        max_iterations: int = 8,
+    ) -> Memory:
+        """Execute the bounded agent loop."""
+        active_memory = memory or Memory()
+        active_memory.add_memory({"type": "user", "content": user_input})
+
+        if self.generate_response is None:
+            raise RuntimeError(
+                f"Agent '{self.name}' has no `generate_response` LLM adapter configured."
+            )
+
+        context = ActionContext(action_context_props)
+
+        for _ in range(max_iterations):
+            prompt_payload = self.build_prompt_context(user_input, active_memory)
+            decision = self.generate_response(prompt_payload)
+
+            tool_name = decision.get("tool")
+            tool_args = decision.get("args", {})
+
+            if not tool_name:
+                active_memory.add_memory(
+                    {"type": "assistant", "content": decision.get("content", "")}
+                )
+                break
+
+            action = self.action_registry.get_action(tool_name)
+            if action is None:
+                active_memory.add_memory(
+                    {
+                        "type": "error",
+                        "content": f"Tool '{tool_name}' is not allowed for agent '{self.name}'.",
+                    }
+                )
+                continue
+
+            result = self.environment.execute_action(self, context, action, tool_args)
+            active_memory.add_memory(
+                {
+                    "type": "tool_result",
+                    "tool": tool_name,
+                    "content": result,
+                }
+            )
+            if action.terminal:
+                break
+
+        return active_memory

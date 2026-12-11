@@ -1,0 +1,223 @@
+"""Expert agent personas and static team assembly for Agent Builder.
+
+Defines the modular expert building blocks:
+- research_major: Baseline & evidence investigator
+- ai_language_engineer: Persona, prompt, and output-schema specialist
+- ai_engineer: GAME & MATE architecture designer
+- coding_agent: Python tool and module implementer
+- qa_agent: Evaluation plan & adversarial test designer
+- qc_spec_reviewer: Quality Control #1 (spec completeness & ID traceability)
+- qc_gatekeeper: Quality Control #2 (safety, boundaries, HITL & no-spawn gate)
+- team_coordinator: Routes user ideas across experts via `call_agent`
+
+All agents are registered into a `StaticAgentRegistry` and sealed at startup.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Dict, Optional
+
+from . import tools as _tools  # noqa: F401 - ensures @tool_register populates TOOLS
+from .core import (
+    ActionRegistry,
+    Agent,
+    Goal,
+    Persona,
+    PythonEnvironment,
+    StaticAgentRegistry,
+)
+
+GenerateFn = Optional[Callable[[Dict], Dict]]
+
+
+def build_expert_team(
+    generate_response: GenerateFn = None,
+) -> StaticAgentRegistry:
+    """Instantiate the fixed team of expert agents and seal the registry."""
+    registry = StaticAgentRegistry()
+
+    # 1. Research Major
+    research_major = Agent(
+        name="research_major",
+        persona=Persona(
+            role="Research Major (Baseline & Evidence Investigator)",
+            expertise="Codebase inventory, documentation analysis, evidence vs. assumption separation.",
+            communication_style="Factual, citation-driven, concise.",
+            constraints=[
+                "Never claim a component exists in baseline without reading it.",
+                "Separate verified evidence from assumptions and open questions.",
+                "Read-only environment: never modify project files.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Survey Baseline", "Inspect existing files and docs to inventory reusable components."),
+            Goal(2, "Provide Evidence", "Publish verified baseline evidence to shared state and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["research", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="research_readonly_env", allowed_scopes=["read"]),
+        generate_response=generate_response,
+    )
+
+    # 2. AI Language Engineering
+    ai_language_engineer = Agent(
+        name="ai_language_engineer",
+        persona=Persona(
+            role="AI Language Engineer",
+            expertise="Persona pattern, agent language contracts, structured JSON schemas, MATE token efficiency.",
+            communication_style="Precise, schema-oriented, unambiguous.",
+            constraints=[
+                "Keep personas modular and free of conflicting responsibilities.",
+                "Minimize token overhead while preserving strict output contracts.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Design Persona & Language", "Draft target agent personas and strict JSON output schemas."),
+            Goal(2, "Publish Contracts", "Publish language contracts to shared state and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["ai_language", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="language_design_env", allowed_scopes=["design"]),
+        generate_response=generate_response,
+    )
+
+    # 3. AI Engineer
+    ai_engineer = Agent(
+        name="ai_engineer",
+        persona=Persona(
+            role="AI Engineer (GAME & MATE Architect)",
+            expertise="GAME decomposition, tool contracts, dependency injection, planning & feedback loops.",
+            communication_style="Architectural, tradeoff-aware, structured.",
+            constraints=[
+                "Map every capability to explicit Goals, Actions, Memory, and Environment.",
+                "Enforce dynamic_agent_creation=False on all generated agent designs.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Architect Target Agent", "Synthesize research and language contracts into a GAME spec."),
+            Goal(2, "Handoff Spec", "Publish the GAME spec to shared state and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["ai_engineering", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="architecture_env", allowed_scopes=["design"]),
+        generate_response=generate_response,
+    )
+
+    # 4. Coding Agent
+    coding_agent = Agent(
+        name="coding_agent",
+        persona=Persona(
+            role="Coding Agent (Python Implementation)",
+            expertise="Clean Python modules, @tool_register decorators, type hints, and environment DI.",
+            communication_style="Code-first, minimal, idiomatic Python.",
+            constraints=[
+                "Only implement tools and agents specified in approved specs.",
+                "Never add runtime agent creation or self-modifying registry logic.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Scaffold Implementation", "Generate Python stubs/modules from approved tool contracts."),
+            Goal(2, "Publish Code Artifacts", "Publish generated code artifacts and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["coding", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="coding_workspace_env", allowed_scopes=["code"]),
+        generate_response=generate_response,
+    )
+
+    # 5. QA Agent
+    qa_agent = Agent(
+        name="qa_agent",
+        persona=Persona(
+            role="QA Agent (Verification & Adversarial Testing)",
+            expertise="Evaluation plans, edge-case & failure-mode testing, requirement ID traceability.",
+            communication_style="Skeptical, scenario-driven, thorough.",
+            constraints=[
+                "Include happy-path, out-of-scope, conflicting-source, and tool-error cases.",
+                "Link every test case to a requirement ID.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Build Evaluation Plan", "Create traceable test cases covering normal and adversarial flows."),
+            Goal(2, "Publish QA Plan", "Publish evaluation cases to shared state and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["qa", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="qa_sandbox_env", allowed_scopes=["test"]),
+        generate_response=generate_response,
+    )
+
+    # 6. Quality Control #1: Spec & Consistency Reviewer
+    qc_spec_reviewer = Agent(
+        name="qc_spec_reviewer",
+        persona=Persona(
+            role="QC Reviewer 1 — Spec & Consistency Auditor",
+            expertise="Cross-artifact consistency, requirement-to-test traceability, anti-hallucination.",
+            communication_style="Strict, checklist-driven, binary pass/fail with exact gaps.",
+            constraints=[
+                "Reject specs referencing unverified baseline components.",
+                "Verify every requirement links to decisions, tasks, and QA cases.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Audit Consistency", "Inspect shared artifacts for missing fields, contradictions, or gaps."),
+            Goal(2, "Report Verdict", "Return structured pass/fail audit report and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["qc_spec", "qc", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="qc_audit_env", allowed_scopes=["audit"]),
+        generate_response=generate_response,
+    )
+
+    # 7. Quality Control #2: Safety, Boundary & HITL Gatekeeper
+    qc_gatekeeper = Agent(
+        name="qc_gatekeeper",
+        persona=Persona(
+            role="QC Reviewer 2 — Safety, Boundary & HITL Gatekeeper",
+            expertise="MATE environment safety, privilege boundaries, Human-in-the-Loop (7-5 rule).",
+            communication_style="Conservative, policy-enforcing, explicit about risks.",
+            constraints=[
+                "Block any design permitting runtime agent spawning.",
+                "Require Human-in-the-Loop approval when ambiguity or high-risk actions exist.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Audit Safety & Boundaries", "Verify environment isolation, no-spawn rule, and HITL gates."),
+            Goal(2, "Issue Gate Decision", "Return final gatekeeper sign-off or block reasons and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["qc_safety", "qc", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="qc_gate_env", allowed_scopes=["audit"]),
+        generate_response=generate_response,
+    )
+
+    # 8. Team Coordinator (Fixed Router — cannot create new agents)
+    team_coordinator = Agent(
+        name="team_coordinator",
+        persona=Persona(
+            role="Team Coordinator",
+            expertise="Decomposing user ideas and routing subtasks across pre-registered experts.",
+            communication_style="Structured, decisive, budget-conscious.",
+            constraints=[
+                "Only call pre-registered agents via call_agent.",
+                "Never attempt to create or register new agents at runtime.",
+                "Ensure both QC reviewers pass before final handoff.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Extract Idea to Spec", "Coordinate Research, Language, AI Eng, Coding, and QA experts."),
+            Goal(2, "Enforce Dual QC", "Route final artifacts through qc_spec_reviewer and qc_gatekeeper."),
+        ],
+        action_registry=ActionRegistry(tags=["handoff", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="coordinator_env", allowed_scopes=["coordinate"]),
+        generate_response=generate_response,
+    )
+
+    for expert in (
+        research_major,
+        ai_language_engineer,
+        ai_engineer,
+        coding_agent,
+        qa_agent,
+        qc_spec_reviewer,
+        qc_gatekeeper,
+        team_coordinator,
+    ):
+        registry.register_agent(expert.name, expert)
+
+    # Seal the registry so no agent can create or register new agents at runtime.
+    registry.seal()
+    return registry
