@@ -7,9 +7,15 @@ receives only the exact tool subset matching its role and environment boundary.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
-from .core import ActionContext, Memory, tool_register
+from .core import (
+    DEFAULT_TIMEOUT_SECONDS,
+    MAX_ITERATIONS_CEILING,
+    ActionContext,
+    Memory,
+    tool_register,
+)
 
 # ---------------------------------------------------------------------------
 # Controlled Cross-Environment Communication
@@ -54,10 +60,14 @@ def call_agent(
             action_context_props={
                 "shared_state": action_context.get("shared_state", {}),
                 "workspace_root": action_context.get("workspace_root"),
+                "generated_output_dir": action_context.get("generated_output_dir", "generated_agents"),
+                "hitl_callback": action_context.get("hitl_callback"),
                 "handoff_depth": _handoff_depth + 1,
                 "max_handoff_depth": _max_handoff_depth,
                 # Intentionally omit agent_registry by default to prevent unbounded chains.
             },
+            max_iterations=MAX_ITERATIONS_CEILING,
+            timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
         )
         memories = result_memory.get_memories()
         last_item = memories[-1] if memories else {"content": "No output produced."}
@@ -202,6 +212,44 @@ def design_game_spec(
 # ---------------------------------------------------------------------------
 
 
+@tool_register(tags=["coordination", "hitl"])
+def request_hitl_confirmation(
+    action_context: ActionContext,
+    gate_name: str,
+    summary: str,
+    items_to_confirm: List[str],
+    _shared_state: Dict[str, Any],
+    _hitl_callback: Optional[Callable[[str, str, List[str]], Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Pause at a Human-in-the-Loop gate (`post_research_agents` or `pre_coding_loops`).
+
+    No final sign-off gate is used: the user inspects the generated .py files directly.
+    """
+    allowed_gates = {"post_research_agents", "pre_coding_loops"}
+    if gate_name not in allowed_gates:
+        return {
+            "approved": False,
+            "error": f"Unknown HITL gate '{gate_name}'. Allowed: {sorted(allowed_gates)}",
+        }
+
+    if _hitl_callback is not None:
+        decision = _hitl_callback(gate_name, summary, items_to_confirm)
+    else:
+        print(f"\n=== HITL GATE: {gate_name} ===")
+        print(summary)
+        for idx, item in enumerate(items_to_confirm, 1):
+            print(f"  {idx}. {item}")
+        answer = input("Approve to proceed? [y/N]: ").strip().lower()
+        decision = {
+            "approved": answer in ("y", "yes"),
+            "notes": "" if answer in ("y", "yes") else "Rejected by user",
+        }
+
+    approvals = _shared_state.setdefault("hitl_approvals", {})
+    approvals[gate_name] = decision
+    return {"gate_name": gate_name, **decision}
+
+
 @tool_register(tags=["coding"])
 def scaffold_tool_stub(
     function_name: str,
@@ -216,6 +264,68 @@ def scaffold_tool_stub(
         f'    """{docstring}"""\n'
         f"    raise NotImplementedError\n"
     )
+
+
+def _resolve_generated_py_path(
+    relative_path: str,
+    workspace_root: str,
+    generated_output_dir: str,
+) -> Path:
+    base = Path(workspace_root).resolve()
+    out_root = (base / generated_output_dir).resolve()
+    if not str(out_root).startswith(str(base)):
+        raise ValueError("generated_output_dir must stay inside workspace_root.")
+
+    target = (out_root / relative_path).resolve()
+    if not str(target).startswith(str(out_root)):
+        raise ValueError("Write/read outside generated_output_dir is forbidden.")
+    if target.suffix != ".py":
+        raise ValueError("Only .py files may be written/read by coding_agent.")
+    return target
+
+
+@tool_register(tags=["coding"])
+def write_generated_py_file(
+    action_context: ActionContext,
+    relative_path: str,
+    content: str,
+    _workspace_root: str = ".",
+    _generated_output_dir: str = "generated_agents",
+) -> Dict[str, Any]:
+    """Write a target agent .py file into `generated_agents/` for future refinement.
+
+    Forbidden from modifying `Agent_Builder/` or building/running the final product.
+    """
+    target = _resolve_generated_py_path(
+        relative_path=relative_path,
+        workspace_root=_workspace_root,
+        generated_output_dir=_generated_output_dir,
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return {
+        "written": True,
+        "path": str(target),
+        "bytes": len(content.encode("utf-8")),
+    }
+
+
+@tool_register(tags=["coding"])
+def read_generated_py_file(
+    action_context: ActionContext,
+    relative_path: str,
+    _workspace_root: str = ".",
+    _generated_output_dir: str = "generated_agents",
+) -> str:
+    """Read an existing .py file inside `generated_agents/` for iterative refinement."""
+    target = _resolve_generated_py_path(
+        relative_path=relative_path,
+        workspace_root=_workspace_root,
+        generated_output_dir=_generated_output_dir,
+    )
+    if not target.is_file():
+        return f"Error: File '{relative_path}' not found in '{_generated_output_dir}'."
+    return target.read_text(encoding="utf-8", errors="replace")
 
 
 # ---------------------------------------------------------------------------
@@ -261,18 +371,29 @@ def audit_spec_consistency(
 
 @tool_register(tags=["qc_safety"])
 def audit_safety_and_hitl(
+    action_context: ActionContext,
     spec_payload: Dict[str, Any],
-    require_human_approval: bool = True,
+    _shared_state: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Verify environment safety, no runtime agent spawning, and HITL gate."""
+    """Verify environment safety, no runtime agent spawning, and the 2 HITL gates.
+
+    Gate 1 (`post_research_agents`): user confirms which agents to build.
+    Gate 2 (`pre_coding_loops`): user confirms AI agent loops before coding_agent runs.
+    Final user sign-off is NOT required; the user inspects the .py files directly.
+    """
     spawning_allowed = bool(spec_payload.get("dynamic_agent_creation", False))
     has_boundary = bool(spec_payload.get("environment_boundary"))
-    passed = (not spawning_allowed) and has_boundary
+    approvals = _shared_state.get("hitl_approvals", {})
+    gate1_ok = bool(approvals.get("post_research_agents", {}).get("approved", False))
+    gate2_ok = bool(approvals.get("pre_coding_loops", {}).get("approved", False))
+    passed = (not spawning_allowed) and has_boundary and gate1_ok and gate2_ok
     return {
         "passed": passed,
         "dynamic_agent_creation_blocked": not spawning_allowed,
         "has_environment_boundary": has_boundary,
-        "human_in_the_loop_required": require_human_approval,
+        "gate1_post_research_agents_approved": gate1_ok,
+        "gate2_pre_coding_loops_approved": gate2_ok,
+        "final_signoff_required": False,
     }
 
 

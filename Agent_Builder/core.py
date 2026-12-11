@@ -9,8 +9,12 @@ sealed `StaticAgentRegistry` that forbids runtime agent creation.
 from __future__ import annotations
 
 import inspect
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, get_type_hints
+
+MAX_ITERATIONS_CEILING = 50
+DEFAULT_TIMEOUT_SECONDS = 600.0
 
 # Global tool registries populated by @tool_register / @register_tool
 TOOLS: Dict[str, Dict[str, Any]] = {}
@@ -369,9 +373,10 @@ class Agent:
         user_input: str,
         memory: Optional[Memory] = None,
         action_context_props: Optional[Dict[str, Any]] = None,
-        max_iterations: int = 8,
+        max_iterations: int = MAX_ITERATIONS_CEILING,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     ) -> Memory:
-        """Execute the bounded agent loop."""
+        """Execute the bounded agent loop within hard iteration (50) and timeout (600s) ceilings."""
         active_memory = memory or Memory()
         active_memory.add_memory({"type": "user", "content": user_input})
 
@@ -380,9 +385,25 @@ class Agent:
                 f"Agent '{self.name}' has no `generate_response` LLM adapter configured."
             )
 
+        effective_max_iters = min(max(1, max_iterations), MAX_ITERATIONS_CEILING)
+        effective_timeout = min(max(1.0, float(timeout_seconds)), DEFAULT_TIMEOUT_SECONDS)
+        deadline = time.monotonic() + effective_timeout
         context = ActionContext(action_context_props)
+        completed_cleanly = False
 
-        for _ in range(max_iterations):
+        for iteration in range(1, effective_max_iters + 1):
+            if time.monotonic() >= deadline:
+                active_memory.add_memory(
+                    {
+                        "type": "status",
+                        "status": "timeout",
+                        "iteration": iteration - 1,
+                        "content": f"Stopped: timeout ceiling ({effective_timeout}s) reached. Partial result returned.",
+                    }
+                )
+                completed_cleanly = True
+                break
+
             prompt_payload = self.build_prompt_context(user_input, active_memory)
             decision = self.generate_response(prompt_payload)
 
@@ -393,6 +414,7 @@ class Agent:
                 active_memory.add_memory(
                     {"type": "assistant", "content": decision.get("content", "")}
                 )
+                completed_cleanly = True
                 break
 
             action = self.action_registry.get_action(tool_name)
@@ -414,6 +436,17 @@ class Agent:
                 }
             )
             if action.terminal:
+                completed_cleanly = True
                 break
+
+        if not completed_cleanly:
+            active_memory.add_memory(
+                {
+                    "type": "status",
+                    "status": "max_iterations",
+                    "iteration": effective_max_iters,
+                    "content": f"Stopped: max_iterations ceiling ({effective_max_iters}) reached. Partial result returned.",
+                }
+            )
 
         return active_memory

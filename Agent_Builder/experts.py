@@ -108,16 +108,17 @@ def build_expert_team(
             expertise="Clean Python modules, @tool_register decorators, type hints, and environment DI.",
             communication_style="Code-first, minimal, idiomatic Python.",
             constraints=[
-                "Only implement tools and agents specified in approved specs.",
+                "Only write .py files inside the designated `generated_agents/` directory.",
+                "Never modify `Agent_Builder/` or auto-build/execute the final product in this session.",
                 "Never add runtime agent creation or self-modifying registry logic.",
             ],
         ),
         goals=[
-            Goal(1, "Scaffold Implementation", "Generate Python stubs/modules from approved tool contracts."),
-            Goal(2, "Publish Code Artifacts", "Publish generated code artifacts and terminate."),
+            Goal(1, "Write Target .py Files", "Write/refine target agent .py files in `generated_agents/` from approved specs."),
+            Goal(2, "Publish Code Artifacts", "Publish generated file paths to shared state and terminate."),
         ],
         action_registry=ActionRegistry(tags=["coding", "shared_state", "terminal"]),
-        environment=PythonEnvironment(name="coding_workspace_env", allowed_scopes=["code"]),
+        environment=PythonEnvironment(name="coding_workspace_env", allowed_scopes=["write_generated_py"]),
         generate_response=generate_response,
     )
 
@@ -168,16 +169,17 @@ def build_expert_team(
         name="qc_gatekeeper",
         persona=Persona(
             role="QC Reviewer 2 — Safety, Boundary & HITL Gatekeeper",
-            expertise="MATE environment safety, privilege boundaries, Human-in-the-Loop (7-5 rule).",
+            expertise="MATE environment safety, privilege boundaries, 2-gate HITL verification.",
             communication_style="Conservative, policy-enforcing, explicit about risks.",
             constraints=[
                 "Block any design permitting runtime agent spawning.",
-                "Require Human-in-the-Loop approval when ambiguity or high-risk actions exist.",
+                "Verify HITL Gate 1 (post_research_agents) and Gate 2 (pre_coding_loops) were approved.",
+                "Do not require a final user sign-off gate; the user inspects generated .py files directly.",
             ],
         ),
         goals=[
-            Goal(1, "Audit Safety & Boundaries", "Verify environment isolation, no-spawn rule, and HITL gates."),
-            Goal(2, "Issue Gate Decision", "Return final gatekeeper sign-off or block reasons and terminate."),
+            Goal(1, "Audit Safety & HITL", "Verify environment isolation, no-spawn rule, and both HITL gates."),
+            Goal(2, "Issue Gate Decision", "Return final gatekeeper audit report and terminate."),
         ],
         action_registry=ActionRegistry(tags=["qc_safety", "qc", "shared_state", "terminal"]),
         environment=PythonEnvironment(name="qc_gate_env", allowed_scopes=["audit"]),
@@ -190,18 +192,20 @@ def build_expert_team(
         persona=Persona(
             role="Team Coordinator",
             expertise="Decomposing user ideas and routing subtasks across pre-registered experts.",
-            communication_style="Structured, decisive, budget-conscious.",
+            communication_style="Structured, decisive, budget-conscious (max 50 iterations, 600s timeout).",
             constraints=[
-                "Only call pre-registered agents via call_agent.",
-                "Never attempt to create or register new agents at runtime.",
-                "Ensure both QC reviewers pass before final handoff.",
+                "Only call pre-registered agents via call_agent; never create new agents at runtime.",
+                "After research_major finishes, MUST pause at HITL Gate 1 (`post_research_agents`) to confirm which agents to build.",
+                "Before calling coding_agent, MUST pause at HITL Gate 2 (`pre_coding_loops`) to confirm AI agent loops.",
+                "No final user sign-off is needed after QC; return the generated .py paths for user inspection.",
             ],
         ),
         goals=[
-            Goal(1, "Extract Idea to Spec", "Coordinate Research, Language, AI Eng, Coding, and QA experts."),
-            Goal(2, "Enforce Dual QC", "Route final artifacts through qc_spec_reviewer and qc_gatekeeper."),
+            Goal(1, "Survey & Confirm Agents", "Run research_major, then confirm target agents at HITL Gate 1."),
+            Goal(2, "Design & Confirm Loops", "Run language/AI engineers, then confirm loops at HITL Gate 2."),
+            Goal(3, "Code, QA & Dual QC", "Run coding_agent, qa_agent, qc_spec_reviewer, and qc_gatekeeper."),
         ],
-        action_registry=ActionRegistry(tags=["handoff", "shared_state", "terminal"]),
+        action_registry=ActionRegistry(tags=["handoff", "coordination", "hitl", "shared_state", "terminal"]),
         environment=PythonEnvironment(name="coordinator_env", allowed_scopes=["coordinate"]),
         generate_response=generate_response,
     )
