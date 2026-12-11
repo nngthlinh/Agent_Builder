@@ -19,7 +19,7 @@ from .core import (
     tool_register,
 )
 from .experts import build_expert_team
-from .llm import load_colab_secret, make_litellm_responder
+from .llm import load_colab_secret, make_fcc_litellm_responder, make_litellm_responder
 
 __all__ = [
     "DEFAULT_TIMEOUT_SECONDS",
@@ -38,6 +38,7 @@ __all__ = [
     "StaticAgentRegistry",
     "build_expert_team",
     "load_colab_secret",
+    "make_fcc_litellm_responder",
     "make_litellm_responder",
     "register_tool",
     "tool_register",

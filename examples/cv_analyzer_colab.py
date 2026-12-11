@@ -2,7 +2,7 @@
 
 Usage in Google Colab:
     !pip install -q litellm
-    # Set GEMINI_API_KEY (or OPENAI_API_KEY) in Colab Secrets or os.environ
+    # Set NVIDIA_API_KEY (or NVIDIA_NIM_API_KEY) and optional OPENROUTER_API_KEY in Colab Secrets
     %run examples/cv_analyzer_colab.py
 """
 
@@ -13,16 +13,24 @@ from Agent_Builder import (
     MAX_ITERATIONS_CEILING,
     build_expert_team,
     load_colab_secret,
-    make_litellm_responder,
+    make_fcc_litellm_responder,
 )
 
 
 def main() -> None:
-    # Load key from Colab Secrets or environment (adjust for your provider)
-    load_colab_secret("GEMINI_API_KEY")
+    # Supports NVIDIA_NIM_API_KEY (or NVIDIA_API_KEY) + OPENROUTER_API_KEY fallback.
+    # - Set fcc_base_url="http://127.0.0.1:8082/v1" if your FCC server is running on port 8082.
+    # - Set fcc_base_url=None to call NVIDIA NIM / OpenRouter directly via LiteLLM.
+    if not load_colab_secret("NVIDIA_NIM_API_KEY"):
+        nvidia_key = load_colab_secret("NVIDIA_API_KEY")
+        if nvidia_key:
+            import os
+            os.environ["NVIDIA_NIM_API_KEY"] = nvidia_key
 
-    responder = make_litellm_responder(
-        model="gemini/gemini-2.5-flash",
+    responder = make_fcc_litellm_responder(
+        provider="nvidia",
+        fcc_base_url=None,
+        fallback_providers=[("openrouter", "openrouter/openai/gpt-4o-mini")],
         temperature=0.2,
     )
     registry = build_expert_team(generate_response=responder)

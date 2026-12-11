@@ -78,9 +78,11 @@ def _build_litellm_tools(available_tools: List[Dict[str, Any]]) -> List[Dict[str
 
 
 def make_litellm_responder(
-    model: str = "gemini/gemini-2.5-flash",
+    model: str = "nvidia_nim/meta/llama-3.1-70b-instruct",
     temperature: float = 0.2,
     timeout: float = 60.0,
+    api_base: Optional[str] = None,
+    api_key: Optional[str] = None,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Create a `generate_response` callable powered by `litellm.completion`."""
 
@@ -101,6 +103,10 @@ def make_litellm_responder(
             "temperature": temperature,
             "timeout": timeout,
         }
+        if api_base:
+            kwargs["api_base"] = api_base
+        if api_key:
+            kwargs["api_key"] = api_key
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
@@ -124,3 +130,78 @@ def make_litellm_responder(
         return {"content": getattr(message, "content", "") or ""}
 
     return generate_response
+
+
+def make_fcc_litellm_responder(
+    provider: str = "nvidia",
+    model: Optional[str] = None,
+    fcc_base_url: Optional[str] = "http://127.0.0.1:8082/v1",
+    fallback_providers: Optional[List[tuple[str, str]]] = None,
+    temperature: float = 0.2,
+    timeout: float = 60.0,
+) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
+    """Create a LiteLLM responder matching the Colab FCC setup (NVIDIA NIM / OpenRouter).
+
+    - If `fcc_base_url` is set (default `http://127.0.0.1:8082/v1`), routes via the local
+      FCC OpenAI-compatible server using the selected Colab Secret.
+    - If `fcc_base_url` is None, calls LiteLLM provider endpoints directly with optional
+      429/5xx fallback across `fallback_providers`.
+    """
+    secret_map = {
+        "nvidia": "NVIDIA_NIM_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+    }
+    default_models = {
+        "nvidia": "nvidia_nim/meta/llama-3.1-70b-instruct",
+        "openrouter": "openrouter/openai/gpt-4o-mini",
+    }
+
+    primary_secret = secret_map.get(provider, "NVIDIA_NIM_API_KEY")
+    primary_key = load_colab_secret(primary_secret)
+    primary_model = model or default_models.get(provider, "nvidia_nim/meta/llama-3.1-70b-instruct")
+
+    if fcc_base_url:
+        # Local FCC proxy speaks OpenAI-compatible /v1
+        fcc_model = primary_model if primary_model.startswith("openai/") else f"openai/{primary_model}"
+        return make_litellm_responder(
+            model=fcc_model,
+            temperature=temperature,
+            timeout=timeout,
+            api_base=fcc_base_url,
+            api_key=primary_key or "fcc-local",
+        )
+
+    primary_fn = make_litellm_responder(
+        model=primary_model,
+        temperature=temperature,
+        timeout=timeout,
+        api_key=primary_key,
+    )
+    fallback_fns: List[Callable[[Dict[str, Any]], Dict[str, Any]]] = []
+    for fb_provider, fb_model in fallback_providers or []:
+        fb_key = load_colab_secret(secret_map.get(fb_provider, ""))
+        if fb_key:
+            fallback_fns.append(
+                make_litellm_responder(
+                    model=fb_model,
+                    temperature=temperature,
+                    timeout=timeout,
+                    api_key=fb_key,
+                )
+            )
+
+    def generate_with_fallback(prompt_payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return primary_fn(prompt_payload)
+        except Exception as exc:
+            err_str = str(exc)
+            is_retryable = any(code in err_str for code in ("429", "500", "502", "503", "504"))
+            if is_retryable and fallback_fns:
+                for fb_fn in fallback_fns:
+                    try:
+                        return fb_fn(prompt_payload)
+                    except Exception:
+                        continue
+            raise
+
+    return generate_with_fallback
