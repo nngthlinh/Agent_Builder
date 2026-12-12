@@ -2,6 +2,7 @@
 
 Defines the modular expert building blocks:
 - research_major: Baseline & evidence investigator
+- domain_architect: Domain & expert persona discoverer (first-principles decomposition)
 - ai_language_engineer: Persona, prompt, and output-schema specialist
 - ai_engineer: GAME & MATE architecture designer
 - coding_agent: Python tool and module implementer
@@ -32,8 +33,15 @@ GenerateFn = Optional[Callable[[Dict], Dict]]
 
 def build_expert_team(
     generate_response: GenerateFn = None,
+    agent_responders: Optional[Dict[str, Callable[[Dict], Dict]]] = None,
 ) -> StaticAgentRegistry:
-    """Instantiate the fixed team of expert agents and seal the registry."""
+    """Instantiate the fixed team of expert agents and seal the registry.
+
+    Args:
+        generate_response: Default LLM responder shared by all agents.
+        agent_responders: Optional mapping of ``agent_name -> generate_response``
+            to assign different models per agent role.
+    """
     registry = StaticAgentRegistry()
 
     # 1. Research Major
@@ -55,6 +63,29 @@ def build_expert_team(
         ],
         action_registry=ActionRegistry(tags=["research", "shared_state", "terminal"]),
         environment=PythonEnvironment(name="research_readonly_env", allowed_scopes=["read"]),
+        generate_response=generate_response,
+    )
+
+    # 1b. Domain & Persona Discovery Architect
+    domain_architect = Agent(
+        name="domain_architect",
+        persona=Persona(
+            role="Domain & Persona Discovery Architect",
+            expertise="First-principles domain analysis, hidden risk identification, and expert persona discovery.",
+            communication_style="Analytical, domain-driven, non-literal.",
+            constraints=[
+                "NEVER copy or mirror user prompt bullet points 1-to-1 as agent names or tasks.",
+                "Always read baseline evidence from shared_state first, then reason from the problem domain.",
+                "Discover authentic domain expert personas—including implicit roles such as critics, anti-hallucination auditors, or synthesizers—that the user did not explicitly name.",
+                "Explain why each persona is needed, what domain failure mode it prevents, and how personas collaborate.",
+            ],
+        ),
+        goals=[
+            Goal(1, "Analyze Domain & Risks", "Read baseline evidence and identify the domain, hidden failure modes, and collaboration pattern."),
+            Goal(2, "Discover Expert Personas", "Call `propose_domain_personas`, publish `domain_personas` to shared_state, and terminate."),
+        ],
+        action_registry=ActionRegistry(tags=["domain_discovery", "shared_state", "terminal"]),
+        environment=PythonEnvironment(name="domain_discovery_env", allowed_scopes=["design"]),
         generate_response=generate_response,
     )
 
@@ -195,14 +226,15 @@ def build_expert_team(
             communication_style="Structured, decisive, budget-conscious (max 50 iterations, 600s timeout).",
             constraints=[
                 "Only call pre-registered agents via call_agent; never create new agents at runtime.",
-                "After research_major finishes, MUST pause at HITL Gate 1 (`post_research_agents`) to confirm which agents to build.",
+                "After research_major finishes, MUST call domain_architect to autonomously discover needed domain expert personas from the user's idea (do NOT mirror prompt steps 1-to-1).",
+                "After domain_architect finishes, MUST pause at HITL Gate 1 (`post_research_agents`) to confirm the discovered expert personas with the user.",
                 "Before calling coding_agent, MUST pause at HITL Gate 2 (`pre_coding_loops`) to confirm AI agent loops.",
                 "No final user sign-off is needed after QC; return the generated .py paths for user inspection.",
             ],
         ),
         goals=[
-            Goal(1, "Survey & Confirm Agents", "Run research_major, then confirm target agents at HITL Gate 1."),
-            Goal(2, "Design & Confirm Loops", "Run language/AI engineers, then confirm loops at HITL Gate 2."),
+            Goal(1, "Survey, Discover Personas & Confirm", "Run research_major, then domain_architect, then confirm discovered expert personas at HITL Gate 1."),
+            Goal(2, "Design & Confirm Loops", "Run ai_language_engineer and ai_engineer on confirmed personas, then confirm loops at HITL Gate 2."),
             Goal(3, "Code, QA & Dual QC", "Run coding_agent, qa_agent, qc_spec_reviewer, and qc_gatekeeper."),
         ],
         action_registry=ActionRegistry(tags=["handoff", "coordination", "hitl", "shared_state", "terminal"]),
@@ -210,8 +242,10 @@ def build_expert_team(
         generate_response=generate_response,
     )
 
+    overrides = agent_responders or {}
     for expert in (
         research_major,
+        domain_architect,
         ai_language_engineer,
         ai_engineer,
         coding_agent,
@@ -220,6 +254,8 @@ def build_expert_team(
         qc_gatekeeper,
         team_coordinator,
     ):
+        if expert.name in overrides:
+            expert.generate_response = overrides[expert.name]
         registry.register_agent(expert.name, expert)
 
     # Seal the registry so no agent can create or register new agents at runtime.

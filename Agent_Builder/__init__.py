@@ -19,9 +19,21 @@ from .core import (
     tool_register,
 )
 from .experts import build_expert_team
-from .llm import load_colab_secret, make_fcc_litellm_responder, make_litellm_responder
+from .llm import (
+    DEFAULT_CLAUDE_API_BASE,
+    DEFAULT_HYBRID_AGENT_MODELS,
+    DEFAULT_NVIDIA_AGENT_MODELS,
+    build_agent_responders,
+    load_colab_secret,
+    make_escalating_responder,
+    make_fcc_litellm_responder,
+    make_litellm_responder,
+)
 
 __all__ = [
+    "DEFAULT_CLAUDE_API_BASE",
+    "DEFAULT_HYBRID_AGENT_MODELS",
+    "DEFAULT_NVIDIA_AGENT_MODELS",
     "DEFAULT_TIMEOUT_SECONDS",
     "MAX_ITERATIONS_CEILING",
     "TOOLS",
@@ -36,8 +48,10 @@ __all__ = [
     "Persona",
     "PythonEnvironment",
     "StaticAgentRegistry",
+    "build_agent_responders",
     "build_expert_team",
     "load_colab_secret",
+    "make_escalating_responder",
     "make_fcc_litellm_responder",
     "make_litellm_responder",
     "register_tool",

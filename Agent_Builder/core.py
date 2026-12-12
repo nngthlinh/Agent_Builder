@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, get_type_hints
 
 MAX_ITERATIONS_CEILING = 50
-DEFAULT_TIMEOUT_SECONDS = 600.0
+DEFAULT_TIMEOUT_SECONDS = 1800.0
 
 # Global tool registries populated by @tool_register / @register_tool
 TOOLS: Dict[str, Dict[str, Any]] = {}

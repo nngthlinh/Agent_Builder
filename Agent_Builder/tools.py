@@ -145,6 +145,39 @@ def read_baseline_file(
 
 
 # ---------------------------------------------------------------------------
+# Domain & Persona Discovery Tools
+# ---------------------------------------------------------------------------
+
+
+@tool_register(tags=["domain_discovery"])
+def propose_domain_personas(
+    domain: str,
+    problem_analysis: str,
+    hidden_risks: List[str],
+    recommended_personas: List[Dict[str, Any]],
+    collaboration_pattern: str,
+) -> Dict[str, Any]:
+    """Propose domain-driven expert personas from first principles for a raw user idea.
+
+    Do NOT simply mirror user prompt bullets 1-to-1. Analyze the domain, surface
+    non-obvious failure modes (`hidden_risks`), and recommend distinct expert
+    personas (`recommended_personas`) where each item includes:
+    - `name`: snake_case identifier
+    - `expert_title`: authentic domain expert role
+    - `why_needed`: specific domain problem or risk this persona mitigates
+    - `responsibilities`: list of core duties
+    - `must_not_do`: explicit scope boundary
+    """
+    return {
+        "domain": domain,
+        "problem_analysis": problem_analysis,
+        "hidden_risks": hidden_risks,
+        "recommended_personas": recommended_personas,
+        "collaboration_pattern": collaboration_pattern,
+    }
+
+
+# ---------------------------------------------------------------------------
 # AI Language Engineering Tools
 # ---------------------------------------------------------------------------
 
@@ -231,6 +264,11 @@ def request_hitl_confirmation(
             "approved": False,
             "error": f"Unknown HITL gate '{gate_name}'. Allowed: {sorted(allowed_gates)}",
         }
+
+    if isinstance(items_to_confirm, str):
+        items_to_confirm = [line.strip() for line in items_to_confirm.splitlines() if line.strip()]
+    elif not isinstance(items_to_confirm, list):
+        items_to_confirm = [str(items_to_confirm)]
 
     if _hitl_callback is not None:
         decision = _hitl_callback(gate_name, summary, items_to_confirm)
