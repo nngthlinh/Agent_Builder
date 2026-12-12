@@ -40,21 +40,46 @@ def _build_system_prompt(prompt_payload: Dict[str, Any]) -> str:
     ).strip()
 
 
+_COMPACTABLE_READ_TOOLS = {
+    "read_baseline_file",
+    "list_baseline_files",
+    "read_shared_artifact",
+    "read_all_shared_artifacts",
+}
+
+
 def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     messages: List[Dict[str, Any]] = [
         {"role": "system", "content": _build_system_prompt(prompt_payload)}
     ]
-    for item in prompt_payload.get("memory", []):
+    memory = prompt_payload.get("memory", [])
+    tool_result_indices = [
+        idx for idx, item in enumerate(memory) if item.get("type") == "tool_result"
+    ]
+    recent_tool_cutoff = tool_result_indices[-4] if len(tool_result_indices) > 4 else -1
+
+    for idx, item in enumerate(memory):
         item_type = item.get("type")
         if item_type == "user":
             messages.append({"role": "user", "content": str(item.get("content", ""))})
         elif item_type == "assistant":
             messages.append({"role": "assistant", "content": str(item.get("content", ""))})
         elif item_type == "tool_result":
+            tool_name = item.get("tool")
+            serialized = json.dumps(item.get("content"), ensure_ascii=False)
+            if (
+                idx < recent_tool_cutoff
+                and tool_name in _COMPACTABLE_READ_TOOLS
+                and len(serialized) > 800
+            ):
+                serialized = (
+                    serialized[:400]
+                    + f"... [compacted {len(serialized)} chars from earlier turn]"
+                )
             messages.append(
                 {
                     "role": "user",
-                    "content": f"[Tool '{item.get('tool')}' result]: {json.dumps(item.get('content'), ensure_ascii=False)}",
+                    "content": f"[Tool '{tool_name}' result]: {serialized}",
                 }
             )
         elif item_type in ("error", "status"):
@@ -84,7 +109,7 @@ def _build_litellm_tools(available_tools: List[Dict[str, Any]]) -> List[Dict[str
 def make_litellm_responder(
     model: str = "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     temperature: float = 0.2,
-    timeout: float = 120.0,
+    timeout: float = 180.0,
     api_base: Optional[str] = None,
     api_key: Optional[str] = None,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
@@ -144,7 +169,7 @@ def make_fcc_litellm_responder(
     api_base: Optional[str] = None,
     fallback_providers: Optional[List[tuple[str, str]]] = None,
     temperature: float = 0.2,
-    timeout: float = 120.0,
+    timeout: float = 180.0,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Create a LiteLLM responder supporting NVIDIA NIM, Anthropic/3rd-party, and OpenRouter.
 
@@ -186,23 +211,28 @@ def make_fcc_litellm_responder(
         api_base=api_base,
         api_key=primary_key,
     )
-    fallback_fns: List[Callable[[Dict[str, Any]], Dict[str, Any]]] = []
+    fallback_fns: List[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]] = []
+    fb_timeout = min(timeout, 45.0)
     for fb_provider, fb_model in fallback_providers or []:
         fb_key = load_colab_secret(secret_map.get(fb_provider, ""))
         if fb_key:
             fallback_fns.append(
-                make_litellm_responder(
-                    model=fb_model,
-                    temperature=temperature,
-                    timeout=timeout,
-                    api_key=fb_key,
+                (
+                    fb_model,
+                    make_litellm_responder(
+                        model=fb_model,
+                        temperature=temperature,
+                        timeout=fb_timeout,
+                        api_key=fb_key,
+                    ),
                 )
             )
 
     def generate_with_fallback(prompt_payload: Dict[str, Any]) -> Dict[str, Any]:
         agent_name = prompt_payload.get("agent", "agent")
         last_exc: Optional[Exception] = None
-        for attempt in range(4):
+        max_attempts = 4
+        for attempt in range(max_attempts):
             try:
                 res = primary_fn(prompt_payload)
                 tool_name = res.get("tool") or "reply"
@@ -212,21 +242,26 @@ def make_fcc_litellm_responder(
                 last_exc = exc
                 err_str = str(exc)
                 short_err = f"{type(exc).__name__}: {err_str[:160]}"
-                is_retryable = any(code in err_str for code in ("429", "500", "502", "503", "504", "timeout", "Timeout"))
+                is_timeout = "timeout" in err_str.lower() or "timeout" in type(exc).__name__.lower()
+                is_retryable = is_timeout or any(code in err_str for code in ("429", "500", "502", "503", "504"))
                 if not is_retryable:
                     print(f"[{agent_name}] ERROR ({primary_model}): {short_err}", flush=True)
                     raise
                 if fallback_fns:
-                    print(f"[{agent_name}] {primary_model} failed ({type(exc).__name__}), trying fallback...", flush=True)
-                    for fb_fn in fallback_fns:
+                    print(f"[{agent_name}] {primary_model} failed ({type(exc).__name__}), trying {len(fallback_fns)} fallback(s)...", flush=True)
+                    for fb_model, fb_fn in fallback_fns:
                         try:
                             res = fb_fn(prompt_payload)
-                            print(f"[{agent_name}] (fallback) -> {res.get('tool') or 'reply'}", flush=True)
+                            print(f"[{agent_name}] (fallback: {fb_model}) -> {res.get('tool') or 'reply'}", flush=True)
                             return res
                         except Exception as fb_exc:
                             last_exc = fb_exc
+                            print(f"[{agent_name}] fallback ({fb_model}) failed ({type(fb_exc).__name__}: {str(fb_exc)[:120]})", flush=True)
                             continue
-                if attempt < 3:
+                # Avoid burning 10+ minutes retrying slow timeouts 4 times
+                if is_timeout and attempt >= 1:
+                    break
+                if attempt < max_attempts - 1:
                     wait_s = 10 * (attempt + 1)
                     print(f"[{agent_name}] Rate-limit/transient error ({short_err}); retrying in {wait_s}s...", flush=True)
                     time.sleep(wait_s)
@@ -277,27 +312,26 @@ def _infer_provider(model_id: str, default_provider: str) -> str:
 
 
 def _is_complex_gatekeeper_payload(prompt_payload: Dict[str, Any]) -> bool:
-    """Detect complexity signals (e.g., qc_spec_reviewer fail/contradiction or escalation flag)."""
-    text_parts: List[str] = [str(prompt_payload.get("user_input", ""))]
-    for item in prompt_payload.get("memory", []):
-        text_parts.append(json.dumps(item, ensure_ascii=False, default=str))
-    combined = "\n".join(text_parts).lower()
-    complexity_markers = (
-        '"passed": false',
-        '"status": "fail"',
-        "qc_spec_reviewer",
-        "contradict",
-        "escalate",
-        "verdict: fail",
-        "fail",
-        "rejected",
-    )
-    # Trigger escalation if qc_spec_reviewer failed/contradicted or explicit escalate is requested
-    has_spec_issue = ("fail" in combined or "contradict" in combined or "rejected" in combined) and (
-        "qc_spec" in combined or "spec" in combined or "audit" in combined
-    )
-    return has_spec_issue or any(
-        marker in combined for marker in ('"passed": false', '"status": "fail"', "escalate")
+    """Detect real failure/escalation signals without false-positives on domain prose."""
+    memory = prompt_payload.get("memory", [])
+    for item in memory:
+        item_type = item.get("type")
+        if item_type == "error":
+            return True
+        if item_type == "tool_result":
+            content = item.get("content")
+            if isinstance(content, dict) and content.get("tool_executed") is False:
+                return True
+
+    if prompt_payload.get("agent") != "qc_gatekeeper":
+        return False
+
+    mem_text = "\n".join(
+        json.dumps(item, ensure_ascii=False, default=str) for item in memory
+    ).lower()
+    return any(
+        marker in mem_text
+        for marker in ('"passed": false', '"status": "fail"', '"verdict": "fail"')
     )
 
 
@@ -305,6 +339,7 @@ def make_escalating_responder(
     default_fn: Callable[[Dict[str, Any]], Dict[str, Any]],
     escalate_fn: Callable[[Dict[str, Any]], Dict[str, Any]],
     should_escalate: Optional[Callable[[Dict[str, Any]], bool]] = None,
+    escalate_label: str = "Claude Opus 5.5",
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Wrap a default responder so complex cases escalate to a stronger model."""
     predicate = should_escalate or _is_complex_gatekeeper_payload
@@ -312,14 +347,14 @@ def make_escalating_responder(
     def respond(prompt_payload: Dict[str, Any]) -> Dict[str, Any]:
         agent_name = prompt_payload.get("agent", "agent")
         if predicate(prompt_payload):
-            print(f"[{agent_name}] Complex case detected -> escalating to Claude Opus 5.5", flush=True)
+            print(f"[{agent_name}] Complex case detected -> escalating to {escalate_label}", flush=True)
             return escalate_fn(prompt_payload)
 
         try:
             res = default_fn(prompt_payload)
         except Exception as exc:
             print(
-                f"[{agent_name}] Default model failed ({type(exc).__name__}) -> escalating to Claude Opus 5.5",
+                f"[{agent_name}] Default model failed ({type(exc).__name__}) -> escalating to {escalate_label}",
                 flush=True,
             )
             return escalate_fn(prompt_payload)
@@ -333,7 +368,7 @@ def make_escalating_responder(
             or (not tool_name and not content.strip())
         )
         if wants_escalation:
-            print(f"[{agent_name}] Default model requested escalation/empty output -> Claude Opus 5.5", flush=True)
+            print(f"[{agent_name}] Default model requested escalation/empty output -> {escalate_label}", flush=True)
             return escalate_fn(prompt_payload)
         return res
 
@@ -346,25 +381,35 @@ def build_agent_responders(
     fcc_base_url: Optional[str] = None,
     claude_api_base: str = DEFAULT_CLAUDE_API_BASE,
     fallback_providers: Optional[List[tuple[str, str]]] = None,
+    agent_fallbacks: Optional[Dict[str, List[tuple[str, str]]]] = None,
+    agent_escalations: Optional[Dict[str, str]] = None,
     temperature: float = 0.2,
-    timeout: float = 120.0,
+    timeout: float = 180.0,
     gatekeeper_escalation_model: Optional[str] = "anthropic/nghi/claude-opus-5.5",
 ) -> Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Build per-agent responder callables from a static ``agent_name -> model`` map.
 
     Automatically infers provider (NVIDIA NIM vs Anthropic/3rd-party vs OpenRouter) from
-    model ID prefixes and wraps ``qc_gatekeeper`` with Opus escalation when configured.
+    model ID prefixes and wraps agents with per-agent or gatekeeper escalation when configured.
     """
-    cache: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {}
+    cache: Dict[tuple[str, tuple[tuple[str, str], ...]], Callable[[Dict[str, Any]], Dict[str, Any]]] = {}
     responders: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {}
 
-    def _get_responder(model_id: str) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
-        if model_id not in cache:
-            inferred_provider = _infer_provider(model_id, provider)
-            api_base = claude_api_base if inferred_provider == "anthropic" else None
+    def _get_responder(
+        model_id: str,
+        fb_override: Optional[List[tuple[str, str]]] = None,
+    ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
+        inferred_provider = _infer_provider(model_id, provider)
+        if fb_override is not None:
+            fb: Optional[List[tuple[str, str]]] = fb_override
+        else:
             # Keep OpenRouter fallback for NVIDIA Free models; avoid downgrading Claude tasks to free tier
             fb = fallback_providers if inferred_provider == "nvidia" else None
-            cache[model_id] = make_fcc_litellm_responder(
+
+        cache_key = (model_id, tuple(fb or ()))
+        if cache_key not in cache:
+            api_base = claude_api_base if inferred_provider == "anthropic" else None
+            cache[cache_key] = make_fcc_litellm_responder(
                 provider=inferred_provider,
                 model=model_id,
                 fcc_base_url=fcc_base_url,
@@ -373,18 +418,25 @@ def build_agent_responders(
                 temperature=temperature,
                 timeout=timeout,
             )
-        return cache[model_id]
+        return cache[cache_key]
 
+    has_anthropic = bool(load_colab_secret("ANTHROPIC_API_KEY"))
     for agent_name, model_id in model_map.items():
-        base_fn = _get_responder(model_id)
-        if (
-            agent_name == "qc_gatekeeper"
-            and gatekeeper_escalation_model
-            and gatekeeper_escalation_model != model_id
-            and load_colab_secret("ANTHROPIC_API_KEY")
-        ):
-            opus_fn = _get_responder(gatekeeper_escalation_model)
-            responders[agent_name] = make_escalating_responder(base_fn, opus_fn)
+        fb_override = agent_fallbacks.get(agent_name) if agent_fallbacks else None
+        base_fn = _get_responder(model_id, fb_override=fb_override)
+        esc_model: Optional[str] = None
+        if agent_escalations is not None:
+            esc_model = agent_escalations.get(agent_name)
+        elif agent_name == "qc_gatekeeper":
+            esc_model = gatekeeper_escalation_model
+
+        if esc_model and esc_model != model_id and has_anthropic:
+            esc_fn = _get_responder(esc_model)
+            responders[agent_name] = make_escalating_responder(
+                base_fn,
+                esc_fn,
+                escalate_label=esc_model,
+            )
         else:
             responders[agent_name] = base_fn
     return responders

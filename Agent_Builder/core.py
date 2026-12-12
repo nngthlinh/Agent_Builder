@@ -9,9 +9,12 @@ sealed `StaticAgentRegistry` that forbids runtime agent creation.
 from __future__ import annotations
 
 import inspect
+import json
+import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, get_type_hints
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union, get_type_hints
 
 MAX_ITERATIONS_CEILING = 50
 DEFAULT_TIMEOUT_SECONDS = 1800.0
@@ -450,3 +453,64 @@ class Agent:
             )
 
         return active_memory
+
+
+def load_resume_checkpoint(
+    artifacts_path: Union[str, Path],
+    base_prompt: str,
+) -> Tuple[Dict[str, Any], str]:
+    """Prompt to resume from a saved `run_artifacts.json` checkpoint if one exists.
+
+    Type ``RESUME`` (or set ``RESUME=1``) to reuse saved ``artifacts`` and
+    ``hitl_approvals`` and instruct ``team_coordinator`` to continue from the
+    next incomplete stage. Press Enter for a fresh run.
+    """
+    shared_state: Dict[str, Any] = {"artifacts": {}, "hitl_approvals": {}}
+    effective_prompt = base_prompt.strip()
+    path = Path(artifacts_path)
+    if not path.is_file():
+        return shared_state, effective_prompt
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return shared_state, effective_prompt
+
+    saved_artifacts = data.get("artifacts") or {}
+    saved_hitl = data.get("hitl_approvals") or {}
+    if not saved_artifacts and not saved_hitl:
+        return shared_state, effective_prompt
+
+    print(f"\n=== SAVED CHECKPOINT FOUND: {path} ===")
+    print("Saved artifacts:", sorted(saved_artifacts.keys()))
+    print("HITL approvals :", saved_hitl)
+
+    env_resume = os.environ.get("RESUME", "").strip().upper()
+    if env_resume in ("1", "TRUE", "YES", "RESUME"):
+        choice = "RESUME"
+    else:
+        try:
+            choice = input("Type RESUME to continue from checkpoint, or press Enter for a fresh run: ").strip().upper()
+        except EOFError:
+            choice = ""
+
+    if choice != "RESUME":
+        return shared_state, effective_prompt
+
+    shared_state = {
+        "artifacts": dict(saved_artifacts),
+        "hitl_approvals": dict(saved_hitl),
+    }
+    approved_gates = sorted(
+        k for k, v in saved_hitl.items() if isinstance(v, dict) and v.get("approved")
+    )
+    resume_note = (
+        "\n\n[RESUME MODE]\n"
+        f"- Already published shared_state artifacts: {sorted(saved_artifacts.keys())}.\n"
+        f"- Already approved HITL gates: {approved_gates}.\n"
+        "- Do NOT re-run experts whose artifacts are already in shared_state or re-ask already-approved HITL gates.\n"
+        "- Read existing artifacts with `read_shared_artifact` as needed and continue directly from the next incomplete stage "
+        "(pipeline order: research_major -> domain_architect -> HITL post_research_agents -> ai_language_engineer -> ai_engineer -> HITL pre_coding_loops -> coding_agent -> qa_agent -> qc_spec_reviewer -> qc_gatekeeper)."
+    )
+    print("Resuming from saved checkpoint...\n")
+    return shared_state, effective_prompt + resume_note

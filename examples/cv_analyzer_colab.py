@@ -17,6 +17,7 @@ from Agent_Builder import (
     build_agent_responders,
     build_expert_team,
     load_colab_secret,
+    load_resume_checkpoint,
     make_fcc_litellm_responder,
 )
 
@@ -70,11 +71,13 @@ def main() -> None:
     import json
     from pathlib import Path
 
-    shared_state = {"artifacts": {}, "hitl_approvals": {}}
+    out_dir = Path("generated_agents") / "cv_analyzer"
+    artifacts_path = out_dir / "run_artifacts.json"
+    shared_state, effective_prompt = load_resume_checkpoint(artifacts_path, idea_prompt)
     memory = None
     try:
         memory = coordinator.run(
-            user_input=idea_prompt.strip(),
+            user_input=effective_prompt,
             action_context_props={
                 "agent_registry": registry,
                 "shared_state": shared_state,
@@ -85,9 +88,7 @@ def main() -> None:
             timeout_seconds=DEFAULT_TIMEOUT_SECONDS,   # 1800s
         )
     finally:
-        out_dir = Path("generated_agents") / "cv_analyzer"
         out_dir.mkdir(parents=True, exist_ok=True)
-        artifacts_path = out_dir / "run_artifacts.json"
         last_mem = memory.get_memories(limit=3) if memory is not None else []
         artifacts_path.write_text(
             json.dumps(

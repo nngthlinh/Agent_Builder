@@ -22,6 +22,24 @@ from .core import (
 # ---------------------------------------------------------------------------
 
 
+SUBAGENT_MAX_ITERATIONS = 20
+SUBAGENT_TIMEOUT_SECONDS = 300.0
+_IGNORED_BASELINE_DIRS = {
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ipynb_checkpoints",
+    "node_modules",
+    "AI-Agents-Course",
+    "generated_agents",
+}
+
+
 @tool_register(tags=["handoff", "coordination"])
 def call_agent(
     action_context: ActionContext,
@@ -66,8 +84,8 @@ def call_agent(
                 "max_handoff_depth": _max_handoff_depth,
                 # Intentionally omit agent_registry by default to prevent unbounded chains.
             },
-            max_iterations=MAX_ITERATIONS_CEILING,
-            timeout_seconds=DEFAULT_TIMEOUT_SECONDS,
+            max_iterations=min(SUBAGENT_MAX_ITERATIONS, MAX_ITERATIONS_CEILING),
+            timeout_seconds=min(SUBAGENT_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS),
         )
         memories = result_memory.get_memories()
         last_item = memories[-1] if memories else {"content": "No output produced."}
@@ -107,6 +125,16 @@ def read_shared_artifact(
     return {"found": True, "artifact_key": artifact_key, "payload": artifacts[artifact_key]}
 
 
+@tool_register(tags=["handoff", "shared_state", "research", "qc"])
+def read_all_shared_artifacts(
+    action_context: ActionContext,
+    _shared_state: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Read all currently published shared_state artifacts in a single call."""
+    artifacts = _shared_state.get("artifacts", {})
+    return {"available_keys": sorted(artifacts.keys()), "artifacts": artifacts}
+
+
 # ---------------------------------------------------------------------------
 # Research Major Tools (Read-only Baseline & Evidence)
 # ---------------------------------------------------------------------------
@@ -118,14 +146,22 @@ def list_baseline_files(
     relative_dir: str = ".",
     _workspace_root: str = ".",
 ) -> List[str]:
-    """List files in the allowed baseline workspace directory."""
+    """List files in the allowed baseline workspace directory (excluding course/generated/cache dirs)."""
     base = Path(_workspace_root).resolve()
     target = (base / relative_dir).resolve()
     if not str(target).startswith(str(base)) or not target.exists():
         return []
-    return sorted(
-        str(p.relative_to(base)) for p in target.rglob("*") if p.is_file()
-    )[:200]
+    files: List[str] = []
+    for p in target.rglob("*"):
+        if not p.is_file():
+            continue
+        rel_parts = p.relative_to(base).parts
+        if any(part in _IGNORED_BASELINE_DIRS or part.startswith(".") for part in rel_parts[:-1]):
+            continue
+        if p.name.startswith("."):
+            continue
+        files.append(str(p.relative_to(base)))
+    return sorted(files)[:100]
 
 
 @tool_register(tags=["research", "baseline_read"])
@@ -264,6 +300,10 @@ def request_hitl_confirmation(
             "approved": False,
             "error": f"Unknown HITL gate '{gate_name}'. Allowed: {sorted(allowed_gates)}",
         }
+
+    existing_approval = _shared_state.get("hitl_approvals", {}).get(gate_name)
+    if isinstance(existing_approval, dict) and existing_approval.get("approved"):
+        return {"gate_name": gate_name, **existing_approval, "resumed": True}
 
     if isinstance(items_to_confirm, str):
         items_to_confirm = [line.strip() for line in items_to_confirm.splitlines() if line.strip()]

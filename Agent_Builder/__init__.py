@@ -15,6 +15,7 @@ from .core import (
     Persona,
     PythonEnvironment,
     StaticAgentRegistry,
+    load_resume_checkpoint,
     register_tool,
     tool_register,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "build_agent_responders",
     "build_expert_team",
     "load_colab_secret",
+    "load_resume_checkpoint",
     "make_escalating_responder",
     "make_fcc_litellm_responder",
     "make_litellm_responder",
