@@ -100,6 +100,7 @@ def build_expert_team(
             constraints=[
                 "Keep personas modular and free of conflicting responsibilities.",
                 "Minimize token overhead while preserving strict output contracts.",
+                "Call `read_all_shared_artifacts` once instead of calling `read_shared_artifact` repeatedly; keep contracts concise, publish once, and terminate.",
             ],
         ),
         goals=[
@@ -121,6 +122,7 @@ def build_expert_team(
             constraints=[
                 "Map every capability to explicit Goals, Actions, Memory, and Environment.",
                 "Enforce dynamic_agent_creation=False on all generated agent designs.",
+                "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls; keep specs concise, publish once, and terminate.",
             ],
         ),
         goals=[
@@ -143,6 +145,7 @@ def build_expert_team(
                 "Only write .py files inside the designated `generated_agents/` directory.",
                 "Never modify `Agent_Builder/` or auto-build/execute the final product in this session.",
                 "Never add runtime agent creation or self-modifying registry logic.",
+                "Call `read_all_shared_artifacts` once at the start instead of repeated `read_shared_artifact` calls, then write the target .py files and terminate.",
             ],
         ),
         goals=[

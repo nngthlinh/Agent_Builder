@@ -1,9 +1,9 @@
-"""100% NVIDIA NIM runner for CV Analyzer Agent Team (with per-persona fallbacks).
+"""100% NVIDIA NIM runner for Game Development Stage 2: Greyboxing & Prototyping (The Gameplay Programmer).
 
 Usage in Google Colab:
     !pip install -q litellm
     # Set NVIDIA_API_KEY (or NVIDIA_NIM_API_KEY) and optional OPENROUTER_API_KEY in Colab Secrets
-    %run examples/cv_analyzer_nvidia.py
+    %run examples/parse/game_dev_prototype_nvidia.py
 """
 
 from __future__ import annotations
@@ -22,27 +22,27 @@ from Agent_Builder import (
     make_fcc_litellm_responder,
 )
 
-# Primary model per persona (100% NVIDIA NIM)
+# Primary model per persona (100% NVIDIA NIM free tier)
 NVIDIA_AGENT_MODELS = {
     "research_major": "nvidia_nim/z-ai/glm-5.3-flash",
     "domain_architect": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "ai_language_engineer": "nvidia_nim/moonshotai/kimi-k3.1-pro",
+    "ai_language_engineer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     "ai_engineer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "coding_agent": "nvidia_nim/moonshotai/kimi-k3.1-pro",
+    "coding_agent": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     "qa_agent": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
     "qc_spec_reviewer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     "qc_gatekeeper": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     "team_coordinator": "nvidia_nim/z-ai/glm-5.3-flash",
 }
 
-# Per-persona fallback chain (primary NVIDIA fallback -> optional OpenRouter free)
+# Per-persona fallback chain (NVIDIA free fallback -> optional OpenRouter free)
 NVIDIA_AGENT_FALLBACKS = {
     "research_major": [
         ("nvidia", "nvidia_nim/minimaxai/minimax-m3.1-flash"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "domain_architect": [
-        ("nvidia", "nvidia_nim/moonshotai/kimi-k3.1-pro"),
+        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "ai_language_engineer": [
@@ -50,7 +50,7 @@ NVIDIA_AGENT_FALLBACKS = {
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "ai_engineer": [
-        ("nvidia", "nvidia_nim/moonshotai/kimi-k3.1-pro"),
+        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "coding_agent": [
@@ -99,7 +99,7 @@ def main() -> None:
         fcc_base_url=None,
         agent_fallbacks=NVIDIA_AGENT_FALLBACKS,
         temperature=0.2,
-        gatekeeper_escalation_model=None,  # Keep 100% NVIDIA even if ANTHROPIC_API_KEY is set
+        gatekeeper_escalation_model=None,  # Keep 100% NVIDIA free
     )
     registry = build_expert_team(
         generate_response=default_responder,
@@ -109,16 +109,26 @@ def main() -> None:
     assert coordinator is not None
 
     idea_prompt = """
-    I want an AI system that evaluates a candidate's CV against a target Job Description (JD)
-    and produces honest, evidence-backed feedback and concrete improvements to help the candidate
-    get shortlisted.
+    I want an AI system focused strictly on Stage 2 of the Game Development Workflow:
+    Greyboxing & Prototyping (The Gameplay Programmer persona).
+
+    Human behavior model & mindset:
+    - Completely ignore visual polish and final art: use simple white/grey geometric primitives
+      (greyboxing) to rapidly build playable core mechanics.
+    - Prioritize responsive controls, movement physics, collision handling, camera feel, and core
+      interactions to validate whether the "game feel" is genuinely fun as fast as possible.
+    - Keep gameplay logic cleanly decoupled (e.g., finite state machines, event bus, tunable
+      physics/control parameters) so mechanics can be iterated rapidly without tangling code.
+    - Produce runnable core-mechanic prototype code and tunable feel parameters.
+    - Stay strictly scoped to rapid greybox prototyping: do NOT produce full production data
+      schemas, art/shader pipelines, or final polish/juice effects.
 
     Autonomously analyze this problem, discover what domain expert personas and safeguards are
     needed (do not just turn my request into literal steps), and scaffold the multi-agent system
-    into `generated_agents/cv_analyzer_nvidia/`.
+    into `generated_agents/game_dev_prototype_nvidia/`.
     """
 
-    out_dir = Path("generated_agents") / "cv_analyzer_nvidia"
+    out_dir = Path("generated_agents") / "game_dev_prototype_nvidia"
     artifacts_path = out_dir / "run_artifacts.json"
     shared_state, effective_prompt = load_resume_checkpoint(artifacts_path, idea_prompt)
     memory = None
@@ -151,7 +161,7 @@ def main() -> None:
             encoding="utf-8",
         )
         py_files = sorted(str(p) for p in out_dir.rglob("*.py"))
-        print("\n=== RUN COMPLETE (100% NVIDIA) ===")
+        print("\n=== RUN COMPLETE (GAME DEV: GREYBOXING & PROTOTYPING - 100% NVIDIA) ===")
         print("Saved artifacts JSON:", artifacts_path.resolve())
         print("Generated .py files :", py_files)
         print("Shared artifacts    :", sorted(shared_state.get("artifacts", {}).keys()))

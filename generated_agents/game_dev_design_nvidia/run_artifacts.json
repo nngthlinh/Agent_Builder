@@ -1,0 +1,38 @@
+{
+  "artifacts": {},
+  "hitl_approvals": {},
+  "last_memory": [
+    {
+      "type": "tool_result",
+      "tool": "read_all_shared_artifacts",
+      "content": {
+        "tool_executed": true,
+        "environment": "coordinator_env",
+        "result": {
+          "available_keys": [],
+          "artifacts": {}
+        }
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool": "call_agent",
+      "content": {
+        "tool_executed": true,
+        "environment": "coordinator_env",
+        "result": {
+          "success": true,
+          "agent": "research_major",
+          "target_environment": "research_readonly_env",
+          "result": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+        }
+      }
+    },
+    {
+      "type": "status",
+      "status": "timeout",
+      "iteration": 3,
+      "content": "Stopped: timeout ceiling (1800.0s) reached. Partial result returned."
+    }
+  ]
+}

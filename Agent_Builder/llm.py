@@ -56,7 +56,14 @@ def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     tool_result_indices = [
         idx for idx, item in enumerate(memory) if item.get("type") == "tool_result"
     ]
-    recent_tool_cutoff = tool_result_indices[-4] if len(tool_result_indices) > 4 else -1
+    recent_tool_cutoff = tool_result_indices[-2] if len(tool_result_indices) > 2 else -1
+    read_all_indices = [
+        idx
+        for idx, item in enumerate(memory)
+        if item.get("type") == "tool_result"
+        and item.get("tool") == "read_all_shared_artifacts"
+    ]
+    latest_read_all_idx = read_all_indices[-1] if read_all_indices else -1
 
     for idx, item in enumerate(memory):
         item_type = item.get("type")
@@ -67,8 +74,12 @@ def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         elif item_type == "tool_result":
             tool_name = item.get("tool")
             serialized = json.dumps(item.get("content"), ensure_ascii=False)
+            superseded_by_read_all = (
+                latest_read_all_idx > idx
+                and tool_name in ("read_shared_artifact", "read_all_shared_artifacts")
+            )
             if (
-                idx < recent_tool_cutoff
+                (superseded_by_read_all or idx < recent_tool_cutoff)
                 and tool_name in _COMPACTABLE_READ_TOOLS
                 and len(serialized) > 800
             ):
@@ -212,7 +223,7 @@ def make_fcc_litellm_responder(
         api_key=primary_key,
     )
     fallback_fns: List[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]] = []
-    fb_timeout = min(timeout, 45.0)
+    fb_timeout = min(timeout, 75.0)
     for fb_provider, fb_model in fallback_providers or []:
         fb_key = load_colab_secret(secret_map.get(fb_provider, ""))
         if fb_key:
