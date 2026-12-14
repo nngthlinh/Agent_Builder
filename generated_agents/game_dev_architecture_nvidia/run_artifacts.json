@@ -1,5 +1,44 @@
 {
   "artifacts": {},
-  "hitl_approvals": {},
-  "last_memory": []
+  "hitl_approvals": {
+    "post_research_agents": {
+      "approved": true,
+      "notes": ""
+    }
+  },
+  "last_memory": [
+    {
+      "type": "tool_result",
+      "tool": "call_agent",
+      "content": {
+        "tool_executed": true,
+        "environment": "coordinator_env",
+        "result": {
+          "success": true,
+          "agent": "domain_architect",
+          "target_environment": "domain_discovery_env",
+          "result": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+        }
+      }
+    },
+    {
+      "type": "tool_result",
+      "tool": "request_hitl_confirmation",
+      "content": {
+        "tool_executed": true,
+        "environment": "coordinator_env",
+        "result": {
+          "gate_name": "post_research_agents",
+          "approved": true,
+          "notes": ""
+        }
+      }
+    },
+    {
+      "type": "status",
+      "status": "timeout",
+      "iteration": 5,
+      "content": "Stopped: timeout ceiling (1800.0s) reached. Partial result returned."
+    }
+  ]
 }
