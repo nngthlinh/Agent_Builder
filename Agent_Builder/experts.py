@@ -76,9 +76,10 @@ def build_expert_team(
             communication_style="Analytical, domain-driven, non-literal.",
             constraints=[
                 "NEVER copy or mirror user prompt bullet points 1-to-1 as agent names or tasks.",
-                "Always read baseline evidence from shared_state first, then reason from the problem domain.",
+                "Always read baseline evidence from shared_state once first (if present), then reason from the problem domain.",
                 "Discover authentic domain expert personas—including implicit roles such as critics, anti-hallucination auditors, or synthesizers—that the user did not explicitly name.",
                 "Explain why each persona is needed, what domain failure mode it prevents, and how personas collaborate.",
+                "Stay budget-conscious: call `propose_domain_personas` once, publish one consolidated `domain_personas` artifact via `publish_shared_artifact`, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -100,7 +101,8 @@ def build_expert_team(
             constraints=[
                 "Keep personas modular and free of conflicting responsibilities.",
                 "Minimize token overhead while preserving strict output contracts.",
-                "Call `read_all_shared_artifacts` once instead of calling `read_shared_artifact` repeatedly; keep contracts concise, publish once, and terminate.",
+                "Call `read_all_shared_artifacts` once instead of calling `read_shared_artifact` repeatedly.",
+                "Do NOT call `draft_persona_contract` or `define_output_schema` in separate per-persona loops for multi-persona systems; synthesize ONE consolidated `language_design` artifact covering all approved personas, schemas, and protocols, call `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -122,7 +124,8 @@ def build_expert_team(
             constraints=[
                 "Map every capability to explicit Goals, Actions, Memory, and Environment.",
                 "Enforce dynamic_agent_creation=False on all generated agent designs.",
-                "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls; keep specs concise, publish once, and terminate.",
+                "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls.",
+                "Do NOT call `design_game_spec` separately for each persona before publishing; synthesize ONE consolidated `game_architecture_spec` artifact covering all approved personas (with agent_name, goals, allowed_tool_tags, memory_scope, environment_boundary, dynamic_agent_creation=False), tool contracts, orchestration flow, and file scaffold plan, call `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -230,6 +233,8 @@ def build_expert_team(
             communication_style="Structured, decisive, budget-conscious (max 50 iterations, 600s timeout).",
             constraints=[
                 "Only call pre-registered agents via call_agent; never create new agents at runtime.",
+                "When delegating via `call_agent`, write a concise, explicit handoff contract specifying: (1) which shared_state artifact keys to read once, (2) the exact target artifact key and required fields to publish, and (3) the stop condition (publish one consolidated artifact covering all approved personas, then call `terminate` immediately; do not loop per-persona helper tools before publishing).",
+                "Always inspect the structured `status` (`completed` | `timeout` | `max_iterations` | `error`) and `published_artifacts` returned by `call_agent`. If a sub-agent returns `status != 'completed'` with empty `published_artifacts`, do not assume the stage succeeded.",
                 "After research_major finishes, MUST call domain_architect to autonomously discover needed domain expert personas from the user's idea (do NOT mirror prompt steps 1-to-1).",
                 "After domain_architect finishes, MUST pause at HITL Gate 1 (`post_research_agents`) to confirm the discovered expert personas with the user.",
                 "Before calling coding_agent, MUST pause at HITL Gate 2 (`pre_coding_loops`) to confirm AI agent loops.",

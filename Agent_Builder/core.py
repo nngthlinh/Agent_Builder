@@ -8,16 +8,85 @@ sealed `StaticAgentRegistry` that forbids runtime agent creation.
 
 from __future__ import annotations
 
+import contextvars
 import inspect
 import json
 import os
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union, get_type_hints
 
 MAX_ITERATIONS_CEILING = 50
 DEFAULT_TIMEOUT_SECONDS = 1800.0
+
+
+class TelemetryCollector:
+    """Out-of-band structured telemetry sink.
+
+    Kept strictly outside `Memory` and `shared_state["artifacts"]` so recording
+    diagnostic metrics never alters the prompt seen by any LLM agent.
+    """
+
+    def __init__(self) -> None:
+        self.started_at: str = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._started_mono: float = time.monotonic()
+        self.events: List[Dict[str, Any]] = []
+
+    def record(self, event_type: str, **fields: Any) -> Dict[str, Any]:
+        entry: Dict[str, Any] = {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "elapsed_s": round(time.monotonic() - self._started_mono, 3),
+            "type": event_type,
+            **fields,
+        }
+        self.events.append(entry)
+        return entry
+
+    def summary(self) -> Dict[str, Any]:
+        llm_calls = [e for e in self.events if e.get("type") == "llm_call"]
+        handoffs = [e for e in self.events if e.get("type") == "handoff_end"]
+        hitl_events = [e for e in self.events if e.get("type") == "hitl_gate"]
+        return {
+            "total_events": len(self.events),
+            "llm_call_count": len(llm_calls),
+            "llm_fallback_count": sum(1 for e in llm_calls if e.get("is_fallback")),
+            "llm_error_count": sum(1 for e in llm_calls if not e.get("ok", True)),
+            "llm_total_latency_ms": round(sum(float(e.get("latency_ms", 0.0)) for e in llm_calls), 1),
+            "dropped_tool_calls_total": sum(int(e.get("dropped_tool_count", 0)) for e in llm_calls),
+            "multi_tool_turns": sum(1 for e in llm_calls if len(e.get("requested_tools") or []) > 1),
+            "handoff_count": len(handoffs),
+            "hitl_total_wait_ms": round(sum(float(e.get("wait_ms", 0.0)) for e in hitl_events), 1),
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "started_at": self.started_at,
+            "summary": self.summary(),
+            "events": list(self.events),
+        }
+
+
+_ACTIVE_TELEMETRY: contextvars.ContextVar[Optional[TelemetryCollector]] = contextvars.ContextVar(
+    "agent_builder_active_telemetry",
+    default=None,
+)
+
+
+def get_active_telemetry() -> Optional[TelemetryCollector]:
+    """Return the currently bound out-of-band TelemetryCollector, if any."""
+    return _ACTIVE_TELEMETRY.get()
+
+
+class HandoffIntercepted(Exception):
+    """Raised by an optional handoff interceptor to halt cleanly before a target call_agent."""
+
+    def __init__(self, agent_name: str, task: str, shared_state: Dict[str, Any]) -> None:
+        super().__init__(f"Handoff intercepted before calling '{agent_name}'.")
+        self.agent_name = agent_name
+        self.task = task
+        self.shared_state = shared_state
 
 # Global tool registries populated by @tool_register / @register_tool
 TOOLS: Dict[str, Dict[str, Any]] = {}
@@ -289,6 +358,8 @@ class PythonEnvironment(Environment):
 
             result = action.execute(**args_copy)
             return self.format_result(result)
+        except HandoffIntercepted:
+            raise
         except Exception as exc:
             return {
                 "tool_executed": False,
@@ -394,63 +465,100 @@ class Agent:
         context = ActionContext(action_context_props)
         completed_cleanly = False
 
-        for iteration in range(1, effective_max_iters + 1):
-            if time.monotonic() >= deadline:
+        telemetry = context.get("telemetry")
+        if not isinstance(telemetry, TelemetryCollector):
+            telemetry = get_active_telemetry()
+        token = _ACTIVE_TELEMETRY.set(telemetry) if telemetry is not None else None
+
+        try:
+            for iteration in range(1, effective_max_iters + 1):
+                if time.monotonic() >= deadline:
+                    active_memory.add_memory(
+                        {
+                            "type": "status",
+                            "status": "timeout",
+                            "iteration": iteration - 1,
+                            "content": f"Stopped: timeout ceiling ({effective_timeout}s) reached. Partial result returned.",
+                        }
+                    )
+                    completed_cleanly = True
+                    break
+
+                prompt_payload = self.build_prompt_context(user_input, active_memory)
+                prompt_payload["remaining_timeout_seconds"] = max(1.0, deadline - time.monotonic())
+                decision = self.generate_response(prompt_payload)
+
+                tool_name = decision.get("tool")
+                tool_args = decision.get("args", {})
+
+                if not tool_name:
+                    if telemetry is not None:
+                        telemetry.record(
+                            "agent_turn",
+                            agent=self.name,
+                            iteration=iteration,
+                            tool=None,
+                            tool_executed=None,
+                            terminal=True,
+                        )
+                    active_memory.add_memory(
+                        {"type": "assistant", "content": decision.get("content", "")}
+                    )
+                    completed_cleanly = True
+                    break
+
+                action = self.action_registry.get_action(tool_name)
+                if action is None:
+                    if telemetry is not None:
+                        telemetry.record(
+                            "agent_turn",
+                            agent=self.name,
+                            iteration=iteration,
+                            tool=tool_name,
+                            tool_executed=False,
+                            terminal=False,
+                        )
+                    active_memory.add_memory(
+                        {
+                            "type": "error",
+                            "content": f"Tool '{tool_name}' is not allowed for agent '{self.name}'.",
+                        }
+                    )
+                    continue
+
+                result = self.environment.execute_action(self, context, action, tool_args)
+                if telemetry is not None:
+                    telemetry.record(
+                        "agent_turn",
+                        agent=self.name,
+                        iteration=iteration,
+                        tool=tool_name,
+                        tool_executed=bool(result.get("tool_executed", True)),
+                        terminal=bool(action.terminal),
+                    )
+                active_memory.add_memory(
+                    {
+                        "type": "tool_result",
+                        "tool": tool_name,
+                        "content": result,
+                    }
+                )
+                if action.terminal:
+                    completed_cleanly = True
+                    break
+
+            if not completed_cleanly:
                 active_memory.add_memory(
                     {
                         "type": "status",
-                        "status": "timeout",
-                        "iteration": iteration - 1,
-                        "content": f"Stopped: timeout ceiling ({effective_timeout}s) reached. Partial result returned.",
+                        "status": "max_iterations",
+                        "iteration": effective_max_iters,
+                        "content": f"Stopped: max_iterations ceiling ({effective_max_iters}) reached. Partial result returned.",
                     }
                 )
-                completed_cleanly = True
-                break
-
-            prompt_payload = self.build_prompt_context(user_input, active_memory)
-            decision = self.generate_response(prompt_payload)
-
-            tool_name = decision.get("tool")
-            tool_args = decision.get("args", {})
-
-            if not tool_name:
-                active_memory.add_memory(
-                    {"type": "assistant", "content": decision.get("content", "")}
-                )
-                completed_cleanly = True
-                break
-
-            action = self.action_registry.get_action(tool_name)
-            if action is None:
-                active_memory.add_memory(
-                    {
-                        "type": "error",
-                        "content": f"Tool '{tool_name}' is not allowed for agent '{self.name}'.",
-                    }
-                )
-                continue
-
-            result = self.environment.execute_action(self, context, action, tool_args)
-            active_memory.add_memory(
-                {
-                    "type": "tool_result",
-                    "tool": tool_name,
-                    "content": result,
-                }
-            )
-            if action.terminal:
-                completed_cleanly = True
-                break
-
-        if not completed_cleanly:
-            active_memory.add_memory(
-                {
-                    "type": "status",
-                    "status": "max_iterations",
-                    "iteration": effective_max_iters,
-                    "content": f"Stopped: max_iterations ceiling ({effective_max_iters}) reached. Partial result returned.",
-                }
-            )
+        finally:
+            if token is not None:
+                _ACTIVE_TELEMETRY.reset(token)
 
         return active_memory
 

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent-Builder Error Analysis Sheet</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Agent-Builder Error Analysis</h1>
+      <span class="subtitle">Ô trống = OK &bull; Ghi lỗi vào ô = Tự động tính % lỗi từng bước bên dưới</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-autofill" class="btn btn-primary" title="Tự đọc lỗi timeout / max_iterations từ generated_agents/*/run_artifacts.json">
+        Auto-fill từ Disk
+      </button>
+      <a href="/api/tracker-json" target="_blank" class="btn btn-secondary">Xem JSON</a>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Run Tabs (Run 1, Run 2, Run 3...) -->
+    <section class="runs-bar">
+      <div class="run-tabs" id="run-tabs"></div>
+      <div class="runs-bar-right">
+        <button id="btn-new-run" class="btn btn-primary btn-sm">+ Thêm Run mới</button>
+        <button id="btn-delete-run" class="btn btn-ghost btn-sm" title="Xóa Run hiện tại">Xóa Run</button>
+      </div>
+    </section>
+
+    <!-- Main Error Analysis Spreadsheet (Clean Light Table like Andrew Ng's Error Analysis) -->
+    <section class="sheet-card">
+      <div class="sheet-wrap">
+        <table class="error-sheet" id="error-sheet">
+          <thead id="sheet-head"></thead>
+          <tbody id="sheet-body"></tbody>
+          <tfoot id="sheet-foot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- Run Notes & Component Level Fixed (Compact, Friendly) -->
+    <section class="notes-card">
+      <div class="notes-header">
+        <div>
+          <h2 id="notes-title">Ghi chú cho Run 1</h2>
+          <span class="muted" id="notes-summary"></span>
+        </div>
+        <button id="btn-save-notes" class="btn btn-primary btn-sm">Lưu ghi chú</button>
+      </div>
+
+      <div class="tags-section">
+        <div class="tags-label-row">
+          <label>Component level đã sửa:</label>
+          <div class="add-inline">
+            <input type="text" id="new-tag-input" class="input-sm" placeholder="Thêm tag mới..." />
+            <button id="btn-add-tag" class="btn btn-secondary btn-sm">+ Tag</button>
+          </div>
+        </div>
+        <div class="tag-pool" id="tag-pool"></div>
+      </div>
+
+      <div class="notes-grid">
+        <div class="field">
+          <label for="field-fix-notes">Đã sửa gì ở lần chạy này?</label>
+          <textarea id="field-fix-notes" rows="2" placeholder="VD: Đổi model của ai_language_engineer, tăng timeout, sửa prompt..."></textarea>
+        </div>
+        <div class="field">
+          <label for="field-result-summary">Nhận xét kết quả tổng của lần chạy</label>
+          <textarea id="field-result-summary" rows="2" placeholder="VD: Lỗi giảm từ 45% xuống 18%, còn kẹt ở coding_agent..."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Simple Modal for inspecting a Case's models & live artifacts -->
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+  <div id="case-modal" class="modal hidden">
+    <div class="modal-header">
+      <h3 id="modal-title"></h3>
+      <button id="btn-close-modal" class="btn btn-ghost btn-sm">&times;</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+{
+  "dry_run": true,
+  "schedule": [
+    "A",
+    "B"
+  ],
+  "expected_personas": [
+    "evidence_verification_auditor",
+    "bibliometrics_analyst",
+    "methodology_fit_specialist",
+    "admissions_committee_simulator",
+    "fairness_bias_auditor",
+    "feedback_coaching_specialist",
+    "orchestration_qc_lead"
+  ],
+  "task_a": "Synthesize domain_architecture and language_design into a complete GAME spec for all approved personas, mapping every capability to Goals, Actions, Memory, and Environment, then publish to shared_state.",
+  "task_b": "Design the complete GAME & MATE architecture specification for the PhD CV & Research Fit Analyzer system (`generated_agents/phd_cv_analyzer_nvidia/`).\n\n1. INPUTS TO READ (read once, do not re-read): call `read_all_shared_artifacts` once to inspect ['domain_architecture', 'language_design'].\n2. REQUIRED COVERAGE (all 7 approved personas): evidence_verification_auditor, bibliometrics_analyst, methodology_fit_specialist, admissions_committee_simulator, fairness_bias_auditor, feedback_coaching_specialist, orchestration_qc_lead.\n3. REQUIRED OUTPUT CONTRACT: Publish ONE consolidated JSON artifact to shared_state under key `game_architecture_spec` using `publish_shared_artifact`. It MUST contain:\n   - `agents`: array with one entry per approved persona, each having `agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, and `dynamic_agent_creation: false`.\n   - `tool_contracts`: concise list of tools (`name`, `tags`, `inputs`, `outputs`).\n   - `orchestration_flow`: execution order, handoff depth limit, and HITL gates.\n   - `file_scaffold_plan`: target Python modules under `generated_agents/phd_cv_analyzer_nvidia/`.\n4. EFFICIENCY & STOP CONDITION: You do NOT need to call `design_game_spec` separately for each persona before publishing. As soon as `publish_shared_artifact` succeeds for `game_architecture_spec` covering all required personas and fields, call `terminate` immediately.",
+  "runs": [
+    {
+      "run_index": 1,
+      "arm": "A",
+      "status": "completed",
+      "iterations": 10,
+      "duration_ms": 0.0,
+      "rubric": {
+        "completed_within_300s": true,
+        "published_artifact_keys": [
+          "game_architecture_spec"
+        ],
+        "published_artifact_chars": 2021,
+        "expected_persona_count": 7,
+        "personas_covered_count": 7,
+        "personas_missing": [],
+        "has_game_dimensions": true,
+        "has_no_spawn_guard": true,
+        "usable_for_coding_agent": true
+      },
+      "telemetry_summary": {
+        "total_events": 10,
+        "llm_call_count": 0,
+        "llm_fallback_count": 0,
+        "llm_error_count": 0,
+        "llm_total_latency_ms": 0,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 3,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 4,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 5,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 6,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 7,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 8,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 9,
+          "tool": "publish_shared_artifact",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 10,
+          "tool": "terminate",
+          "tool_executed": false,
+          "terminal": true
+        }
+      ],
+      "last_memory_item": {
+        "type": "tool_result",
+        "tool": "terminate",
+        "content": {
+          "tool_executed": false,
+          "environment": "architecture_env",
+          "error": "terminate() got an unexpected keyword argument 'message'"
+        }
+      }
+    },
+    {
+      "run_index": 2,
+      "arm": "B",
+      "status": "completed",
+      "iterations": 3,
+      "duration_ms": 0.0,
+      "rubric": {
+        "completed_within_300s": true,
+        "published_artifact_keys": [
+          "game_architecture_spec"
+        ],
+        "published_artifact_chars": 2021,
+        "expected_persona_count": 7,
+        "personas_covered_count": 7,
+        "personas_missing": [],
+        "has_game_dimensions": true,
+        "has_no_spawn_guard": true,
+        "usable_for_coding_agent": true
+      },
+      "telemetry_summary": {
+        "total_events": 3,
+        "llm_call_count": 0,
+        "llm_fallback_count": 0,
+        "llm_error_count": 0,
+        "llm_total_latency_ms": 0,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "publish_shared_artifact",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-15T09:57:36+00:00",
+          "elapsed_s": 0.0,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 3,
+          "tool": "terminate",
+          "tool_executed": false,
+          "terminal": true
+        }
+      ],
+      "last_memory_item": {
+        "type": "tool_result",
+        "tool": "terminate",
+        "content": {
+          "tool_executed": false,
+          "environment": "architecture_env",
+          "error": "terminate() got an unexpected keyword argument 'message'"
+        }
+      }
+    }
+  ]
+}

@@ -6,6 +6,9 @@ receives only the exact tool subset matching its role and environment boundary.
 
 from __future__ import annotations
 
+import copy
+import json
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -13,7 +16,9 @@ from .core import (
     DEFAULT_TIMEOUT_SECONDS,
     MAX_ITERATIONS_CEILING,
     ActionContext,
+    HandoffIntercepted,
     Memory,
+    get_active_telemetry,
     tool_register,
 )
 
@@ -40,6 +45,17 @@ _IGNORED_BASELINE_DIRS = {
 }
 
 
+def _artifact_fingerprints(artifacts: Dict[str, Any]) -> Dict[str, str]:
+    """Build stable JSON fingerprints to detect added or updated artifacts."""
+    out: Dict[str, str] = {}
+    for key, val in artifacts.items():
+        try:
+            out[key] = json.dumps(val, ensure_ascii=False, sort_keys=True, default=str)
+        except Exception:
+            out[key] = repr(val)
+    return out
+
+
 @tool_register(tags=["handoff", "coordination"])
 def call_agent(
     action_context: ActionContext,
@@ -52,6 +68,9 @@ def call_agent(
     if _handoff_depth >= _max_handoff_depth:
         return {
             "success": False,
+            "status": "error",
+            "agent": agent_name,
+            "published_artifacts": [],
             "error": f"Handoff depth limit ({_max_handoff_depth}) reached.",
         }
 
@@ -59,6 +78,9 @@ def call_agent(
     if registry is None:
         return {
             "success": False,
+            "status": "error",
+            "agent": agent_name,
+            "published_artifacts": [],
             "error": "No StaticAgentRegistry found in ActionContext.",
         }
 
@@ -66,20 +88,46 @@ def call_agent(
     if target_agent is None:
         return {
             "success": False,
+            "status": "error",
+            "agent": agent_name,
+            "published_artifacts": [],
             "error": f"Pre-registered agent '{agent_name}' not found.",
         }
 
+    shared_state = action_context.get("shared_state", {})
+    interceptor = action_context.get("handoff_interceptor")
+    if callable(interceptor):
+        if interceptor(agent_name, task, shared_state):
+            raise HandoffIntercepted(
+                agent_name=agent_name,
+                task=task,
+                shared_state=copy.deepcopy(shared_state),
+            )
+
+    artifacts_before = _artifact_fingerprints(shared_state.get("artifacts", {}))
+    telemetry = action_context.get("telemetry") or get_active_telemetry()
+    if telemetry is not None:
+        telemetry.record(
+            "handoff_start",
+            agent=agent_name,
+            handoff_depth=_handoff_depth + 1,
+            task=task,
+            input_artifact_keys=sorted(artifacts_before.keys()),
+        )
+
     # Fresh memory isolates the target agent's context; shared_state carries verified artifacts only.
     invoked_memory = Memory()
+    t0 = time.monotonic()
     try:
         result_memory = target_agent.run(
             user_input=task,
             memory=invoked_memory,
             action_context_props={
-                "shared_state": action_context.get("shared_state", {}),
+                "shared_state": shared_state,
                 "workspace_root": action_context.get("workspace_root"),
                 "generated_output_dir": action_context.get("generated_output_dir", "generated_agents"),
                 "hitl_callback": action_context.get("hitl_callback"),
+                "telemetry": telemetry,
                 "handoff_depth": _handoff_depth + 1,
                 "max_handoff_depth": _max_handoff_depth,
                 # Intentionally omit agent_registry by default to prevent unbounded chains.
@@ -87,16 +135,77 @@ def call_agent(
             max_iterations=min(SUBAGENT_MAX_ITERATIONS, MAX_ITERATIONS_CEILING),
             timeout_seconds=min(SUBAGENT_TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS),
         )
+        duration_ms = round((time.monotonic() - t0) * 1000.0, 1)
         memories = result_memory.get_memories()
         last_item = memories[-1] if memories else {"content": "No output produced."}
+
+        if last_item.get("type") == "status" and last_item.get("status") in ("timeout", "max_iterations"):
+            sub_status = str(last_item["status"])
+            succeeded = False
+            iterations = int(last_item.get("iteration", 0))
+        else:
+            sub_status = "completed"
+            succeeded = True
+            iterations = sum(
+                1 for item in memories if item.get("type") in ("tool_result", "assistant", "error")
+            )
+
+        artifacts_after = _artifact_fingerprints(shared_state.get("artifacts", {}))
+        published_artifacts = sorted(
+            k for k, fp in artifacts_after.items() if artifacts_before.get(k) != fp
+        )
+        result_content = last_item.get("content", last_item)
+
+        if telemetry is not None:
+            telemetry.record(
+                "handoff_end",
+                agent=agent_name,
+                handoff_depth=_handoff_depth + 1,
+                status=sub_status,
+                success=succeeded,
+                duration_ms=duration_ms,
+                iterations=iterations,
+                published_artifacts=published_artifacts,
+                result_preview=str(result_content)[:240],
+            )
+
         return {
-            "success": True,
+            "success": succeeded,
+            "status": sub_status,
             "agent": agent_name,
             "target_environment": target_agent.environment.name,
-            "result": last_item.get("content", last_item),
+            "published_artifacts": published_artifacts,
+            "duration_ms": duration_ms,
+            "result": result_content,
         }
+    except HandoffIntercepted:
+        raise
     except Exception as exc:
-        return {"success": False, "agent": agent_name, "error": str(exc)}
+        duration_ms = round((time.monotonic() - t0) * 1000.0, 1)
+        artifacts_after = _artifact_fingerprints(shared_state.get("artifacts", {}))
+        published_artifacts = sorted(
+            k for k, fp in artifacts_after.items() if artifacts_before.get(k) != fp
+        )
+        if telemetry is not None:
+            telemetry.record(
+                "handoff_end",
+                agent=agent_name,
+                handoff_depth=_handoff_depth + 1,
+                status="error",
+                success=False,
+                duration_ms=duration_ms,
+                iterations=0,
+                published_artifacts=published_artifacts,
+                error=f"{type(exc).__name__}: {str(exc)[:200]}",
+            )
+        return {
+            "success": False,
+            "status": "error",
+            "agent": agent_name,
+            "published_artifacts": published_artifacts,
+            "duration_ms": duration_ms,
+            "error": str(exc),
+        }
 
 
 @tool_register(tags=["handoff", "shared_state"])
@@ -301,8 +410,18 @@ def request_hitl_confirmation(
             "error": f"Unknown HITL gate '{gate_name}'. Allowed: {sorted(allowed_gates)}",
         }
 
+    telemetry = action_context.get("telemetry") or get_active_telemetry()
     existing_approval = _shared_state.get("hitl_approvals", {}).get(gate_name)
     if isinstance(existing_approval, dict) and existing_approval.get("approved"):
+        if telemetry is not None:
+            telemetry.record(
+                "hitl_gate",
+                gate_name=gate_name,
+                resumed=True,
+                wait_ms=0.0,
+                approved=True,
+                notes=str(existing_approval.get("notes", "")),
+            )
         return {"gate_name": gate_name, **existing_approval, "resumed": True}
 
     if isinstance(items_to_confirm, str):
@@ -310,6 +429,7 @@ def request_hitl_confirmation(
     elif not isinstance(items_to_confirm, list):
         items_to_confirm = [str(items_to_confirm)]
 
+    t_hitl = time.monotonic()
     if _hitl_callback is not None:
         decision = _hitl_callback(gate_name, summary, items_to_confirm)
     else:
@@ -322,6 +442,16 @@ def request_hitl_confirmation(
             "approved": answer in ("y", "yes"),
             "notes": "" if answer in ("y", "yes") else "Rejected by user",
         }
+    wait_ms = round((time.monotonic() - t_hitl) * 1000.0, 1)
+    if telemetry is not None:
+        telemetry.record(
+            "hitl_gate",
+            gate_name=gate_name,
+            resumed=False,
+            wait_ms=wait_ms,
+            approved=bool(decision.get("approved")),
+            notes=str(decision.get("notes", "")),
+        )
 
     approvals = _shared_state.setdefault("hitl_approvals", {})
     approvals[gate_name] = decision

@@ -7,6 +7,8 @@ import os
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from .core import get_active_telemetry
+
 
 def load_colab_secret(env_var: str) -> Optional[str]:
     """Read an API key from environment variables or Google Colab userdata if available."""
@@ -120,9 +122,10 @@ def _build_litellm_tools(available_tools: List[Dict[str, Any]]) -> List[Dict[str
 def make_litellm_responder(
     model: str = "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     temperature: float = 0.2,
-    timeout: float = 180.0,
+    timeout: float = 120.0,
     api_base: Optional[str] = None,
     api_key: Optional[str] = None,
+    _is_fallback: bool = False,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Create a `generate_response` callable powered by `litellm.completion`."""
 
@@ -135,14 +138,21 @@ def make_litellm_responder(
             ) from exc
 
         litellm.suppress_debug_info = True
+        agent_name = str(prompt_payload.get("agent", "agent"))
         messages = _build_messages(prompt_payload)
         tools = _build_litellm_tools(prompt_payload.get("available_tools", []))
+
+        remaining_budget = prompt_payload.get("remaining_timeout_seconds")
+        effective_timeout = float(timeout)
+        if isinstance(remaining_budget, (int, float)):
+            effective_timeout = max(5.0, min(effective_timeout, float(remaining_budget)))
 
         kwargs: Dict[str, Any] = {
             "model": model,
             "messages": messages,
             "temperature": temperature,
-            "timeout": timeout,
+            "timeout": effective_timeout,
+            "num_retries": 0,
         }
         if api_base:
             kwargs["api_base"] = api_base
@@ -152,22 +162,73 @@ def make_litellm_responder(
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
 
-        response = litellm.completion(**kwargs)
+        telemetry = get_active_telemetry()
+        t0 = time.monotonic()
+        try:
+            response = litellm.completion(**kwargs)
+        except Exception as exc:
+            latency_ms = round((time.monotonic() - t0) * 1000.0, 1)
+            if telemetry is not None:
+                telemetry.record(
+                    "llm_call",
+                    agent=agent_name,
+                    model=model,
+                    is_fallback=_is_fallback,
+                    latency_ms=latency_ms,
+                    ok=False,
+                    error=f"{type(exc).__name__}: {str(exc)[:160]}",
+                    requested_tools=[],
+                    executed_tools=[],
+                    dropped_tool_count=0,
+                )
+            raise
+
+        latency_ms = round((time.monotonic() - t0) * 1000.0, 1)
         message = response.choices[0].message
 
         tool_calls = getattr(message, "tool_calls", None)
         if tool_calls:
+            requested_tools = [
+                getattr(getattr(tc, "function", None), "name", None) or "unknown"
+                for tc in tool_calls
+            ]
+            # Keep baseline single-tool execution unchanged during Chặng 1 measurement
             call = tool_calls[0]
+            executed_tools = [call.function.name]
             raw_args = call.function.arguments or "{}"
             try:
                 parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
             except json.JSONDecodeError:
                 parsed_args = {}
+            if telemetry is not None:
+                telemetry.record(
+                    "llm_call",
+                    agent=agent_name,
+                    model=model,
+                    is_fallback=_is_fallback,
+                    latency_ms=latency_ms,
+                    ok=True,
+                    requested_tools=requested_tools,
+                    executed_tools=executed_tools,
+                    dropped_tool_count=max(0, len(requested_tools) - len(executed_tools)),
+                )
             return {
                 "tool": call.function.name,
                 "args": parsed_args,
             }
 
+        if telemetry is not None:
+            telemetry.record(
+                "llm_call",
+                agent=agent_name,
+                model=model,
+                is_fallback=_is_fallback,
+                latency_ms=latency_ms,
+                ok=True,
+                requested_tools=[],
+                executed_tools=[],
+                dropped_tool_count=0,
+            )
         return {"content": getattr(message, "content", "") or ""}
 
     return generate_response
@@ -180,7 +241,8 @@ def make_fcc_litellm_responder(
     api_base: Optional[str] = None,
     fallback_providers: Optional[List[tuple[str, str]]] = None,
     temperature: float = 0.2,
-    timeout: float = 180.0,
+    timeout: float = 120.0,
+    fallback_timeout: float = 120.0,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Create a LiteLLM responder supporting NVIDIA NIM, Anthropic/3rd-party, and OpenRouter.
 
@@ -223,29 +285,56 @@ def make_fcc_litellm_responder(
         api_key=primary_key,
     )
     fallback_fns: List[tuple[str, Callable[[Dict[str, Any]], Dict[str, Any]]]] = []
-    fb_timeout = min(timeout, 75.0)
-    for fb_provider, fb_model in fallback_providers or []:
+    fb_timeout = max(30.0, float(fallback_timeout))
+    for idx, (fb_provider, fb_model) in enumerate(fallback_providers or []):
         fb_key = load_colab_secret(secret_map.get(fb_provider, ""))
         if fb_key:
+            # Cap secondary/last-resort free fallbacks (e.g. OpenRouter free) so they cannot stall a subagent.
+            this_fb_timeout = fb_timeout if idx == 0 else min(fb_timeout, 60.0)
             fallback_fns.append(
                 (
                     fb_model,
                     make_litellm_responder(
                         model=fb_model,
                         temperature=temperature,
-                        timeout=fb_timeout,
+                        timeout=this_fb_timeout,
                         api_key=fb_key,
+                        _is_fallback=True,
                     ),
                 )
             )
+
+    def _is_empty_response(res: Dict[str, Any]) -> bool:
+        return not res.get("tool") and not str(res.get("content", "")).strip()
 
     def generate_with_fallback(prompt_payload: Dict[str, Any]) -> Dict[str, Any]:
         agent_name = prompt_payload.get("agent", "agent")
         last_exc: Optional[Exception] = None
         max_attempts = 4
+        initial_budget = prompt_payload.get("remaining_timeout_seconds")
+        call_deadline = (
+            time.monotonic() + float(initial_budget)
+            if isinstance(initial_budget, (int, float))
+            else None
+        )
+
+        def _payload_with_remaining() -> Dict[str, Any]:
+            if call_deadline is None:
+                return prompt_payload
+            updated = dict(prompt_payload)
+            updated["remaining_timeout_seconds"] = max(1.0, call_deadline - time.monotonic())
+            return updated
+
+        def _budget_exhausted(min_needed_s: float = 10.0) -> bool:
+            return call_deadline is not None and (call_deadline - time.monotonic()) < min_needed_s
+
         for attempt in range(max_attempts):
+            if attempt > 0 and _budget_exhausted():
+                break
             try:
-                res = primary_fn(prompt_payload)
+                res = primary_fn(_payload_with_remaining())
+                if _is_empty_response(res):
+                    raise RuntimeError("Empty completion response (no tool call and blank content)")
                 tool_name = res.get("tool") or "reply"
                 print(f"[{agent_name}] ({primary_model}) -> {tool_name}", flush=True)
                 return res
@@ -254,23 +343,33 @@ def make_fcc_litellm_responder(
                 err_str = str(exc)
                 short_err = f"{type(exc).__name__}: {err_str[:160]}"
                 is_timeout = "timeout" in err_str.lower() or "timeout" in type(exc).__name__.lower()
-                is_retryable = is_timeout or any(code in err_str for code in ("429", "500", "502", "503", "504"))
+                is_empty = "empty completion" in err_str.lower()
+                is_retryable = is_timeout or is_empty or any(
+                    code in err_str for code in ("429", "500", "502", "503", "504")
+                )
                 if not is_retryable:
                     print(f"[{agent_name}] ERROR ({primary_model}): {short_err}", flush=True)
                     raise
-                if fallback_fns:
+                if fallback_fns and not _budget_exhausted():
                     print(f"[{agent_name}] {primary_model} failed ({type(exc).__name__}), trying {len(fallback_fns)} fallback(s)...", flush=True)
                     for fb_model, fb_fn in fallback_fns:
+                        if _budget_exhausted():
+                            print(f"[{agent_name}] Skipping remaining fallback ({fb_model}): agent timeout budget nearly exhausted.", flush=True)
+                            break
                         try:
-                            res = fb_fn(prompt_payload)
+                            res = fb_fn(_payload_with_remaining())
+                            if _is_empty_response(res):
+                                raise RuntimeError("Empty completion response from fallback")
                             print(f"[{agent_name}] (fallback: {fb_model}) -> {res.get('tool') or 'reply'}", flush=True)
                             return res
                         except Exception as fb_exc:
                             last_exc = fb_exc
                             print(f"[{agent_name}] fallback ({fb_model}) failed ({type(fb_exc).__name__}: {str(fb_exc)[:120]})", flush=True)
                             continue
-                # Avoid burning 10+ minutes retrying slow timeouts 4 times
-                if is_timeout and attempt >= 1:
+                # Avoid burning multiple minutes retrying slow timeouts after primary + fallbacks already failed
+                if is_timeout and (fallback_fns or attempt >= 1):
+                    break
+                if _budget_exhausted(min_needed_s=20.0):
                     break
                 if attempt < max_attempts - 1:
                     wait_s = 10 * (attempt + 1)
@@ -395,7 +494,8 @@ def build_agent_responders(
     agent_fallbacks: Optional[Dict[str, List[tuple[str, str]]]] = None,
     agent_escalations: Optional[Dict[str, str]] = None,
     temperature: float = 0.2,
-    timeout: float = 180.0,
+    timeout: float = 120.0,
+    fallback_timeout: float = 120.0,
     gatekeeper_escalation_model: Optional[str] = "anthropic/nghi/claude-opus-5.5",
 ) -> Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Build per-agent responder callables from a static ``agent_name -> model`` map.
@@ -428,6 +528,7 @@ def build_agent_responders(
                 fallback_providers=fb,
                 temperature=temperature,
                 timeout=timeout,
+                fallback_timeout=fallback_timeout,
             )
         return cache[cache_key]
 

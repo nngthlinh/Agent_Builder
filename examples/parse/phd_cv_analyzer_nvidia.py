@@ -3,7 +3,7 @@
 Usage in Google Colab:
     !pip install -q litellm
     # Set NVIDIA_API_KEY (or NVIDIA_NIM_API_KEY) and optional OPENROUTER_API_KEY in Colab Secrets
-    %run examples/phd_cv_analyzer_nvidia.py
+    %run examples/parse/phd_cv_analyzer_nvidia.py
 """
 
 from __future__ import annotations
@@ -23,15 +23,16 @@ from Agent_Builder import (
 )
 
 # Primary model per persona (100% NVIDIA NIM free tier)
+# Avoids nemotron-3-ultra-550b-a55b as primary (repeatedly timed out on large consolidated JSON tool calls).
 NVIDIA_AGENT_MODELS = {
     "research_major": "nvidia_nim/z-ai/glm-5.3-flash",
-    "domain_architect": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "ai_language_engineer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "ai_engineer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "coding_agent": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+    "domain_architect": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "ai_language_engineer": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "ai_engineer": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "coding_agent": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
     "qa_agent": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
-    "qc_spec_reviewer": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-    "qc_gatekeeper": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+    "qc_spec_reviewer": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "qc_gatekeeper": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
     "team_coordinator": "nvidia_nim/z-ai/glm-5.3-flash",
 }
 
@@ -39,10 +40,11 @@ NVIDIA_AGENT_MODELS = {
 NVIDIA_AGENT_FALLBACKS = {
     "research_major": [
         ("nvidia", "nvidia_nim/minimaxai/minimax-m3.1-flash"),
+        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "domain_architect": [
-        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
+        ("nvidia", "nvidia_nim/z-ai/glm-5.3-flash"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "ai_language_engineer": [
@@ -50,7 +52,7 @@ NVIDIA_AGENT_FALLBACKS = {
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "ai_engineer": [
-        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
+        ("nvidia", "nvidia_nim/z-ai/glm-5.3-flash"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
     "coding_agent": [
@@ -71,6 +73,7 @@ NVIDIA_AGENT_FALLBACKS = {
     ],
     "team_coordinator": [
         ("nvidia", "nvidia_nim/minimaxai/minimax-m3.1-flash"),
+        ("nvidia", "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"),
         ("openrouter", "openrouter/openrouter/free"),
     ],
 }

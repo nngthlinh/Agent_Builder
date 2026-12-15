@@ -1,0 +1,146 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-14T20:03:44+01:00",
+  "columns": [
+    {
+      "id": "research_major",
+      "label": "Research Major"
+    },
+    {
+      "id": "domain_architect",
+      "label": "Domain Architect"
+    },
+    {
+      "id": "ai_language_engineer",
+      "label": "AI Language Eng"
+    },
+    {
+      "id": "ai_engineer",
+      "label": "AI Engineer"
+    },
+    {
+      "id": "coding_agent",
+      "label": "Coding Agent"
+    },
+    {
+      "id": "qa_agent",
+      "label": "QA Agent"
+    },
+    {
+      "id": "qc_spec_reviewer",
+      "label": "QC Spec Review"
+    },
+    {
+      "id": "qc_gatekeeper",
+      "label": "QC Gatekeeper"
+    },
+    {
+      "id": "team_coordinator",
+      "label": "Coordinator / Timeout"
+    }
+  ],
+  "component_tags": [
+    "Idea Prompt",
+    "Model / Fallback",
+    "Agent_Builder/core.py",
+    "Agent_Builder/experts.py",
+    "Agent_Builder/tools.py",
+    "Agent_Builder/llm.py",
+    "Timeout / Iterations",
+    "HITL Gate",
+    "Output Schema"
+  ],
+  "runs": [
+    {
+      "id": "run-1",
+      "run_number": 1,
+      "name": "Run 1 (Baseline)",
+      "created_at": "2026-12-14T18:04:10+01:00",
+      "updated_at": "2026-12-14T20:03:44+01:00",
+      "components_fixed": [],
+      "fix_notes": "Kế hoạch xử lý cho Run 2 (tags dự kiến: Agent_Builder/tools.py, Agent_Builder/llm.py, Output Schema):\n1. Sửa call_agent (tools.py) trả trạng thái có cấu trúc (status: completed | timeout | max_iterations, success: False khi chạm trần, kèm danh sách artifact mới publish) để coordinator không nhận nhầm success=True.\n2. Đã sửa bộ auto-scan của dashboard/app.py bắt đúng cột sub-agent bị timeout 300s thay vì dồn hết sang Coordinator.\n3. Gắn telemetry độc lập ngoài Memory & ngoài shared_state['artifacts'] (tránh đổi prompt đối chứng): ghi nguyên văn task bàn giao, requested_tools vs executed_tools mỗi turn, latency từng LLM request/fallback và thời gian chờ HITL.\n4. Chạy đối chứng đảo cặp (AB / BA) riêng bước ai_engineer trên cùng snapshot trạng thái, cùng model và cùng adapter hiện tại để đo xem viết rõ hợp đồng bàn giao (input key / output schema / điều kiện dừng) có giúp publish spec đủ dùng trong 300s hay không trước khi sửa tool_calls[0] hoặc đổi model.",
+      "result_summary": "• Độ phủ thực tế: 9/11 case trong examples/parse/ đã chạy (còn game_dev_prototype_nvidia & game_dev_qa_polish_nvidia chưa chạy). 9/9 case đã chạy đều dừng ở trần 1800s của Coordinator; 0/9 chạm tới Coding Agent (0 file .py được sinh — 4 cột từ Coding Agent → QC Gatekeeper đang trống là do chưa chạy tới, không phải pass).\n• Phân bổ điểm nghẽn theo checkpoint thực tế:\n  - Domain Architect: 2 ca xác nhận timeout 300s trong last_memory (game_dev_design_nvidia: 0 artifacts; job_hunting_jd_gap_nvidia: kịp lưu domain_personas trước khi hết 300s) + 1 ca coordinator tự ghi chú research_major/domain_architect timeout nên phải tự tổng hợp trước HITL 1 (game_dev_art_pipeline_nvidia).\n  - AI Language Eng: 1 ca chạm max_iterations=20 chưa publish được contract (job_hunting_filtering_nvidia).\n  - AI Engineer: 2 ca xác nhận timeout 300s chưa publish được GAME spec (cv_analyzer_nvidia, phd_cv_analyzer_nvidia) + 2 ca hết ngân sách 1800s ngay sau khi xong bước Language (game_dev_architecture_nvidia 66KB, job_hunting_tailoring_nvidia 45KB).\n  - Sau AI Engineer: 1 ca đi xa nhất, đã publish architecture_design nhưng hết 1800s trước HITL 2 / Coding Agent (job_hunting_tracking_nvidia).\n• Lỗi đã xác nhận từ code (Confirmed Bugs):\n  1. call_agent (tools.py) luôn gắn success: True kể cả khi sub-agent chạm 300s timeout / 20 max_iterations.\n  2. Adapter (llm.py) chỉ giữ tool_calls[0], bỏ các tool call còn lại trong cùng 1 turn.\n  3. Thiếu telemetry tách lớp (checkpoint chỉ giữ 3 memory cuối và bỏ tool_args), nên chưa tách được tỷ trọng thời gian giữa số vòng tool vs latency/fallback endpoint vs thời gian chờ HITL.\n• Giả thuyết trọng tâm cần kiểm chứng ở Run 2: Khối lượng bàn giao nở rộng qua các bước (6–7 personas, 20–66KB JSON đọc qua read_all_shared_artifacts) kết hợp với task giao cho sub-agent chưa khóa chặt đầu vào, schema cần publish và điều kiện dừng.",
+      "rows": {
+        "cv_analyzer_nvidia": {
+          "checked": true,
+          "cells": {
+            "ai_engineer": "Stopped: timeout ceiling (300.0s) reached. Partial result returned. (Chưa publish được GAME spec sau ai_language_design).",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 5 (nhận success=True dù ai_engineer vừa timeout 300s)."
+          }
+        },
+        "game_dev_architecture_nvidia": {
+          "checked": true,
+          "cells": {
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 7 (ngay sau khi ai_language_engineer publish agent_language_spec ~66KB, chưa xong ai_engineer)."
+          }
+        },
+        "game_dev_art_pipeline_nvidia": {
+          "checked": true,
+          "cells": {
+            "domain_architect": "Không có artifact từ domain_architect; trong stage4_discovery_personas coordinator ghi chú research_major (x2) & domain_architect chạm trần 300s nên coordinator tự tổng hợp.",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 6 (trước HITL Gate 1)."
+          }
+        },
+        "game_dev_design_nvidia": {
+          "checked": true,
+          "cells": {
+            "domain_architect": "Stopped: timeout ceiling (300.0s) reached. Partial result returned. (0 artifacts được publish).",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 5 (nhận success=True dù domain_architect timeout 300s)."
+          }
+        },
+        "game_dev_prototype_nvidia": {
+          "checked": false,
+          "cells": {}
+        },
+        "game_dev_qa_polish_nvidia": {
+          "checked": false,
+          "cells": {}
+        },
+        "job_hunting_filtering_nvidia": {
+          "checked": true,
+          "cells": {
+            "ai_language_engineer": "Stopped: max_iterations ceiling (20) reached. Partial result returned. (Chưa publish được language contract).",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 6."
+          }
+        },
+        "job_hunting_jd_gap_nvidia": {
+          "checked": true,
+          "cells": {
+            "domain_architect": "Stopped: timeout ceiling (300.0s) reached. Partial result returned. (Đã kịp publish domain_personas trước khi hết 300s).",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 8 (ngay sau khi duyệt HITL Gate 1)."
+          }
+        },
+        "job_hunting_tailoring_nvidia": {
+          "checked": true,
+          "cells": {
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 10 (ngay sau khi ai_language_engineer publish language_contracts ~45KB, chưa xong ai_engineer)."
+          }
+        },
+        "job_hunting_tracking_nvidia": {
+          "checked": true,
+          "cells": {
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached (đi xa nhất: đã xong ai_engineer / architecture_design ~90KB, dừng trước HITL Gate 2 & coding_agent)."
+          }
+        },
+        "phd_cv_analyzer_nvidia": {
+          "checked": true,
+          "cells": {
+            "ai_engineer": "Stopped: timeout ceiling (300.0s) reached. Partial result returned. (Gánh 7 personas + ~20KB language_design, chưa publish được GAME spec).",
+            "team_coordinator": "Stopped: timeout ceiling (1800.0s) reached at iteration 5 (nhận success=True dù ai_engineer vừa timeout 300s)."
+          }
+        }
+      }
+    },
+    {
+      "id": "run-437bd570",
+      "run_number": 2,
+      "name": "Run 2",
+      "created_at": "2026-12-14T20:01:29+01:00",
+      "updated_at": "2026-12-14T20:01:29+01:00",
+      "components_fixed": [],
+      "fix_notes": "",
+      "result_summary": "",
+      "rows": {}
+    }
+  ]
+}

@@ -1,0 +1,894 @@
+{
+  "dry_run": false,
+  "schedule": [
+    "A",
+    "B",
+    "B",
+    "A"
+  ],
+  "expected_personas": [
+    "evidence_verification_auditor",
+    "bibliometrics_analyst",
+    "methodology_fit_specialist",
+    "admissions_committee_simulator",
+    "fairness_bias_auditor",
+    "feedback_coaching_specialist",
+    "orchestration_qc_lead"
+  ],
+  "task_a": "Design the AI agent loops for the multi-agent PhD CV analyzer system, to be scaffolded into `generated_agents/phd_cv_analyzer_nvidia/`.\n\nCONTEXT (from approved shared_state artifacts — do not re-derive, build on these):\n\n1. DOMAIN ARCHITECTURE (domain: PhD admissions evaluation & academic CV analysis for research lab fit):\n- 7 personas in a sequential pipeline with QC gates:\n  (1) evidence_verification_auditor — verifies every CV claim against authoritative sources (CrossRef, ORCID, arXiv, DOI resolution); produces verified_evidence_ledger.json with VERIFIED_FACT|UNVERIFIABLE statuses and confidence scores. Must NOT assess quality/fit.\n  (2a) bibliometrics_analyst — field-calibrated publication metrics from VERIFIED publications only; authorship contribution weighting; confidence intervals on all metrics. Must NOT verify raw existence.\n  (2b) methodology_fit_specialist — maps applicant methods/skills to target lab call requirements; all outputs labeled EXPERT_JUDGMENT; skill gap + transferability analysis. Runs in parallel with (2a).\n  (3) admissions_committee_simulator — synthesizes ledger + bibliometrics + fit into holistic committee-style assessment with calibrated confidence intervals, abstention propagation, borderline flags.\n  (4) fairness_bias_auditor — audits committee output for demographic bias, prestige bias, career-gap handling; produces calibrated_scores and bias_flags. Runs post-committee, pre-feedback.\n  (5) feedback_coaching_specialist — converts assessment into honest, evidence-cited applicant feedback with improvement actions; strict tone rules; every claim carries evidence tier citation.\n  (6) orchestration_qc_lead — enforces gates, arbitrates conflicts, tracks uncertainty propagation, issues final_release_decision (release_approved boolean; blocks release if evidence_completeness < threshold or unresolved CRITICAL flags).\n- Cross-cutting safeguards: evidence grounding (every claim traces to ledger), uncertainty quantification (confidence intervals per dimension, abstention when confidence < threshold), bias checks, refusal/abstention behavior (any persona may emit insufficient_evidence; abstentions propagate downstream; no hallucinated scores for unevaluable dimensions), fact-vs-judgment separation (VERIFIED_FACT | EXPERT_JUDGMENT | UNVERIFIABLE tiers).\n\n2. LANGUAGE DESIGN (inter-agent message schemas & protocols):\n- Typed message schemas between each pipeline stage (e.g., evidence_ledger_to_bibliometrics, methodology_to_committee, committee_to_fairness, fairness_to_feedback, feedback_to_qc, qc_release) with required fields: applicant_id, dimension scores, evidence_tier_citations, confidence_intervals, insufficient_evidence_flags, judgment_labels, abstention_reasons.\n- Protocols: clarification_request (targeted field + required evidence tier + deadline), conflict_escalation (bilateral clarification first, then QC Lead arbitration), uncertainty_propagation (intervals only widen downstream; ABSTAIN_DIMENSION cascades).\n- Applicant-facing language guidelines: calibrated hedging mapped to confidence bands (>=0.9 \"strong evidence indicates\", >=0.7 \"evidence suggests\", >=0.5 \"limited evidence suggests\", >=0.3 \"weak evidence hints\", <0.3 \"insufficient evidence to assess\"); banned phrasings (fabricated metrics, inflated contribution claims, causal language from correlation, false precision, missing confidence intervals); inline citation formats [VERIFIED: source year], [JUDGMENT: agent_role confidence%], [UNVERIFIABLE: reason].\n- Refusal/abstention templates: insufficient_evidence_dimension, insufficient_evidence_overall, conflict_unresolved, unverifiable_claim.\n\nYOUR TASK — produce an AI agent loop design covering:\n1. Agent loop architecture per persona: how each agent's reasoning loop is structured (perception -> evidence check -> reasoning -> self-critique -> output validation), including loop termination conditions and max iterations.\n2. Orchestration loop: how the 6-stage pipeline executes, including parallel execution of stage 2, QC gate checks between stages, abstention propagation logic, and conflict escalation flow.\n3. Self-correction/verification loops: where agents re-check their own outputs against schemas, evidence-tier rules, and banned-phrasing lists before emitting; what triggers a retry vs. an abstention.\n4. Human-in-the-loop / escalation points: which conditions route to human review (e.g., borderline committee flags, unresolved conflicts, CRITICAL bias flags).\n5. Failure modes & guards: hallucination guards, schema validation failures, infinite-loop prevention, budget/timeout handling per agent.\n6. Concrete loop pseudocode or state-machine definitions for each of the 7 agents plus the orchestrator, aligned to the message schemas in the language design.\n7. A file/module layout proposal for `generated_agents/phd_cv_analyzer_nvidia/` (which .py modules implement which loops).\n\nPublish your design as a structured artifact (e.g., key `agent_loop_design`) so downstream coding agents can consume it. Be decisive and specific — this design will be directly implemented.",
+  "task_b": "Design the complete GAME & MATE architecture specification for the PhD CV & Research Fit Analyzer system (`generated_agents/phd_cv_analyzer_nvidia/`).\n\n1. INPUTS TO READ (read once, do not re-read): call `read_all_shared_artifacts` once to inspect ['domain_architecture', 'language_design'].\n2. REQUIRED COVERAGE (all 7 approved personas): evidence_verification_auditor, bibliometrics_analyst, methodology_fit_specialist, admissions_committee_simulator, fairness_bias_auditor, feedback_coaching_specialist, orchestration_qc_lead.\n3. REQUIRED OUTPUT CONTRACT: Publish ONE consolidated JSON artifact to shared_state under key `game_architecture_spec` using `publish_shared_artifact`. It MUST contain:\n   - `agents`: array with one entry per approved persona, each having `agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, and `dynamic_agent_creation: false`.\n   - `tool_contracts`: concise list of tools (`name`, `tags`, `inputs`, `outputs`).\n   - `orchestration_flow`: execution order, handoff depth limit, and HITL gates.\n   - `file_scaffold_plan`: target Python modules under `generated_agents/phd_cv_analyzer_nvidia/`.\n4. EFFICIENCY & STOP CONDITION: You do NOT need to call `design_game_spec` separately for each persona before publishing. As soon as `publish_shared_artifact` succeeds for `game_architecture_spec` covering all required personas and fields, call `terminate` immediately.",
+  "runs": [
+    {
+      "run_index": 1,
+      "arm": "A",
+      "status": "timeout",
+      "iterations": 10,
+      "duration_ms": 636268.8,
+      "rubric": {
+        "completed_within_300s": false,
+        "published_artifact_keys": [],
+        "published_artifact_chars": 2,
+        "expected_persona_count": 7,
+        "personas_covered_count": 0,
+        "personas_missing": [
+          "evidence_verification_auditor",
+          "bibliometrics_analyst",
+          "methodology_fit_specialist",
+          "admissions_committee_simulator",
+          "fairness_bias_auditor",
+          "feedback_coaching_specialist",
+          "orchestration_qc_lead"
+        ],
+        "has_game_dimensions": false,
+        "has_no_spawn_guard": false,
+        "usable_for_coding_agent": false
+      },
+      "telemetry_summary": {
+        "total_events": 21,
+        "llm_call_count": 11,
+        "llm_fallback_count": 1,
+        "llm_error_count": 1,
+        "llm_total_latency_ms": 636238.3,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-14T19:17:44+00:00",
+          "elapsed_s": 1.174,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 1174.4,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:17:44+00:00",
+          "elapsed_s": 1.177,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:17:54+00:00",
+          "elapsed_s": 11.598,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 10420.2,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:17:54+00:00",
+          "elapsed_s": 11.601,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:18:05+00:00",
+          "elapsed_s": 22.878,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 11275.0,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:18:05+00:00",
+          "elapsed_s": 22.88,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 3,
+          "tool": "design_game_spec",
+          "tool_executed": false,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:18:14+00:00",
+          "elapsed_s": 31.546,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 8665.3,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:18:14+00:00",
+          "elapsed_s": 31.548,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 4,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:18:25+00:00",
+          "elapsed_s": 43.118,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 11569.3,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:18:25+00:00",
+          "elapsed_s": 43.12,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 5,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:18:41+00:00",
+          "elapsed_s": 58.185,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 15064.9,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:18:41+00:00",
+          "elapsed_s": 58.188,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 6,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:18:49+00:00",
+          "elapsed_s": 66.389,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 8201.1,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:18:49+00:00",
+          "elapsed_s": 66.39,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 7,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:19:01+00:00",
+          "elapsed_s": 78.56,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 12169.4,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:19:01+00:00",
+          "elapsed_s": 78.562,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 8,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:19:15+00:00",
+          "elapsed_s": 92.264,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 13700.9,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:19:15+00:00",
+          "elapsed_s": 92.266,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 9,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:28:17+00:00",
+          "elapsed_s": 634.95,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 542683.4,
+          "ok": false,
+          "error": "Timeout: litellm.Timeout: APITimeoutError - Request timed out. Error_str: Request timed out.",
+          "requested_tools": [],
+          "executed_tools": [],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:28:19+00:00",
+          "elapsed_s": 636.266,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "is_fallback": true,
+          "latency_ms": 1314.4,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:28:19+00:00",
+          "elapsed_s": 636.269,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 10,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        }
+      ],
+      "last_memory_item": {
+        "type": "status",
+        "status": "timeout",
+        "iteration": 10,
+        "content": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+      }
+    },
+    {
+      "run_index": 2,
+      "arm": "B",
+      "status": "timeout",
+      "iterations": 2,
+      "duration_ms": 621323.3,
+      "rubric": {
+        "completed_within_300s": false,
+        "published_artifact_keys": [
+          "game_architecture_spec"
+        ],
+        "published_artifact_chars": 13022,
+        "expected_persona_count": 7,
+        "personas_covered_count": 7,
+        "personas_missing": [],
+        "has_game_dimensions": true,
+        "has_no_spawn_guard": true,
+        "usable_for_coding_agent": false
+      },
+      "telemetry_summary": {
+        "total_events": 5,
+        "llm_call_count": 3,
+        "llm_fallback_count": 1,
+        "llm_error_count": 1,
+        "llm_total_latency_ms": 621315.3,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-14T19:28:42+00:00",
+          "elapsed_s": 23.265,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 23264.6,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:28:42+00:00",
+          "elapsed_s": 23.267,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:37:44+00:00",
+          "elapsed_s": 565.12,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 541852.8,
+          "ok": false,
+          "error": "Timeout: litellm.Timeout: APITimeoutError - Request timed out. Error_str: Request timed out.",
+          "requested_tools": [],
+          "executed_tools": [],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:38:40+00:00",
+          "elapsed_s": 621.321,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "is_fallback": true,
+          "latency_ms": 56197.9,
+          "ok": true,
+          "requested_tools": [
+            "publish_shared_artifact"
+          ],
+          "executed_tools": [
+            "publish_shared_artifact"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:38:40+00:00",
+          "elapsed_s": 621.323,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "publish_shared_artifact",
+          "tool_executed": true,
+          "terminal": false
+        }
+      ],
+      "last_memory_item": {
+        "type": "status",
+        "status": "timeout",
+        "iteration": 2,
+        "content": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+      }
+    },
+    {
+      "run_index": 3,
+      "arm": "B",
+      "status": "timeout",
+      "iterations": 2,
+      "duration_ms": 681776.9,
+      "rubric": {
+        "completed_within_300s": false,
+        "published_artifact_keys": [
+          "game_architecture_spec"
+        ],
+        "published_artifact_chars": 12201,
+        "expected_persona_count": 7,
+        "personas_covered_count": 7,
+        "personas_missing": [],
+        "has_game_dimensions": true,
+        "has_no_spawn_guard": true,
+        "usable_for_coding_agent": false
+      },
+      "telemetry_summary": {
+        "total_events": 5,
+        "llm_call_count": 3,
+        "llm_fallback_count": 1,
+        "llm_error_count": 1,
+        "llm_total_latency_ms": 681767.5,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-14T19:38:44+00:00",
+          "elapsed_s": 4.193,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 4192.9,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:38:44+00:00",
+          "elapsed_s": 4.195,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:47:46+00:00",
+          "elapsed_s": 545.9,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 541705.1,
+          "ok": false,
+          "error": "Timeout: litellm.Timeout: APITimeoutError - Request timed out. Error_str: Request timed out.",
+          "requested_tools": [],
+          "executed_tools": [],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:50:02+00:00",
+          "elapsed_s": 681.771,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "is_fallback": true,
+          "latency_ms": 135869.5,
+          "ok": true,
+          "requested_tools": [
+            "publish_shared_artifact"
+          ],
+          "executed_tools": [
+            "publish_shared_artifact"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:50:02+00:00",
+          "elapsed_s": 681.777,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "publish_shared_artifact",
+          "tool_executed": true,
+          "terminal": false
+        }
+      ],
+      "last_memory_item": {
+        "type": "status",
+        "status": "timeout",
+        "iteration": 2,
+        "content": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+      }
+    },
+    {
+      "run_index": 4,
+      "arm": "A",
+      "status": "timeout",
+      "iterations": 10,
+      "duration_ms": 674590.0,
+      "rubric": {
+        "completed_within_300s": false,
+        "published_artifact_keys": [],
+        "published_artifact_chars": 2,
+        "expected_persona_count": 7,
+        "personas_covered_count": 0,
+        "personas_missing": [
+          "evidence_verification_auditor",
+          "bibliometrics_analyst",
+          "methodology_fit_specialist",
+          "admissions_committee_simulator",
+          "fairness_bias_auditor",
+          "feedback_coaching_specialist",
+          "orchestration_qc_lead"
+        ],
+        "has_game_dimensions": false,
+        "has_no_spawn_guard": false,
+        "usable_for_coding_agent": false
+      },
+      "telemetry_summary": {
+        "total_events": 21,
+        "llm_call_count": 11,
+        "llm_fallback_count": 1,
+        "llm_error_count": 1,
+        "llm_total_latency_ms": 674559.6,
+        "dropped_tool_calls_total": 0,
+        "multi_tool_turns": 0,
+        "handoff_count": 0,
+        "hitl_total_wait_ms": 0
+      },
+      "telemetry_events": [
+        {
+          "ts": "2026-12-14T19:50:04+00:00",
+          "elapsed_s": 2.112,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 2111.9,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:50:04+00:00",
+          "elapsed_s": 2.114,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 1,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:50:16+00:00",
+          "elapsed_s": 14.623,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 12508.7,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:50:16+00:00",
+          "elapsed_s": 14.625,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 2,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:50:39+00:00",
+          "elapsed_s": 37.269,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 22643.7,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:50:39+00:00",
+          "elapsed_s": 37.272,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 3,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:51:09+00:00",
+          "elapsed_s": 67.213,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 29940.9,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:51:09+00:00",
+          "elapsed_s": 67.215,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 4,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:51:31+00:00",
+          "elapsed_s": 88.988,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 21772.4,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:51:31+00:00",
+          "elapsed_s": 88.991,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 5,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:51:42+00:00",
+          "elapsed_s": 100.577,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 11585.1,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:51:42+00:00",
+          "elapsed_s": 100.579,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 6,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:51:51+00:00",
+          "elapsed_s": 108.997,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 8417.9,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:51:51+00:00",
+          "elapsed_s": 108.999,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 7,
+          "tool": "design_game_spec",
+          "tool_executed": false,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:51:58+00:00",
+          "elapsed_s": 116.4,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 7400.3,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:51:58+00:00",
+          "elapsed_s": 116.402,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 8,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T19:52:09+00:00",
+          "elapsed_s": 127.527,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 11124.7,
+          "ok": true,
+          "requested_tools": [
+            "design_game_spec"
+          ],
+          "executed_tools": [
+            "design_game_spec"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T19:52:09+00:00",
+          "elapsed_s": 127.529,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 9,
+          "tool": "design_game_spec",
+          "tool_executed": true,
+          "terminal": false
+        },
+        {
+          "ts": "2026-12-14T20:01:11+00:00",
+          "elapsed_s": 669.338,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+          "is_fallback": false,
+          "latency_ms": 541807.9,
+          "ok": false,
+          "error": "Timeout: litellm.Timeout: APITimeoutError - Request timed out. Error_str: Request timed out.",
+          "requested_tools": [],
+          "executed_tools": [],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T20:01:16+00:00",
+          "elapsed_s": 674.586,
+          "type": "llm_call",
+          "agent": "ai_engineer",
+          "model": "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "is_fallback": true,
+          "latency_ms": 5246.1,
+          "ok": true,
+          "requested_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "executed_tools": [
+            "read_all_shared_artifacts"
+          ],
+          "dropped_tool_count": 0
+        },
+        {
+          "ts": "2026-12-14T20:01:16+00:00",
+          "elapsed_s": 674.59,
+          "type": "agent_turn",
+          "agent": "ai_engineer",
+          "iteration": 10,
+          "tool": "read_all_shared_artifacts",
+          "tool_executed": true,
+          "terminal": false
+        }
+      ],
+      "last_memory_item": {
+        "type": "status",
+        "status": "timeout",
+        "iteration": 10,
+        "content": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+      }
+    }
+  ]
+}

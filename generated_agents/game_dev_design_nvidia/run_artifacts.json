@@ -4,6 +4,23 @@
   "last_memory": [
     {
       "type": "tool_result",
+      "tool": "call_agent",
+      "content": {
+        "tool_executed": true,
+        "environment": "coordinator_env",
+        "result": {
+          "success": false,
+          "status": "timeout",
+          "agent": "research_major",
+          "target_environment": "research_readonly_env",
+          "published_artifacts": [],
+          "duration_ms": 353420.5,
+          "result": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
+        }
+      }
+    },
+    {
+      "type": "tool_result",
       "tool": "read_all_shared_artifacts",
       "content": {
         "tool_executed": true,
@@ -15,23 +32,9 @@
       }
     },
     {
-      "type": "tool_result",
-      "tool": "call_agent",
-      "content": {
-        "tool_executed": true,
-        "environment": "coordinator_env",
-        "result": {
-          "success": true,
-          "agent": "research_major",
-          "target_environment": "research_readonly_env",
-          "result": "Stopped: timeout ceiling (300.0s) reached. Partial result returned."
-        }
-      }
-    },
-    {
       "type": "status",
       "status": "timeout",
-      "iteration": 3,
+      "iteration": 4,
       "content": "Stopped: timeout ceiling (1800.0s) reached. Partial result returned."
     }
   ]
