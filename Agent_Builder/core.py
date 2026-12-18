@@ -612,13 +612,20 @@ def load_resume_checkpoint(
     approved_gates = sorted(
         k for k, v in saved_hitl.items() if isinstance(v, dict) and v.get("approved")
     )
+    default_pipeline = (
+        "research_major -> domain_architect -> HITL post_research_agents -> "
+        "ai_language_engineer -> ai_engineer -> HITL pre_coding_loops -> coding_agent -> "
+        "qa_agent -> qc_spec_reviewer -> qc_gatekeeper"
+    )
     resume_note = (
         "\n\n[RESUME MODE]\n"
         f"- Already published shared_state artifacts: {sorted(saved_artifacts.keys())}.\n"
         f"- Already approved HITL gates: {approved_gates}.\n"
         "- Do NOT re-run experts whose artifacts are already in shared_state or re-ask already-approved HITL gates.\n"
-        "- Read existing artifacts with `read_shared_artifact` as needed and continue directly from the next incomplete stage "
-        "(pipeline order: research_major -> domain_architect -> HITL post_research_agents -> ai_language_engineer -> ai_engineer -> HITL pre_coding_loops -> coding_agent -> qa_agent -> qc_spec_reviewer -> qc_gatekeeper)."
+        "- Read existing artifacts with `read_shared_artifact` as needed and continue directly from the next incomplete stage.\n"
+        f"- Default pipeline order: {default_pipeline}; skip stages the request does not need and say so in your plan notes.\n"
+        "- An artifact with no open entry in `shared_state['rework']` counts as accepted; "
+        "check `get_rework_ledger` before treating a published artifact as done."
     )
     print("Resuming from saved checkpoint...\n")
     return shared_state, effective_prompt + resume_note

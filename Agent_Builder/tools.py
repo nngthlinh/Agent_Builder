@@ -221,6 +221,54 @@ def publish_shared_artifact(
     return {"published": artifact_key, "total_artifacts": len(artifacts)}
 
 
+MAX_REWORK_ATTEMPTS_PER_ARTIFACT = 2
+
+
+@tool_register(tags=["coordination", "handoff", "shared_state"])
+def record_rework(
+    action_context: ActionContext,
+    artifact_key: str,
+    issue: str,
+    responsible_agent: str,
+    _shared_state: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Open or count a rework cycle for one artifact before re-delegating it.
+
+    Records which expert is responsible for the fix and the evidence of the
+    problem. Returns ``allowed=False`` once the per-artifact rework budget is
+    exhausted; the caller must then stop and report to the user instead of
+    re-delegating again.
+    """
+    ledger = _shared_state.setdefault("rework", {})
+    entry = ledger.setdefault(
+        artifact_key,
+        {"attempts": 0, "issues": [], "responsible_agent": None},
+    )
+    entry["attempts"] += 1
+    entry["issues"].append(str(issue)[:500])
+    entry["responsible_agent"] = responsible_agent
+    allowed = entry["attempts"] <= MAX_REWORK_ATTEMPTS_PER_ARTIFACT
+    return {
+        "artifact_key": artifact_key,
+        "attempt": entry["attempts"],
+        "max_attempts": MAX_REWORK_ATTEMPTS_PER_ARTIFACT,
+        "allowed": allowed,
+        "responsible_agent": responsible_agent,
+    }
+
+
+@tool_register(tags=["coordination", "handoff", "shared_state"])
+def get_rework_ledger(
+    _shared_state: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Read the rework ledger: which artifacts are being reworked, by whom, and how many attempts remain."""
+    ledger = _shared_state.get("rework", {})
+    return {
+        "rework": ledger,
+        "max_attempts_per_artifact": MAX_REWORK_ATTEMPTS_PER_ARTIFACT,
+    }
+
+
 @tool_register(tags=["handoff", "shared_state", "research", "qc"])
 def read_shared_artifact(
     action_context: ActionContext,
@@ -548,14 +596,24 @@ def create_evaluation_case(
     scenario: str,
     expected_outcome: str,
     is_adversarial: bool = False,
+    failure_class: str = "none",
 ) -> Dict[str, Any]:
-    """Create a traceable test case linked to a requirement ID."""
+    """Create a traceable test case linked to a requirement ID.
+
+    ``failure_class`` classifies what a failing run of this case would mean, so
+    the coordinator can route rework to the responsible expert:
+    - "implementation_mismatch": code deviates from the approved spec -> coding_agent.
+    - "ambiguous_contract": spec/schema itself is unclear or contradictory -> ai_language_engineer / ai_engineer.
+    - "unknown": evidence not yet sufficient to classify -> coordinator judges.
+    - "none": happy-path case, no failure expected.
+    """
     return {
         "case_id": case_id,
         "requirement_id": requirement_id,
         "scenario": scenario,
         "expected_outcome": expected_outcome,
         "is_adversarial": is_adversarial,
+        "failure_class": failure_class,
     }
 
 
@@ -581,25 +639,40 @@ def audit_spec_consistency(
 def audit_safety_and_hitl(
     action_context: ActionContext,
     spec_payload: Dict[str, Any],
+    stages_executed: List[str],
     _shared_state: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Verify environment safety, no runtime agent spawning, and the 2 HITL gates.
+    """Verify environment safety, no runtime agent spawning, and HITL gates scoped to executed stages.
 
-    Gate 1 (`post_research_agents`): user confirms which agents to build.
-    Gate 2 (`pre_coding_loops`): user confirms AI agent loops before coding_agent runs.
-    Final user sign-off is NOT required; the user inspects the .py files directly.
+    Gate 1 (`post_research_agents`): user confirms which agents to build — required
+    only when the pipeline executed design stages (ai_language_engineer / ai_engineer).
+    Gate 2 (`pre_coding_loops`): user confirms AI agent loops — required only when
+    coding_agent executed. Stages skipped by the coordinator impose no gate.
+    Rework that does not change approved designs or coordination rights does NOT
+    reopen a gate.
     """
     spawning_allowed = bool(spec_payload.get("dynamic_agent_creation", False))
     has_boundary = bool(spec_payload.get("environment_boundary"))
     approvals = _shared_state.get("hitl_approvals", {})
+
+    design_stages = {"ai_language_engineer", "ai_engineer"}
+    coding_stages = {"coding_agent"}
+    executed = set(stages_executed)
+
+    gate1_required = bool(executed & design_stages)
+    gate2_required = bool(executed & coding_stages)
     gate1_ok = bool(approvals.get("post_research_agents", {}).get("approved", False))
     gate2_ok = bool(approvals.get("pre_coding_loops", {}).get("approved", False))
-    passed = (not spawning_allowed) and has_boundary and gate1_ok and gate2_ok
+    gates_ok = (gate1_ok or not gate1_required) and (gate2_ok or not gate2_required)
+    passed = (not spawning_allowed) and has_boundary and gates_ok
     return {
         "passed": passed,
         "dynamic_agent_creation_blocked": not spawning_allowed,
         "has_environment_boundary": has_boundary,
+        "stages_executed": sorted(executed),
+        "gate1_post_research_agents_required": gate1_required,
         "gate1_post_research_agents_approved": gate1_ok,
+        "gate2_pre_coding_loops_required": gate2_required,
         "gate2_pre_coding_loops_approved": gate2_ok,
         "final_signoff_required": False,
     }

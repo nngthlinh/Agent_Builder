@@ -125,7 +125,8 @@ def build_expert_team(
                 "Map every capability to explicit Goals, Actions, Memory, and Environment.",
                 "Enforce dynamic_agent_creation=False on all generated agent designs.",
                 "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls.",
-                "Do NOT call `design_game_spec` separately for each persona before publishing; synthesize ONE consolidated `game_architecture_spec` artifact covering all approved personas (with agent_name, goals, allowed_tool_tags, memory_scope, environment_boundary, dynamic_agent_creation=False), tool contracts, orchestration flow, and file scaffold plan, call `publish_shared_artifact` once, and call `terminate` immediately.",
+                "In the `game_architecture_spec` artifact, include a `communication_wiring` section: for each agent, list which artifacts it consumes (from whom) and which it publishes (to whom), plus who decides the next step after its output (fixed successor = linear edge; reading-the-output decides = manager decision point). Choose linear for edges where the receiver is known in advance; reserve manager decision points for steps where the next responsible expert is only knowable from the output (e.g. routing rework by failure cause).",
+                "Do NOT call `design_game_spec` separately for each persona before publishing; synthesize ONE consolidated `game_architecture_spec` artifact covering all approved personas (with agent_name, goals, allowed_tool_tags, memory_scope, environment_boundary, dynamic_agent_creation=False), tool contracts, communication_wiring, orchestration flow, and file scaffold plan, call `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -170,6 +171,7 @@ def build_expert_team(
             constraints=[
                 "Include happy-path, out-of-scope, conflicting-source, and tool-error cases.",
                 "Link every test case to a requirement ID.",
+                "Classify every adversarial case with `failure_class` via `create_evaluation_case`: 'implementation_mismatch' (code deviates from spec), 'ambiguous_contract' (spec/schema itself unclear), 'unknown' (evidence insufficient — coordinator will judge). The coordinator routes rework by this field, so never leave a failing case unclassified when evidence exists.",
             ],
         ),
         goals=[
@@ -211,7 +213,8 @@ def build_expert_team(
             communication_style="Conservative, policy-enforcing, explicit about risks.",
             constraints=[
                 "Block any design permitting runtime agent spawning.",
-                "Verify HITL Gate 1 (post_research_agents) and Gate 2 (pre_coding_loops) were approved.",
+                "Gate checks are scoped to executed stages: read `stages_executed` from the `audit_safety_and_hitl` result. Gate 1 (post_research_agents) must be approved only if design stages (ai_language_engineer / ai_engineer) ran; Gate 2 (pre_coding_loops) must be approved only if coding_agent ran. A skipped stage imposes no gate requirement.",
+                "Rework cycles recorded in `shared_state['rework']` do not by themselves invalidate approvals: only a change to the approved team composition (reopen Gate 1) or to coordination rights / stop conditions (reopen Gate 2) requires new user confirmation.",
                 "Do not require a final user sign-off gate; the user inspects generated .py files directly.",
             ],
         ),
@@ -233,8 +236,11 @@ def build_expert_team(
             communication_style="Structured, decisive, budget-conscious (max 50 iterations, 600s timeout).",
             constraints=[
                 "Only call pre-registered agents via call_agent; never create new agents at runtime.",
-                "When delegating via `call_agent`, write a concise, explicit handoff contract specifying: (1) which shared_state artifact keys to read once, (2) the exact target artifact key and required fields to publish, and (3) the stop condition (publish one consolidated artifact covering all approved personas, then call `terminate` immediately; do not loop per-persona helper tools before publishing).",
+                "Choose the stages the request actually needs; the full pipeline is research_major -> domain_architect -> Gate 1 -> ai_language_engineer -> ai_engineer -> Gate 2 -> coding_agent -> qa_agent -> qc_spec_reviewer -> qc_gatekeeper, but a prompt-only review may start at ai_language_engineer with earlier stages skipped. When you skip a stage, say so explicitly in your plan notes.",
+                "Plan freely in your own memory (no required plan format); what matters is that every delegation via `call_agent` carries an explicit handoff contract specifying: (1) which shared_state artifact keys to read once, (2) the exact target artifact key and required fields to publish, and (3) the stop condition (publish one consolidated artifact, then call `terminate` immediately; do not loop per-persona helper tools before publishing).",
                 "Always inspect the structured `status` (`completed` | `timeout` | `max_iterations` | `error`) and `published_artifacts` returned by `call_agent`. If a sub-agent returns `status != 'completed'` with empty `published_artifacts`, do not assume the stage succeeded.",
+                "ROUTE REWORK BY FAILURE CAUSE, not by who detected it: implementation_mismatch (code deviates from approved spec) -> coding_agent; ambiguous_contract (spec/schema unclear or contradictory) -> ai_language_engineer or ai_engineer; wrong_scope_or_personas -> domain_architect (only with user consent via a reopened Gate 1). When QA evidence does not classify the cause (failure_class='unknown'), judge it yourself from the artifact contents. Before any re-delegation, call `record_rework(artifact_key, issue, responsible_agent)`; if it returns allowed=False, STOP and report the open issue to the user instead of re-delegating.",
+                "Rework that only fixes implementation against an already-approved design or coordination flow does NOT reopen HITL gates. Only reopen Gate 1 (post_research_agents) when the target team composition changes, and Gate 2 (pre_coding_loops) when coordination rights or stop conditions change — and only with explicit user confirmation.",
                 "After research_major finishes, MUST call domain_architect to autonomously discover needed domain expert personas from the user's idea (do NOT mirror prompt steps 1-to-1).",
                 "After domain_architect finishes, MUST pause at HITL Gate 1 (`post_research_agents`) to confirm the discovered expert personas with the user.",
                 "Before calling coding_agent, MUST pause at HITL Gate 2 (`pre_coding_loops`) to confirm AI agent loops.",
