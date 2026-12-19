@@ -28,7 +28,8 @@ from .core import (
 
 
 SUBAGENT_MAX_ITERATIONS = 20
-SUBAGENT_TIMEOUT_SECONDS = 300.0
+SUBAGENT_TIMEOUT_SECONDS = 600.0
+MAX_CALLS_PER_AGENT = 5
 _IGNORED_BASELINE_DIRS = {
     ".git",
     ".hg",
@@ -95,6 +96,22 @@ def call_agent(
         }
 
     shared_state = action_context.get("shared_state", {})
+    call_counts = shared_state.setdefault("agent_call_counts", {})
+    current_calls = int(call_counts.get(agent_name, 0))
+    if current_calls >= MAX_CALLS_PER_AGENT:
+        return {
+            "success": False,
+            "status": "error",
+            "agent": agent_name,
+            "call_count": current_calls,
+            "max_calls": MAX_CALLS_PER_AGENT,
+            "published_artifacts": [],
+            "error": (
+                f"Call limit ({MAX_CALLS_PER_AGENT}) reached for '{agent_name}'. "
+                "Stop and report the open issue to the user instead of re-delegating."
+            ),
+        }
+
     interceptor = action_context.get("handoff_interceptor")
     if callable(interceptor):
         if interceptor(agent_name, task, shared_state):
@@ -103,6 +120,11 @@ def call_agent(
                 task=task,
                 shared_state=copy.deepcopy(shared_state),
             )
+
+    call_counts[agent_name] = current_calls + 1
+    stages_executed = shared_state.setdefault("stages_executed", [])
+    if agent_name not in stages_executed:
+        stages_executed.append(agent_name)
 
     artifacts_before = _artifact_fingerprints(shared_state.get("artifacts", {}))
     telemetry = action_context.get("telemetry") or get_active_telemetry()
@@ -174,6 +196,8 @@ def call_agent(
             "status": sub_status,
             "agent": agent_name,
             "target_environment": target_agent.environment.name,
+            "call_count": call_counts[agent_name],
+            "max_calls": MAX_CALLS_PER_AGENT,
             "published_artifacts": published_artifacts,
             "duration_ms": duration_ms,
             "result": result_content,
@@ -338,103 +362,7 @@ def read_baseline_file(
 
 
 # ---------------------------------------------------------------------------
-# Domain & Persona Discovery Tools
-# ---------------------------------------------------------------------------
-
-
-@tool_register(tags=["domain_discovery"])
-def propose_domain_personas(
-    domain: str,
-    problem_analysis: str,
-    hidden_risks: List[str],
-    recommended_personas: List[Dict[str, Any]],
-    collaboration_pattern: str,
-) -> Dict[str, Any]:
-    """Propose domain-driven expert personas from first principles for a raw user idea.
-
-    Do NOT simply mirror user prompt bullets 1-to-1. Analyze the domain, surface
-    non-obvious failure modes (`hidden_risks`), and recommend distinct expert
-    personas (`recommended_personas`) where each item includes:
-    - `name`: snake_case identifier
-    - `expert_title`: authentic domain expert role
-    - `why_needed`: specific domain problem or risk this persona mitigates
-    - `responsibilities`: list of core duties
-    - `must_not_do`: explicit scope boundary
-    """
-    return {
-        "domain": domain,
-        "problem_analysis": problem_analysis,
-        "hidden_risks": hidden_risks,
-        "recommended_personas": recommended_personas,
-        "collaboration_pattern": collaboration_pattern,
-    }
-
-
-# ---------------------------------------------------------------------------
-# AI Language Engineering Tools
-# ---------------------------------------------------------------------------
-
-
-@tool_register(tags=["ai_language"])
-def draft_persona_contract(
-    role: str,
-    expertise: str,
-    communication_style: str,
-    constraints: List[str],
-) -> Dict[str, Any]:
-    """Create a structured persona specification for a target agent."""
-    return {
-        "role": role,
-        "expertise": expertise,
-        "communication_style": communication_style,
-        "constraints": constraints,
-    }
-
-
-@tool_register(tags=["ai_language"])
-def define_output_schema(
-    schema_name: str,
-    required_fields: List[str],
-    field_descriptions: Dict[str, str],
-) -> Dict[str, Any]:
-    """Define a structured JSON output contract for an agent."""
-    return {
-        "schema_name": schema_name,
-        "type": "object",
-        "required": required_fields,
-        "properties": {
-            field: {"type": "string", "description": field_descriptions.get(field, "")}
-            for field in required_fields
-        },
-    }
-
-
-# ---------------------------------------------------------------------------
-# AI Engineer Tools (GAME & MATE Architecture)
-# ---------------------------------------------------------------------------
-
-
-@tool_register(tags=["ai_engineering"])
-def design_game_spec(
-    agent_name: str,
-    goals: List[str],
-    allowed_tool_tags: List[str],
-    memory_scope: str,
-    environment_boundary: str,
-) -> Dict[str, Any]:
-    """Map an idea into a concrete GAME (Goals, Actions, Memory, Environment) spec."""
-    return {
-        "agent_name": agent_name,
-        "goals": goals,
-        "allowed_tool_tags": allowed_tool_tags,
-        "memory_scope": memory_scope,
-        "environment_boundary": environment_boundary,
-        "dynamic_agent_creation": False,
-    }
-
-
-# ---------------------------------------------------------------------------
-# Coding Agent Tools
+# HITL & Coding Agent Tools
 # ---------------------------------------------------------------------------
 
 
@@ -506,22 +434,6 @@ def request_hitl_confirmation(
     return {"gate_name": gate_name, **decision}
 
 
-@tool_register(tags=["coding"])
-def scaffold_tool_stub(
-    function_name: str,
-    tags: List[str],
-    docstring: str,
-) -> str:
-    """Generate a Python @tool_register function stub from an approved tool contract."""
-    tag_list = ", ".join(f'"{t}"' for t in tags)
-    return (
-        f'@tool_register(tags=[{tag_list}])\n'
-        f"def {function_name}() -> dict:\n"
-        f'    """{docstring}"""\n'
-        f"    raise NotImplementedError\n"
-    )
-
-
 def _resolve_generated_py_path(
     relative_path: str,
     workspace_root: str,
@@ -532,7 +444,13 @@ def _resolve_generated_py_path(
     if not str(out_root).startswith(str(base)):
         raise ValueError("generated_output_dir must stay inside workspace_root.")
 
-    target = (out_root / relative_path).resolve()
+    # Normalize accidental duplicate prefix like "generated_agents/foo/bar.py"
+    cleaned = relative_path.replace("\\", "/").lstrip("/")
+    prefix = generated_output_dir.replace("\\", "/").strip("/") + "/"
+    if cleaned.startswith(prefix):
+        cleaned = cleaned[len(prefix):]
+
+    target = (out_root / cleaned).resolve()
     if not str(target).startswith(str(out_root)):
         raise ValueError("Write/read outside generated_output_dir is forbidden.")
     if target.suffix != ".py":
@@ -639,11 +557,12 @@ def audit_spec_consistency(
 def audit_safety_and_hitl(
     action_context: ActionContext,
     spec_payload: Dict[str, Any],
-    stages_executed: List[str],
     _shared_state: Dict[str, Any],
 ) -> Dict[str, Any]:
     """Verify environment safety, no runtime agent spawning, and HITL gates scoped to executed stages.
 
+    Reads ``stages_executed`` directly from runtime ``_shared_state`` (recorded automatically
+    by ``call_agent``) rather than relying on LLM self-reporting.
     Gate 1 (`post_research_agents`): user confirms which agents to build — required
     only when the pipeline executed design stages (ai_language_engineer / ai_engineer).
     Gate 2 (`pre_coding_loops`): user confirms AI agent loops — required only when
@@ -657,7 +576,14 @@ def audit_safety_and_hitl(
 
     design_stages = {"ai_language_engineer", "ai_engineer"}
     coding_stages = {"coding_agent"}
-    executed = set(stages_executed)
+    executed = set(_shared_state.get("stages_executed", []))
+    if not executed:
+        # Backward-compatible fallback for older checkpoints without stages_executed
+        artifact_keys = set(_shared_state.get("artifacts", {}).keys())
+        if any(k in artifact_keys for k in ("language_design", "game_architecture_spec", "architecture_design")):
+            executed.update(design_stages)
+        if any("code" in k or "generated_files" in k for k in artifact_keys):
+            executed.update(coding_stages)
 
     gate1_required = bool(executed & design_stages)
     gate2_required = bool(executed & coding_stages)

@@ -20,9 +20,10 @@ from .core import (
     get_active_telemetry,
     load_resume_checkpoint,
     register_tool,
+    save_run_checkpoint,
     tool_register,
 )
-from .experts import build_expert_team
+from .experts import build_expert_team, run_linear_pipeline
 from .llm import (
     DEFAULT_CLAUDE_API_BASE,
     DEFAULT_HYBRID_AGENT_MODELS,
@@ -63,5 +64,7 @@ __all__ = [
     "make_fcc_litellm_responder",
     "make_litellm_responder",
     "register_tool",
+    "run_linear_pipeline",
+    "save_run_checkpoint",
     "tool_register",
 ]

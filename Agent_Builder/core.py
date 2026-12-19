@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union, get_type_hints
 
 MAX_ITERATIONS_CEILING = 50
-DEFAULT_TIMEOUT_SECONDS = 1800.0
+DEFAULT_TIMEOUT_SECONDS = 3600.0
 
 
 class TelemetryCollector:
@@ -608,6 +608,8 @@ def load_resume_checkpoint(
     shared_state = {
         "artifacts": dict(saved_artifacts),
         "hitl_approvals": dict(saved_hitl),
+        "stages_executed": list(data.get("stages_executed") or []),
+        "agent_call_counts": {},
     }
     approved_gates = sorted(
         k for k, v in saved_hitl.items() if isinstance(v, dict) and v.get("approved")
@@ -629,3 +631,47 @@ def load_resume_checkpoint(
     )
     print("Resuming from saved checkpoint...\n")
     return shared_state, effective_prompt + resume_note
+
+
+def save_run_checkpoint(
+    artifacts_path: Union[str, Path],
+    shared_state: Dict[str, Any],
+    memory: Optional[Memory] = None,
+) -> bool:
+    """Persist run artifacts/HITL state without clobbering a prior non-empty checkpoint on empty failures."""
+    path = Path(artifacts_path)
+    artifacts = shared_state.get("artifacts", {})
+    hitl_approvals = shared_state.get("hitl_approvals", {})
+    last_mem = memory.get_memories(limit=3) if memory is not None else []
+
+    is_empty_run = (not artifacts) and (not hitl_approvals) and (not last_mem)
+    if is_empty_run and path.is_file():
+        try:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+            if existing.get("artifacts") or existing.get("hitl_approvals") or existing.get("last_memory"):
+                print(
+                    f"[checkpoint] Skipped overwriting non-empty {path} with an empty failed run.",
+                    flush=True,
+                )
+                return False
+        except Exception:
+            pass
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "artifacts": artifacts,
+                "hitl_approvals": hitl_approvals,
+                "stages_executed": shared_state.get("stages_executed", []),
+                "agent_call_counts": shared_state.get("agent_call_counts", {}),
+                "last_memory": last_mem,
+            },
+            ensure_ascii=False,
+            indent=2,
+            default=str,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return True

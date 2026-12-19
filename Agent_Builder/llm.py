@@ -164,8 +164,21 @@ def make_litellm_responder(
 
         telemetry = get_active_telemetry()
         t0 = time.monotonic()
+        stream_deadline = t0 + effective_timeout + 120.0
+        if isinstance(remaining_budget, (int, float)):
+            stream_deadline = min(stream_deadline, t0 + max(10.0, float(remaining_budget)))
         try:
-            response = litellm.completion(**kwargs)
+            stream_resp = litellm.completion(**kwargs, stream=True)
+            chunks = []
+            for chunk in stream_resp:
+                chunks.append(chunk)
+                if time.monotonic() >= stream_deadline:
+                    raise TimeoutError(
+                        f"Stream exceeded deadline ({round(time.monotonic() - t0, 1)}s)"
+                    )
+            response = litellm.stream_chunk_builder(chunks, messages=messages)
+            if response is None:
+                raise RuntimeError("Empty streamed completion response")
         except Exception as exc:
             latency_ms = round((time.monotonic() - t0) * 1000.0, 1)
             if telemetry is not None:
