@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-14T20:03:44+01:00",
+  "updated_at": "2026-12-19T17:56:18+01:00",
   "columns": [
     {
       "id": "research_major",
@@ -134,13 +134,108 @@
     {
       "id": "run-437bd570",
       "run_number": 2,
-      "name": "Run 2",
+      "name": "Run 2 (Linear + Streaming + No Echo Tools)",
       "created_at": "2026-12-14T20:01:29+01:00",
-      "updated_at": "2026-12-14T20:01:29+01:00",
-      "components_fixed": [],
-      "fix_notes": "",
-      "result_summary": "",
-      "rows": {}
+      "updated_at": "2026-12-19T18:00:00+01:00",
+      "components_fixed": [
+        "Agent_Builder/core.py",
+        "Agent_Builder/experts.py",
+        "Agent_Builder/tools.py",
+        "Agent_Builder/llm.py",
+        "Model / Fallback",
+        "Timeout / Iterations"
+      ],
+      "fix_notes": "Thay đổi đã áp dụng cho Run 2:\n1. Thay LLM team_coordinator ở các cạnh cố định bằng Python run_linear_pipeline (experts.py) + lưu checkpoint sau từng bước + fail-fast + qc_gatekeeper deterministic.\n2. Bỏ 5 tool echo không side-effect & bỏ rework ledger, thay bằng giới hạn call_count + auto-tracking stages_executed trong call_agent (tools.py).\n3. Bật stream=True + stream_chunk_builder trong llm.py để trị dứt điểm Read timed out khi sinh JSON/code dài.\n4. Đổi primary sang nemotron-3.5-super-vl-120b-a12b (timeout 180s), nâng trần sub-agent lên 600s, ép coding_agent viết 1 file agent_team.py gọn và sửa bug trùng prefix generated_agents/generated_agents/.\n\nKế hoạch ưu tiên cho Run 3 (từ Error Analysis Run 2):\n1. Đồng bộ file_scaffold_plan trong prompt ai_engineer về đúng 1 file agent_team.py (giải quyết 9/9 case FAIL ở qc_spec_reviewer).\n2. Thêm mảng requirements (REQ-01..06) ngay trong game_architecture_spec để qa_agent & qc_spec_reviewer trace 1-1 (giải quyết 8/9 case vỡ traceability).\n3. Siết prompt coding_agent: nối litellm.completion thật (không stub hard-code), giữ đúng danh sách persona từ spec, không dùng max_depth=3 để chặn vòng lặp linear 4-5 bước; thêm tự động kiểm tra py_compile + auto-detect file .py trên đĩa khi coding_agent quên publish generated_files.",
+      "result_summary": "• Bước nhảy vọt Run 1 -> Run 2: Từ 0/9 sinh file .py (0% pass, 100% timeout 1800s) lên 11/11 case chạy ở Run 2 ĐỀU SINH ĐƯỢC agent_team.py (100%), trong đó 9/11 pass trọn 10/10 bước (qc_gatekeeper passed=True). Riêng cv_analyzer_nvidia chưa chạy lại ở Run 2 (còn checkpoint Run 1).\n• 4 bệnh hệ thống còn lại phát hiện từ Run 2:\n  1. [9/9 case] Mâu thuẫn file_scaffold_plan (6-16 file) vs coding_agent (1 file agent_team.py) -> qc_spec_reviewer đánh FAIL 100%.\n  2. [8/9 case] qa_agent tự đặt REQ-* ID không có trong game_architecture_spec -> vỡ requirement-to-QA traceability.\n  3. [10/11 case NVIDIA Free] agent_team.py sinh bằng NVIDIA Free là stub hard-code (chưa gọi litellm thật như bản Hybrid Claude), 2/5 Game Dev crash max_depth=3 khi chạy thử (prototype, art_pipeline), 1/5 tự đánh fail scope (design).\n  4. [2/11 case] coding_agent đã ghi xong agent_team.py trên đĩa nhưng quên publish generated_files hoặc lặp write_generated_py_file tới 600s (job_hunting_jd_gap_nvidia, game_dev_prototype_nvidia).",
+      "rows": {
+        "cv_analyzer_nvidia": {
+          "checked": false,
+          "cells": {
+            "team_coordinator": "Chưa chạy lại ở Run 2 (còn checkpoint Run 1: timeout 1800s ở ai_engineer)."
+          }
+        },
+        "phd_cv_analyzer_hybrid_claude": {
+          "checked": true,
+          "cells": {
+            "qc_spec_reviewer": "FAIL (5 gaps): REQ-* chưa định nghĩa trong spec, QA lệch enum verdict, scaffold 12 file vs 1 file agent_team.py.",
+            "qc_gatekeeper": "PASS 10/10. agent_team.py (Claude Sonnet) đã nối litellm.completion thật; cần đổi MODEL default và truyền SHARED_STATE vào message các bước sau."
+          }
+        },
+        "phd_cv_analyzer_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Sinh xong agent_team.py nhưng đổi tên 3 persona khác với spec (bỏ sót pi_admissions, evidence_auditor).",
+            "qc_spec_reviewer": "FAIL (5 gaps): lệch roster persona, thiếu định nghĩa REQ-*, scaffold 14 file vs 1 file.",
+            "qc_gatekeeper": "PASS 10/10."
+          }
+        },
+        "game_dev_design_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Sinh xong agent_team.py (stub, chưa gọi LLM); bug logic ở audit_integrity tự quét từ cấm trong chính cut_deferred -> luôn fail.",
+            "qc_spec_reviewer": "FAIL (4 gaps): REQ-TOOL-01 thiếu trong spec, scaffold 16 file vs 1 file.",
+            "qc_gatekeeper": "PASS 10/10."
+          }
+        },
+        "game_dev_prototype_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Đã ghi agent_team.py trên đĩa (stub) nhưng chưa publish generated_files; bug crash max_depth=3 trên chuỗi 4 cạnh (5 agents)."
+          }
+        },
+        "game_dev_architecture_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Sinh xong agent_team.py sạch nhất bộ Game Dev (chạy êm, đủ 5 agents, nhưng còn là JSON stub chưa nối LLM).",
+            "qc_spec_reviewer": "FAIL (3 gaps): REQ-ARCH-001..006 chưa định nghĩa trong spec, scaffold plan không liệt kê agent_team.py.",
+            "qc_gatekeeper": "PASS 10/10."
+          }
+        },
+        "game_dev_art_pipeline_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Sinh xong agent_team.py (stub); bug crash max_depth=3 ở agent thứ 4 do depth tăng trước khi chạy.",
+            "qc_spec_reviewer": "FAIL (4 gaps): trùng REQ-ARCH-006/007, scaffold 13 file vs 1 file.",
+            "qc_gatekeeper": "PASS 10/10."
+          }
+        },
+        "game_dev_qa_polish_nvidia": {
+          "checked": true,
+          "cells": {
+            "ai_engineer": "Gõ nhầm dấu phẩy kép ',,' trong JSON game_architecture_spec (đã vá auto-repair ở experts.py).",
+            "coding_agent": "Sinh xong agent_team.py (stub); thiếu 2/5 persona trong spec, trùng key dict 'ui'/'combat' ở juice_catalog.",
+            "qc_spec_reviewer": "FAIL (4 gaps): typo ',,', scaffold 6 file vs 1 file, REQ-SCOPE-001 thiếu happy-path.",
+            "qc_gatekeeper": "PASS 10/10 (sau khi vá JSON repair)."
+          }
+        },
+        "job_hunting_filtering_nvidia": {
+          "checked": true,
+          "cells": {
+            "qc_spec_reviewer": "FAIL (3 gaps): REQ-* chưa định nghĩa trong spec, scaffold 6 file vs 1 file.",
+            "qc_gatekeeper": "PASS 10/10. Đã sinh agent_team.py."
+          }
+        },
+        "job_hunting_jd_gap_nvidia": {
+          "checked": true,
+          "cells": {
+            "coding_agent": "Đã ghi xong agent_team.py trên đĩa nhưng lặp write_generated_py_file 7 lần quên publish generated_files -> chạm trần 600s fail-fast."
+          }
+        },
+        "job_hunting_tailoring_nvidia": {
+          "checked": true,
+          "cells": {
+            "qc_spec_reviewer": "FAIL (5 gaps): REQ-ARCH-001..009 chưa định nghĩa trong spec, thiếu REQ-ARCH-008, scaffold 7 file vs 1 file.",
+            "qc_gatekeeper": "PASS 10/10. Đã sinh agent_team.py."
+          }
+        },
+        "job_hunting_tracking_nvidia": {
+          "checked": true,
+          "cells": {
+            "qc_spec_reviewer": "FAIL (1 gap duy nhất — sạch nhất cả batch!): thiếu rule xử lý out-of-scope data có sẵn trong pipeline_state (REQ-SCHEMA-006).",
+            "qc_gatekeeper": "PASS 10/10. Đã sinh agent_team.py."
+          }
+        }
+      }
     }
   ]
 }
