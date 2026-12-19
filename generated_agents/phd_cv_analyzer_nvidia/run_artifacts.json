@@ -46,14 +46,6 @@
     "qa_agent",
     "qc_spec_reviewer"
   ],
-  "agent_call_counts": {
-    "research_major": 1,
-    "domain_architect": 1,
-    "ai_language_engineer": 1,
-    "ai_engineer": 1,
-    "coding_agent": 1,
-    "qa_agent": 1,
-    "qc_spec_reviewer": 1
-  },
+  "agent_call_counts": {},
   "last_memory": []
 }
