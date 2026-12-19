@@ -17,6 +17,7 @@ All agents are registered into a `StaticAgentRegistry` and sealed at startup.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 
@@ -534,7 +535,12 @@ def run_linear_pipeline(
         try:
             spec_payload = json.loads(spec_payload)
         except Exception:
-            spec_payload = {}
+            try:
+                repaired = re.sub(r",\s*,+", ",", spec_payload)
+                repaired = re.sub(r",\s*([}\]])", r"\1", repaired)
+                spec_payload = json.loads(repaired)
+            except Exception:
+                spec_payload = {}
     if not isinstance(spec_payload, dict):
         spec_payload = {}
     if "environment_boundary" not in spec_payload:

@@ -154,16 +154,29 @@ def parse_script_metadata(py_path: Path) -> dict[str, Any]:
         if first_line:
             title = first_line
 
+    str_consts: dict[str, str] = {}
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id.endswith("AGENT_MODELS"):
-                    try:
-                        val = ast.literal_eval(node.value)
-                        if isinstance(val, dict):
-                            models = {str(k): str(v) for k, v in val.items()}
-                    except Exception:
-                        pass
+                if isinstance(target, ast.Name) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+                    str_consts[target.id] = node.value.value
+
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and (
+                    target.id.endswith("AGENT_MODELS") or target.id.endswith("CLAUDE_MODELS")
+                ):
+                    if isinstance(node.value, ast.Dict):
+                        parsed_models: dict[str, str] = {}
+                        for k_node, v_node in zip(node.value.keys, node.value.values):
+                            if isinstance(k_node, ast.Constant) and isinstance(k_node.value, str):
+                                if isinstance(v_node, ast.Constant) and isinstance(v_node.value, str):
+                                    parsed_models[k_node.value] = v_node.value
+                                elif isinstance(v_node, ast.Name) and v_node.id in str_consts:
+                                    parsed_models[k_node.value] = str_consts[v_node.id]
+                        if parsed_models:
+                            models = parsed_models
 
     return {
         "id": persona_id,
@@ -204,6 +217,50 @@ def scan_live_artifacts(persona_id: str) -> dict[str, Any]:
     artifacts = data.get("artifacts", {})
     if isinstance(artifacts, dict):
         info["artifact_keys"] = sorted(artifacts.keys())
+
+        def _as_dict(val: Any) -> dict[str, Any]:
+            if isinstance(val, dict):
+                return val
+            if isinstance(val, str):
+                try:
+                    parsed = json.loads(val)
+                    return parsed if isinstance(parsed, dict) else {}
+                except Exception:
+                    return {}
+            return {}
+
+        # Linear-pipeline QC & coding checks
+        spec_audit = _as_dict(artifacts.get("qc_spec_audit"))
+        if spec_audit:
+            verdict = str(spec_audit.get("verdict", "")).upper()
+            gaps = spec_audit.get("gaps") or []
+            if verdict == "FAIL" or gaps:
+                first_gap = ""
+                if isinstance(gaps, list) and gaps:
+                    g0 = gaps[0]
+                    first_gap = (
+                        f": {g0.get('id', '')} {g0.get('issue') or g0.get('description') or ''}"
+                        if isinstance(g0, dict)
+                        else f": {g0}"
+                    )
+                info["detected_cells"]["qc_spec_reviewer"] = (
+                    f"{verdict or 'GAPS'} ({len(gaps)} gap(s)){first_gap}"[:140]
+                )
+
+        gate_audit = _as_dict(artifacts.get("qc_gatekeeper_audit"))
+        if gate_audit and gate_audit.get("passed") is False:
+            failed_flags = [
+                k for k in ("dynamic_agent_creation_blocked", "has_environment_boundary",
+                            "gate1_post_research_agents_approved", "gate2_pre_coding_loops_approved")
+                if gate_audit.get(k) is False
+            ]
+            info["detected_cells"]["qc_gatekeeper"] = (
+                f"Gatekeeper FAIL ({', '.join(failed_flags) or 'see audit'})"[:140]
+            )
+
+        stages_executed = data.get("stages_executed") or []
+        if isinstance(stages_executed, list) and "coding_agent" in stages_executed and info["generated_py_count"] == 0:
+            info["detected_cells"]["coding_agent"] = "coding_agent ran but 0 .py files generated"
 
     last_mem = data.get("last_memory", [])
     if isinstance(last_mem, list):
