@@ -394,7 +394,11 @@ def run_linear_pipeline(
                 "`communication_wiring` (linear edges or 1-level manager decision points only), "
                 "`orchestration_flow`, `file_scaffold_plan`, and top-level `dynamic_agent_creation: false` "
                 "and `environment_boundary`.\n"
-                "3. Call `terminate` immediately after publishing."
+                "3. Explicitly specify these implementation constraints in `orchestration_flow` and `file_scaffold_plan` for `coding_agent`:\n"
+                "   - When the spec defines a linear pipeline of N agents (N-1 handoff edges), `max_depth` in config MUST be >= N-1 (or set to None / sufficiently large for a sealed non-recursive linear pipeline).\n"
+                "   - Forbid mutable module-level state that survives between calls (call counters, shared dicts, rework ledgers); all per-run state must be created inside `run_pipeline` or reset at entry-point start so repeated calls with the same input behave identically.\n"
+                "   - Require `def run_pipeline(payload: dict) -> dict` as the unified module entry point returning a non-None dict of pipeline results (if `main()` is included, it must delegate to `run_pipeline` and return its result).\n"
+                "4. Call `terminate` immediately after publishing."
             ),
         },
         {
@@ -413,7 +417,12 @@ def run_linear_pipeline(
                 "1. Call `read_shared_artifact(artifact_key='game_architecture_spec')` ONCE (do NOT load all artifacts).\n"
                 "2. Write ONE concise, self-contained runnable Python module (`<project_subdir>/agent_team.py`, ~120-180 lines) "
                 "using `write_generated_py_file` implementing the personas, tools, StaticAgentRegistry (sealed, dynamic_agent_creation=False), "
-                "and linear runner from the spec. Never modify `Agent_Builder/`.\n"
+                "and linear runner from the spec. Never modify `Agent_Builder/`. Mandatory code rules:\n"
+                "   - Before writing, count the linear handoff edges in the spec. The runner's max_depth MUST be >= number of edges (or removed entirely for a sealed linear pipeline).\n"
+                "   - The module must NOT hold mutable module-level state that survives between calls to its entry point (call counters, shared dicts, ledgers). If per-run state is needed, create it inside the entry point or reset it at entry-point start. The entry point must behave identically on repeated calls with the same input.\n"
+                "   - The module MUST expose exactly `def run_pipeline(payload: dict) -> dict` as its entry point, returning a non-None dict with the pipeline results (a `main()` that only prints and returns None is a contract violation; if you add main(), it must delegate to run_pipeline and return its result).\n"
+                "   - When instantiating agents from a constructor mapping, call the mapped subclass constructor (cls(...)), never the base class.\n"
+                "   - Never repeat keys in any dict literal. If `write_generated_py_file` returns `written: False` with `errors`, fix every reported error and call `write_generated_py_file` again before publishing.\n"
                 "3. Immediately publish ONE JSON artifact under key `generated_files` listing the written file path and summary.\n"
                 "4. Call `terminate` immediately after publishing."
             ),

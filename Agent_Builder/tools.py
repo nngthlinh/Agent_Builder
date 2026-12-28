@@ -6,6 +6,7 @@ receives only the exact tool subset matching its role and environment boundary.
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import time
@@ -458,6 +459,56 @@ def _resolve_generated_py_path(
     return target
 
 
+def validate_generated_py_source(content: str) -> List[str]:
+    """Statically validate generated Python source before writing it to disk.
+
+    Enforces:
+    - Valid Python syntax (`ast.parse` with line number on SyntaxError).
+    - No duplicate `ast.Constant` keys in any `ast.Dict` literal.
+    - Presence of `class StaticAgentRegistry`.
+    - Presence of module-level `def run_pipeline(...)` entry point.
+    """
+    try:
+        tree = ast.parse(content)
+    except SyntaxError as exc:
+        return [f"SyntaxError at line {exc.lineno}: {exc.msg}"]
+
+    errors: List[str] = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            seen_keys: set[tuple[type[Any], Any]] = set()
+            for key_node in node.keys:
+                if not isinstance(key_node, ast.Constant):
+                    continue
+                typed_key = (type(key_node.value), key_node.value)
+                if typed_key in seen_keys:
+                    errors.append(
+                        f"duplicate dict key {key_node.value!r} at line {key_node.lineno}"
+                    )
+                else:
+                    seen_keys.add(typed_key)
+
+    has_registry = any(
+        isinstance(node, ast.ClassDef) and node.name == "StaticAgentRegistry"
+        for node in ast.walk(tree)
+    )
+    if not has_registry:
+        errors.append("missing required class 'StaticAgentRegistry'")
+
+    has_run_pipeline = any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "run_pipeline"
+        for node in tree.body
+    )
+    if not has_run_pipeline:
+        errors.append(
+            "missing required entry point 'def run_pipeline(payload: dict) -> dict'"
+        )
+
+    return errors
+
+
 @tool_register(tags=["coding"])
 def write_generated_py_file(
     action_context: ActionContext,
@@ -469,12 +520,20 @@ def write_generated_py_file(
     """Write a target agent .py file into `generated_agents/` for future refinement.
 
     Forbidden from modifying `Agent_Builder/` or building/running the final product.
+    Validates syntax, duplicate dict keys, StaticAgentRegistry, and run_pipeline before writing.
     """
     target = _resolve_generated_py_path(
         relative_path=relative_path,
         workspace_root=_workspace_root,
         generated_output_dir=_generated_output_dir,
     )
+    errors = validate_generated_py_source(content)
+    if errors:
+        return {
+            "written": False,
+            "path": str(target),
+            "errors": errors,
+        }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
     return {
