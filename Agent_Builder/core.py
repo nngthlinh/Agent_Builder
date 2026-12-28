@@ -296,6 +296,8 @@ class Memory:
     def get_memories(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         if limit is None:
             return list(self.items)
+        if limit <= 0:
+            return []
         return self.items[-limit:]
 
 
