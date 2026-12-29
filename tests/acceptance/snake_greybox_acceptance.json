@@ -1,0 +1,162 @@
+{
+  "spec_id": "snake_greybox_v1",
+  "genre": "grid_snake",
+  "match_keywords": ["snake", "ran_san_moi", "rắn săn mồi", "grid-snake"],
+  "cases": [
+    {
+      "id": "snake.conformance.discrete_grid_geometry",
+      "requirement_id": "REQ-SNAKE-CONFORMANCE-01",
+      "target_artifact_kind": "html5_canvas",
+      "failure_class": "implementation_mismatch",
+      "is_adversarial": true,
+      "given": [
+        { "action": "key", "key": " ", "code": "Space" }
+      ],
+      "when": [
+        { "action": "eval", "code": "__harness.notes.segmentCount = (typeof snake !== 'undefined' && Array.isArray(snake)) ? snake.length : null;" }
+      ],
+      "then": [
+        "Artifact implements a multi-segment discrete grid snake (no platformer platforms array), with integer COLS/ROWS >= 10 and every snake segment on integer grid coordinates within [0, COLS) x [0, ROWS)."
+      ],
+      "assertions": [
+        {
+          "description": "Multi-segment discrete grid snake exists on integer grid cells without platformer template structures",
+          "expr": "typeof snake !== 'undefined' && Array.isArray(snake) && snake.length >= 3 && typeof platforms === 'undefined' && typeof COLS === 'number' && Number.isInteger(COLS) && COLS >= 10 && typeof ROWS === 'number' && Number.isInteger(ROWS) && ROWS >= 10 && snake.every(seg => seg && Number.isInteger(seg.x) && Number.isInteger(seg.y) && seg.x >= 0 && seg.x < COLS && seg.y >= 0 && seg.y < ROWS)",
+          "expected": {
+            "has_snake_segments": true,
+            "has_platformer_platforms": false,
+            "all_segments_integer_grid_coords": true
+          },
+          "actual_expr": "({ has_snake_segments: typeof snake !== 'undefined' && Array.isArray(snake) && snake.length >= 3, has_platformer_platforms: typeof platforms !== 'undefined', grid: { cols: typeof COLS !== 'undefined' ? COLS : null, rows: typeof ROWS !== 'undefined' ? ROWS : null }, all_segments_integer_grid_coords: typeof snake !== 'undefined' && Array.isArray(snake) && typeof COLS === 'number' && typeof ROWS === 'number' ? snake.every(seg => seg && Number.isInteger(seg.x) && Number.isInteger(seg.y) && seg.x >= 0 && seg.x < COLS && seg.y >= 0 && seg.y < ROWS) : false })"
+        }
+      ]
+    },
+    {
+      "id": "snake.conformance.tick_driven_not_frame_dt",
+      "requirement_id": "REQ-SNAKE-CONFORMANCE-02",
+      "target_artifact_kind": "html5_canvas",
+      "failure_class": "implementation_mismatch",
+      "is_adversarial": true,
+      "given": [
+        { "action": "key", "key": " ", "code": "Space" },
+        {
+          "action": "eval",
+          "code": "__harness.notes.beforeRaf = (typeof snake !== 'undefined' && Array.isArray(snake)) ? JSON.stringify(snake) : null; __harness.notes.headBeforeTick = (typeof snake !== 'undefined' && Array.isArray(snake) && snake[0]) ? {x: snake[0].x, y: snake[0].y} : null;"
+        }
+      ],
+      "when": [
+        { "action": "raf", "frames": 6, "dt_ms": 16.67 },
+        {
+          "action": "eval",
+          "code": "__harness.notes.afterRaf = (typeof snake !== 'undefined' && Array.isArray(snake)) ? JSON.stringify(snake) : null;"
+        },
+        { "action": "tick", "count": 1 }
+      ],
+      "then": [
+        "Movement is strictly discrete per-tick (not per-frame requestAnimationFrame dt physics), and 1 tick moves the head by exact integer Manhattan distance 1."
+      ],
+      "assertions": [
+        {
+          "description": "requestAnimationFrame render frames do not mutate snake coordinates; 1 interval tick advances head by exact integer step 1",
+          "expr": "__harness.notes.beforeRaf !== null && __harness.notes.beforeRaf === __harness.notes.afterRaf && typeof snake !== 'undefined' && Array.isArray(snake) && snake.length >= 3 && snake.every(seg => Number.isInteger(seg.x) && Number.isInteger(seg.y)) && Math.abs(snake[0].x - __harness.notes.headBeforeTick.x) + Math.abs(snake[0].y - __harness.notes.headBeforeTick.y) === 1",
+          "expected": {
+            "unchanged_across_raf_frames": true,
+            "manhattan_step_per_tick": 1,
+            "all_integer_coords": true
+          },
+          "actual_expr": "({ unchanged_across_raf_frames: __harness.notes.beforeRaf !== null && __harness.notes.beforeRaf === __harness.notes.afterRaf, manhattan_step_per_tick: (typeof snake !== 'undefined' && Array.isArray(snake) && snake[0] && __harness.notes.headBeforeTick) ? Math.abs(snake[0].x - __harness.notes.headBeforeTick.x) + Math.abs(snake[0].y - __harness.notes.headBeforeTick.y) : null, all_integer_coords: (typeof snake !== 'undefined' && Array.isArray(snake)) ? snake.every(seg => Number.isInteger(seg.x) && Number.isInteger(seg.y)) : false })"
+        }
+      ]
+    },
+    {
+      "id": "snake.start.active_on_space",
+      "requirement_id": "REQ-SNAKE-FSM-01",
+      "target_artifact_kind": "html5_canvas",
+      "failure_class": "implementation_mismatch",
+      "is_adversarial": false,
+      "given": [
+        "Game boots in IDLE state waiting for start input"
+      ],
+      "when": [
+        { "action": "key", "key": " ", "code": "Space" }
+      ],
+      "then": [
+        "after SPACE key event, state == 'ACTIVE' and tick interval is registered"
+      ],
+      "assertions": [
+        {
+          "description": "after SPACE key event, state == 'ACTIVE'",
+          "expr": "typeof state !== 'undefined' && state === 'ACTIVE' && __harness.activeIntervalCount() >= 1",
+          "expected": {
+            "state": "ACTIVE",
+            "has_active_tick_timer": true
+          },
+          "actual_expr": "({ state: typeof state !== 'undefined' ? state : null, has_active_tick_timer: __harness.activeIntervalCount() >= 1 })"
+        }
+      ]
+    },
+    {
+      "id": "snake.move.not_self_collide",
+      "requirement_id": "REQ-SNAKE-MOVE-01",
+      "target_artifact_kind": "html5_canvas",
+      "failure_class": "implementation_mismatch",
+      "is_adversarial": false,
+      "given": [
+        { "action": "key", "key": " ", "code": "Space" },
+        {
+          "action": "eval",
+          "code": "__harness.notes.initHead = (typeof snake !== 'undefined' && Array.isArray(snake) && snake[0]) ? {x: snake[0].x, y: snake[0].y} : null; __harness.notes.initBody = (typeof snake !== 'undefined' && Array.isArray(snake)) ? snake.slice(1).map(s => ({x: s.x, y: s.y})) : []; __harness.notes.initDir = (typeof dir !== 'undefined' && dir) ? {x: dir.x, y: dir.y} : null; __harness.notes.firstStepHead = (__harness.notes.initHead && __harness.notes.initDir) ? {x: __harness.notes.initHead.x + __harness.notes.initDir.x, y: __harness.notes.initHead.y + __harness.notes.initDir.y} : null; __harness.notes.firstStepCollidesBody = Boolean(__harness.notes.firstStepHead && __harness.notes.initBody.some(s => s.x === __harness.notes.firstStepHead.x && s.y === __harness.notes.firstStepHead.y));"
+        }
+      ],
+      "when": [
+        { "action": "tick", "count": 4 }
+      ],
+      "then": [
+        "after 4 ticks without steering into itself, state remains 'ACTIVE' and head does not collide with body"
+      ],
+      "assertions": [
+        {
+          "description": "after advancing ticks from initial spawn, head does not self-collide with body and state == 'ACTIVE'",
+          "expr": "typeof state !== 'undefined' && state === 'ACTIVE' && !__harness.notes.firstStepCollidesBody && typeof snake !== 'undefined' && Array.isArray(snake) && snake.length >= 3 && !snake.slice(1).some(s => s.x === snake[0].x && s.y === snake[0].y)",
+          "expected": {
+            "state": "ACTIVE",
+            "head_collides_with_body": false
+          },
+          "actual_expr": "({ state: typeof state !== 'undefined' ? state : null, head: __harness.notes.firstStepCollidesBody ? [__harness.notes.firstStepHead.x, __harness.notes.firstStepHead.y] : (typeof snake !== 'undefined' && Array.isArray(snake) && snake[0] ? [snake[0].x, snake[0].y] : null), body: __harness.notes.firstStepCollidesBody ? __harness.notes.initBody.map(s => [s.x, s.y]) : (typeof snake !== 'undefined' && Array.isArray(snake) ? snake.slice(1).map(s => [s.x, s.y]) : null), head_collides_with_body: Boolean(__harness.notes.firstStepCollidesBody || (typeof snake !== 'undefined' && Array.isArray(snake) && snake.length > 1 && snake.slice(1).some(s => s.x === snake[0].x && s.y === snake[0].y))) })"
+        }
+      ]
+    },
+    {
+      "id": "snake.food.score_increases",
+      "requirement_id": "REQ-SNAKE-FOOD-01",
+      "target_artifact_kind": "html5_canvas",
+      "failure_class": "implementation_mismatch",
+      "is_adversarial": false,
+      "given": [
+        { "action": "key", "key": " ", "code": "Space" },
+        {
+          "action": "eval",
+          "code": "__harness.notes.prevScore = typeof score === 'number' ? score : -1; __harness.notes.prevLen = (typeof snake !== 'undefined' && Array.isArray(snake)) ? snake.length : -1; if (typeof snake !== 'undefined' && Array.isArray(snake) && snake[0] && typeof dir !== 'undefined' && typeof food !== 'undefined') { food = {x: snake[0].x + dir.x, y: snake[0].y + dir.y}; }"
+        }
+      ],
+      "when": [
+        { "action": "tick", "count": 1 }
+      ],
+      "then": [
+        "score increases and tail grows by 1 segment on food overlap"
+      ],
+      "assertions": [
+        {
+          "description": "score increases and snake length grows by 1 on food overlap",
+          "expr": "typeof state !== 'undefined' && state === 'ACTIVE' && typeof score === 'number' && score > __harness.notes.prevScore && typeof snake !== 'undefined' && Array.isArray(snake) && snake.length === __harness.notes.prevLen + 1",
+          "expected": {
+            "state": "ACTIVE",
+            "score_increased": true,
+            "grew_by_one": true
+          },
+          "actual_expr": "({ state: typeof state !== 'undefined' ? state : null, prev_score: __harness.notes.prevScore, score: typeof score !== 'undefined' ? score : null, prev_length: __harness.notes.prevLen, length: (typeof snake !== 'undefined' && Array.isArray(snake)) ? snake.length : null })"
+        }
+      ]
+    }
+  ]
+}

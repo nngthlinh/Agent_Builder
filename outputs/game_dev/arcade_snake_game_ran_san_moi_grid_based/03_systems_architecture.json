@@ -1,0 +1,1201 @@
+{
+  "status": "error",
+  "error": "max_depth 4 exceeded",
+  "depth": 5,
+  "context": {
+    "payload": {
+      "game_idea": "Arcade Snake game (Ran san moi): grid-based snake movement with WASD/Arrow keys, eating food pellets to grow tail and increase score, gradual speed ramp-up, wall and self-tail collision game-over with R to restart",
+      "core_loop": {
+        "core_feeling": "Escalating arcade tension as the snake grows longer and faster, turning every turn into a calculated risk.",
+        "mechanic": "Continuous grid-based snake movement where the player steers to consume food while avoiding walls and its own tail.",
+        "player_action": "Press WASD or Arrow keys to change the snake's direction toward the next food pellet.",
+        "reward": "Gain score points, grow the snake's tail by one segment, and respawn a new food pellet.",
+        "progression": "Movement speed ramps up gradually and the tail lengthens, shrinking safe navigation space; high score persists between runs.",
+        "repeat_condition": "Collide with a wall or the snake's own tail to trigger Game Over, then press R to restart.",
+        "loop_steps": [
+          "Snake moves automatically forward on the grid each tick.",
+          "Player presses a direction key to steer the snake toward food.",
+          "Snake head overlaps a food pellet.",
+          "Score increases, tail grows by one segment, and a new food pellet spawns.",
+          "Game speed increases slightly, raising difficulty.",
+          "Repeat steps 1-4 until the snake hits a wall or its own tail.",
+          "Game Over displays final score; press R to restart the loop."
+        ]
+      },
+      "prototype_fsm": {
+        "fsm_definition": {
+          "initial_state": "IDLE",
+          "states": {
+            "IDLE": {
+              "entry_actions": [
+                "load_persisted_high_score"
+              ],
+              "transitions": [
+                {
+                  "event": "input.start",
+                  "target": "INIT_RUN",
+                  "guard": "system_ready"
+                }
+              ]
+            },
+            "INIT_RUN": {
+              "entry_actions": [
+                "reset_snake_state",
+                "reset_score_state",
+                "reset_tick_interval",
+                "spawn_initial_food",
+                "start_tick_clock"
+              ],
+              "transitions": [
+                {
+                  "event": "run.initialized",
+                  "target": "ACTIVE"
+                }
+              ]
+            },
+            "ACTIVE": {
+              "entry_actions": [],
+              "exit_actions": [
+                "stop_tick_clock"
+              ],
+              "transitions": [
+                {
+                  "event": "system.tick",
+                  "target": "ACTIVE",
+                  "action": "execute_move_tick"
+                },
+                {
+                  "event": "input.direction",
+                  "target": "ACTIVE",
+                  "action": "enqueue_direction_intent"
+                },
+                {
+                  "event": "food.consumed",
+                  "target": "ACTIVE",
+                  "action": "apply_consumption_effects"
+                },
+                {
+                  "event": "collision.wall",
+                  "target": "GAME_OVER"
+                },
+                {
+                  "event": "collision.self",
+                  "target": "GAME_OVER"
+                }
+              ]
+            },
+            "GAME_OVER": {
+              "entry_actions": [
+                "capture_final_score",
+                "compare_and_persist_high_score",
+                "stop_tick_clock"
+              ],
+              "transitions": [
+                {
+                  "event": "input.restart",
+                  "target": "INIT_RUN"
+                },
+                {
+                  "event": "input.quit",
+                  "target": "IDLE"
+                }
+              ]
+            }
+          }
+        },
+        "event_bus_topics": [
+          "input.key_pressed",
+          "input.direction_intent",
+          "system.tick",
+          "snake.move_executed",
+          "snake.state_updated",
+          "food.spawned",
+          "food.consumed",
+          "collision.wall_detected",
+          "collision.self_detected",
+          "score.updated",
+          "high_score.updated",
+          "speed.updated",
+          "run.started",
+          "run.initialized",
+          "run.ended",
+          "run.restarted",
+          "fsm.transitioned"
+        ],
+        "bounded_contexts": [
+          "gameplay_logic",
+          "greybox_render",
+          "input_handling"
+        ],
+        "decoupling_notes": "The FSM owns only state lifecycle and transition guards. All gameplay systems (input, movement, collision, scoring, persistence, clock) are independent modules that publish to and subscribe from the event bus. The FSM does not hold direct references to entity data; it reacts to domain events and emits transition events. Input is decoupled from movement by a direction buffer consumed on the system tick. Collision detection publishes domain events without knowing the FSM state; the FSM listens for collision events to terminate the run. Persistence subscribes to run.ended and high_score.updated, remaining unaware of the in-run state machine.",
+        "interface_contracts": [
+          "InputProvider: poll_inputs() -> list of {key_code, timestamp}; provides start, restart, quit, and directional intents.",
+          "Grid: is_cell_valid(coordinate), is_cell_occupied(coordinate), get_empty_cells() -> list of coordinates.",
+          "SnakeEntity: head_position(), body_positions(), current_direction(), queue_direction(direction), move_one_step(), grow_by(segments), reset().",
+          "FoodEntity: position(), spawn_at(coordinate), respawn_on(empty_cells).",
+          "ScoreModel: current_score, high_score, add(points), reset(), persist().",
+          "TickClock: interval_ms, set_interval(ms), register_callback(fn), start(), stop().",
+          "EventBus: publish(topic, payload), subscribe(topic, handler), unsubscribe(topic, handler).",
+          "GreyboxFSM: current_state(), transition(event_name, payload?), on_enter(state, actions), on_exit(state, actions)."
+        ]
+      }
+    },
+    "published": {
+      "upstream_input": {
+        "game_idea": "Arcade Snake game (Ran san moi): grid-based snake movement with WASD/Arrow keys, eating food pellets to grow tail and increase score, gradual speed ramp-up, wall and self-tail collision game-over with R to restart",
+        "core_loop": {
+          "core_feeling": "Escalating arcade tension as the snake grows longer and faster, turning every turn into a calculated risk.",
+          "mechanic": "Continuous grid-based snake movement where the player steers to consume food while avoiding walls and its own tail.",
+          "player_action": "Press WASD or Arrow keys to change the snake's direction toward the next food pellet.",
+          "reward": "Gain score points, grow the snake's tail by one segment, and respawn a new food pellet.",
+          "progression": "Movement speed ramps up gradually and the tail lengthens, shrinking safe navigation space; high score persists between runs.",
+          "repeat_condition": "Collide with a wall or the snake's own tail to trigger Game Over, then press R to restart.",
+          "loop_steps": [
+            "Snake moves automatically forward on the grid each tick.",
+            "Player presses a direction key to steer the snake toward food.",
+            "Snake head overlaps a food pellet.",
+            "Score increases, tail grows by one segment, and a new food pellet spawns.",
+            "Game speed increases slightly, raising difficulty.",
+            "Repeat steps 1-4 until the snake hits a wall or its own tail.",
+            "Game Over displays final score; press R to restart the loop."
+          ]
+        },
+        "prototype_fsm": {
+          "fsm_definition": {
+            "initial_state": "IDLE",
+            "states": {
+              "IDLE": {
+                "entry_actions": [
+                  "load_persisted_high_score"
+                ],
+                "transitions": [
+                  {
+                    "event": "input.start",
+                    "target": "INIT_RUN",
+                    "guard": "system_ready"
+                  }
+                ]
+              },
+              "INIT_RUN": {
+                "entry_actions": [
+                  "reset_snake_state",
+                  "reset_score_state",
+                  "reset_tick_interval",
+                  "spawn_initial_food",
+                  "start_tick_clock"
+                ],
+                "transitions": [
+                  {
+                    "event": "run.initialized",
+                    "target": "ACTIVE"
+                  }
+                ]
+              },
+              "ACTIVE": {
+                "entry_actions": [],
+                "exit_actions": [
+                  "stop_tick_clock"
+                ],
+                "transitions": [
+                  {
+                    "event": "system.tick",
+                    "target": "ACTIVE",
+                    "action": "execute_move_tick"
+                  },
+                  {
+                    "event": "input.direction",
+                    "target": "ACTIVE",
+                    "action": "enqueue_direction_intent"
+                  },
+                  {
+                    "event": "food.consumed",
+                    "target": "ACTIVE",
+                    "action": "apply_consumption_effects"
+                  },
+                  {
+                    "event": "collision.wall",
+                    "target": "GAME_OVER"
+                  },
+                  {
+                    "event": "collision.self",
+                    "target": "GAME_OVER"
+                  }
+                ]
+              },
+              "GAME_OVER": {
+                "entry_actions": [
+                  "capture_final_score",
+                  "compare_and_persist_high_score",
+                  "stop_tick_clock"
+                ],
+                "transitions": [
+                  {
+                    "event": "input.restart",
+                    "target": "INIT_RUN"
+                  },
+                  {
+                    "event": "input.quit",
+                    "target": "IDLE"
+                  }
+                ]
+              }
+            }
+          },
+          "event_bus_topics": [
+            "input.key_pressed",
+            "input.direction_intent",
+            "system.tick",
+            "snake.move_executed",
+            "snake.state_updated",
+            "food.spawned",
+            "food.consumed",
+            "collision.wall_detected",
+            "collision.self_detected",
+            "score.updated",
+            "high_score.updated",
+            "speed.updated",
+            "run.started",
+            "run.initialized",
+            "run.ended",
+            "run.restarted",
+            "fsm.transitioned"
+          ],
+          "bounded_contexts": [
+            "gameplay_logic",
+            "greybox_render",
+            "input_handling"
+          ],
+          "decoupling_notes": "The FSM owns only state lifecycle and transition guards. All gameplay systems (input, movement, collision, scoring, persistence, clock) are independent modules that publish to and subscribe from the event bus. The FSM does not hold direct references to entity data; it reacts to domain events and emits transition events. Input is decoupled from movement by a direction buffer consumed on the system tick. Collision detection publishes domain events without knowing the FSM state; the FSM listens for collision events to terminate the run. Persistence subscribes to run.ended and high_score.updated, remaining unaware of the in-run state machine.",
+          "interface_contracts": [
+            "InputProvider: poll_inputs() -> list of {key_code, timestamp}; provides start, restart, quit, and directional intents.",
+            "Grid: is_cell_valid(coordinate), is_cell_occupied(coordinate), get_empty_cells() -> list of coordinates.",
+            "SnakeEntity: head_position(), body_positions(), current_direction(), queue_direction(direction), move_one_step(), grow_by(segments), reset().",
+            "FoodEntity: position(), spawn_at(coordinate), respawn_on(empty_cells).",
+            "ScoreModel: current_score, high_score, add(points), reset(), persist().",
+            "TickClock: interval_ms, set_interval(ms), register_callback(fn), start(), stop().",
+            "EventBus: publish(topic, payload), subscribe(topic, handler), unsubscribe(topic, handler).",
+            "GreyboxFSM: current_state(), transition(event_name, payload?), on_enter(state, actions), on_exit(state, actions)."
+          ]
+        }
+      },
+      "project_blueprint": {
+        "project_blueprint": {
+          "root": "game_project/",
+          "directories": [
+            "src/",
+            "src/core/event_bus/",
+            "src/core/fsm/",
+            "src/core/state/",
+            "src/domains/input/",
+            "src/domains/snake/",
+            "src/domains/food/",
+            "src/domains/collision/",
+            "src/domains/scoring/",
+            "src/domains/clock/",
+            "src/domains/persistence/",
+            "src/render/greybox/",
+            "src/main/",
+            "tests/",
+            "tests/domains/",
+            "tests/core/",
+            "assets/",
+            "config/"
+          ],
+          "system_boundaries": {
+            "input_handling": {
+              "responsibility": "Polls keyboard input, maps keys to domain intents, publishes input.* topics. Decoupled from gameplay logic.",
+              "owned_modules": [
+                "src/domains/input/"
+              ],
+              "publishes": [
+                "input.key_pressed",
+                "input.direction_intent"
+              ],
+              "subscribes": []
+            },
+            "gameplay_logic": {
+              "responsibility": "Owns FSM lifecycle, snake entity, food entity, collision detection, scoring, speed ramp, tick clock, and run state transitions. Publishes domain events; FSM does not hold direct entity references.",
+              "owned_modules": [
+                "src/core/fsm/",
+                "src/domains/snake/",
+                "src/domains/food/",
+                "src/domains/collision/",
+                "src/domains/scoring/",
+                "src/domains/clock/",
+                "src/core/state/"
+              ],
+              "publishes": [
+                "system.tick",
+                "snake.move_executed",
+                "snake.state_updated",
+                "food.spawned",
+                "food.consumed",
+                "collision.wall_detected",
+                "collision.self_detected",
+                "score.updated",
+                "speed.updated",
+                "run.started",
+                "run.initialized",
+                "run.ended",
+                "run.restarted",
+                "fsm.transitioned"
+              ],
+              "subscribes": [
+                "input.direction_intent",
+                "input.key_pressed"
+              ]
+            },
+            "greybox_render": {
+              "responsibility": "Renders grid, snake, food, score overlay, and game-over UI. Subscribes to state update events only; never mutates game state.",
+              "owned_modules": [
+                "src/render/greybox/"
+              ],
+              "publishes": [],
+              "subscribes": [
+                "snake.state_updated",
+                "food.spawned",
+                "food.consumed",
+                "score.updated",
+                "speed.updated",
+                "fsm.transitioned"
+              ]
+            },
+            "persistence": {
+              "responsibility": "Loads and persists high score between runs. Unaware of in-run FSM state.",
+              "owned_modules": [
+                "src/domains/persistence/"
+              ],
+              "publishes": [
+                "high_score.updated"
+              ],
+              "subscribes": [
+                "run.ended",
+                "high_score.updated"
+              ]
+            },
+            "event_bus_infrastructure": {
+              "responsibility": "Provides publish/subscribe middleware for cross-boundary decoupling. Zero knowledge of game domains.",
+              "owned_modules": [
+                "src/core/event_bus/"
+              ],
+              "publishes": [],
+              "subscribes": []
+            }
+          },
+          "state_management_contracts": {
+            "fsm_state_contract": {
+              "fields": {
+                "current_state": "string (IDLE | INIT_RUN | ACTIVE | GAME_OVER)",
+                "pending_transition": "string | null",
+                "guard_results": "map<string, boolean>"
+              },
+              "invariants": [
+                "FSM holds no direct references to SnakeEntity, FoodEntity, or ScoreModel",
+                "Transitions triggered only by named events and guards",
+                "Entry/exit actions are side-effect producers via event bus"
+              ],
+              "interface": {
+                "current_state": "() -> string",
+                "transition": "(event_name: string, payload?: any) -> void",
+                "on_enter": "(state: string, actions: list<string>) -> void",
+                "on_exit": "(state: string, actions: list<string>) -> void"
+              }
+            },
+            "snake_state_contract": {
+              "fields": {
+                "body_positions": "list<{x: int, y: int}> ordered head to tail",
+                "current_direction": "string (UP | DOWN | LEFT | RIGHT)",
+                "queued_direction": "string | null",
+                "grow_pending": "int (segments to add on next move)"
+              },
+              "invariants": [
+                "Head is always body_positions[0]",
+                "Queued direction cannot be 180-degree opposite of current_direction",
+                "Body length increases by grow_pending after move execution"
+              ],
+              "interface": {
+                "head_position": "() -> {x: int, y: int}",
+                "body_positions": "() -> list<{x: int, y: int}>",
+                "current_direction": "() -> string",
+                "queue_direction": "(direction: string) -> void",
+                "move_one_step": "() -> {x: int, y: int}",
+                "grow_by": "(segments: int) -> void",
+                "reset": "() -> void"
+              }
+            },
+            "game_state_contract": {
+              "fields": {
+                "score": "int",
+                "high_score": "int",
+                "tick_interval_ms": "float",
+                "food_position": "{x: int, y: int} | null",
+                "run_active": "boolean",
+                "grid_dimensions": "{cols: int, rows: int}"
+              },
+              "invariants": [
+                "score resets on INIT_RUN entry",
+                "tick_interval_ms decreases monotonically with each food.consumed",
+                "food_position always on an empty grid cell",
+                "high_score persists across runs via persistence boundary"
+              ],
+              "interface": {
+                "current_score": "() -> int",
+                "high_score": "() -> int",
+                "add_points": "(points: int) -> void",
+                "reset_score": "() -> void",
+                "set_tick_interval": "(ms: float) -> void",
+                "spawn_food": "(coordinate: {x: int, y: int}) -> void",
+                "get_empty_cells": "() -> list<{x: int, y: int}>"
+              }
+            },
+            "persistence_state_contract": {
+              "fields": {
+                "persisted_high_score": "int",
+                "last_updated_at": "string | null"
+              },
+              "invariants": [
+                "Read-only during active run",
+                "Written only on run.ended or high_score.updated",
+                "Boundary has no knowledge of FSM state"
+              ],
+              "interface": {
+                "load_high_score": "() -> int",
+                "save_high_score": "(score: int) -> void"
+              }
+            }
+          }
+        }
+      },
+      "performance_review": {
+        "performance_review": {
+          "fps_budget": {
+            "target_render_fps": 60,
+            "render_frame_budget_ms": 16.67,
+            "logic_tick_interval_initial_ms": 150,
+            "logic_tick_interval_min_ms": 50,
+            "logic_tick_budget_ms": 2,
+            "input_poll_budget_ms": 1,
+            "event_dispatch_budget_ms": 0.5,
+            "notes": "Snake logic is tick-driven, not frame-driven. Render can run at 60 FPS independently; game state updates only on tick interval."
+          },
+          "memory_budget": {
+            "assumed_grid_dimensions": {
+              "cols": 20,
+              "rows": 20
+            },
+            "snake_body_max_segments": 400,
+            "snake_body_estimate_bytes": 3200,
+            "grid_occupancy_estimate_bytes": 400,
+            "event_bus_transient_allocations_per_tick": 5,
+            "persistence_storage_estimate_bytes": 256,
+            "render_cell_state_estimate_bytes": 400,
+            "total_estimated_runtime_memory_kb": 64,
+            "notes": "Memory footprint is trivial. Primary risk is per-tick object churn from event payloads and position objects."
+          },
+          "coupling_analysis": {
+            "input_to_gameplay": "Decoupled via event bus (input.direction_intent). Input boundary owns no gameplay references.",
+            "gameplay_to_render": "Decoupled via event bus. Render is read-only subscriber; zero state mutation.",
+            "gameplay_to_persistence": "Decoupled via event bus (run.ended, high_score.updated). Persistence has no FSM knowledge.",
+            "fsm_to_systems": "Loosely coupled. FSM holds no direct entity references; reacts to domain events only.",
+            "central_hub_risk": "Event bus is a single dependency for all boundaries. If synchronous and handlers throw, entire pipeline stalls. Handler count per topic should remain O(1).",
+            "potential_tight_coupling": "All modules depend on EventBus interface contract. SnakeEntity and ScoreModel are referenced by gameplay_logic boundary but not exposed across boundaries.",
+            "complexity": "O(1) state transitions, O(N) snake movement where N = body length, O(1) collision with grid occupancy map."
+          },
+          "performance_guidelines": [
+            "Use a fixed-timestep accumulator for snake movement; decouple logic tick from render frame rate to prevent speed coupling to monitor refresh.",
+            "Prefer a 2D boolean grid occupancy array over scanning body_positions for collision checks to achieve O(1) wall/self collision.",
+            "Avoid allocating new {x, y} objects every tick; reuse a head position object or return primitive pairs from move_one_step.",
+            "Cap queued_direction to a single intent (not a list) to prevent unbounded input buffering and direction aliasing.",
+            "Pool event payload objects or use struct-like primitives to reduce garbage collector pressure on system.tick and snake.state_updated topics.",
+            "Render only on state change events (snake.state_updated, food.consumed, fsm.transitioned) rather than every frame.",
+            "Persist high score asynchronously or debounced on run.ended; never block the main game thread on disk/localStorage writes.",
+            "Use requestAnimationFrame for render pacing and performance.now for tick pacing; do not run snake logic inside render loop.",
+            "Precompute empty cells list when food is consumed to avoid O(N) grid scans during respawn.",
+            "Guard against reentrant event bus publishes inside handlers (e.g., collision handler publishing run.ended which triggers persistence which publishes high_score.updated)."
+          ]
+        }
+      },
+      "schema_validation_report": {
+        "schema_validation_report": {
+          "schemas": {
+            "entity.fsm.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "entity.fsm.v1",
+              "type": "object",
+              "required": [
+                "current_state"
+              ],
+              "properties": {
+                "current_state": {
+                  "type": "string",
+                  "enum": [
+                    "IDLE",
+                    "INIT_RUN",
+                    "ACTIVE",
+                    "GAME_OVER"
+                  ]
+                },
+                "pending_transition": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "guard_results": {
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false
+            },
+            "entity.snake.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "entity.snake.v1",
+              "type": "object",
+              "required": [
+                "body_positions",
+                "current_direction",
+                "queued_direction",
+                "grow_pending"
+              ],
+              "properties": {
+                "body_positions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 1
+                },
+                "current_direction": {
+                  "type": "string",
+                  "enum": [
+                    "UP",
+                    "DOWN",
+                    "LEFT",
+                    "RIGHT"
+                  ]
+                },
+                "queued_direction": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "UP",
+                    "DOWN",
+                    "LEFT",
+                    "RIGHT",
+                    null
+                  ]
+                },
+                "grow_pending": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "entity.food.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "entity.food.v1",
+              "type": "object",
+              "required": [
+                "position",
+                "active"
+              ],
+              "properties": {
+                "position": {
+                  "type": "object",
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "properties": {
+                    "x": {
+                      "type": "integer"
+                    },
+                    "y": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "spawn_timestamp": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "item.food_pellet.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "item.food_pellet.v1",
+              "type": "object",
+              "required": [
+                "item_id",
+                "kind",
+                "position",
+                "points"
+              ],
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "food_pellet"
+                },
+                "position": {
+                  "type": "object",
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "properties": {
+                    "x": {
+                      "type": "integer"
+                    },
+                    "y": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "consumed": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "progression.run.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "progression.run.v1",
+              "type": "object",
+              "required": [
+                "run_id",
+                "started_at",
+                "final_score",
+                "foods_consumed",
+                "max_length",
+                "peak_speed_level",
+                "fsm_terminal_state"
+              ],
+              "properties": {
+                "run_id": {
+                  "type": "string"
+                },
+                "started_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "ended_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "final_score": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "foods_consumed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max_length": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "peak_speed_level": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "tick_interval_ms_final": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "fsm_terminal_state": {
+                  "type": "string",
+                  "enum": [
+                    "IDLE",
+                    "INIT_RUN",
+                    "ACTIVE",
+                    "GAME_OVER"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "progression.score.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "progression.score.v1",
+              "type": "object",
+              "required": [
+                "current_score",
+                "high_score",
+                "score_per_pellet",
+                "speed_ramp_ms_per_pellet",
+                "tick_interval_ms"
+              ],
+              "properties": {
+                "current_score": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "high_score": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "score_per_pellet": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "speed_ramp_ms_per_pellet": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "tick_interval_ms": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "save_load.save_slot.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "save_load.save_slot.v1",
+              "type": "object",
+              "required": [
+                "slot_id",
+                "save_game_ref",
+                "created_at",
+                "updated_at",
+                "schema_version"
+              ],
+              "properties": {
+                "slot_id": {
+                  "type": "string"
+                },
+                "save_game_ref": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "schema_version": {
+                  "type": "string"
+                },
+                "checksum": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "save_load.save_game.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "save_load.save_game.v1",
+              "type": "object",
+              "required": [
+                "save_id",
+                "timestamp",
+                "schema_version",
+                "fsm_state",
+                "snake_state",
+                "food_state",
+                "score_state",
+                "grid_dimensions"
+              ],
+              "properties": {
+                "save_id": {
+                  "type": "string"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "schema_version": {
+                  "type": "string"
+                },
+                "fsm_state": {
+                  "type": "object",
+                  "required": [
+                    "current_state"
+                  ],
+                  "properties": {
+                    "current_state": {
+                      "type": "string",
+                      "enum": [
+                        "IDLE",
+                        "INIT_RUN",
+                        "ACTIVE",
+                        "GAME_OVER"
+                      ]
+                    },
+                    "pending_transition": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "guard_results": {
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "snake_state": {
+                  "type": "object",
+                  "required": [
+                    "body_positions",
+                    "current_direction",
+                    "queued_direction",
+                    "grow_pending"
+                  ],
+                  "properties": {
+                    "body_positions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "x",
+                          "y"
+                        ],
+                        "properties": {
+                          "x": {
+                            "type": "integer"
+                          },
+                          "y": {
+                            "type": "integer"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    },
+                    "current_direction": {
+                      "type": "string",
+                      "enum": [
+                        "UP",
+                        "DOWN",
+                        "LEFT",
+                        "RIGHT"
+                      ]
+                    },
+                    "queued_direction": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "UP",
+                        "DOWN",
+                        "LEFT",
+                        "RIGHT",
+                        null
+                      ]
+                    },
+                    "grow_pending": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "food_state": {
+                  "type": "object",
+                  "required": [
+                    "position",
+                    "active"
+                  ],
+                  "properties": {
+                    "position": {
+                      "type": "object",
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "properties": {
+                        "x": {
+                          "type": "integer"
+                        },
+                        "y": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "spawn_timestamp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "score_state": {
+                  "type": "object",
+                  "required": [
+                    "current_score",
+                    "high_score",
+                    "score_per_pellet",
+                    "speed_ramp_ms_per_pellet",
+                    "tick_interval_ms"
+                  ],
+                  "properties": {
+                    "current_score": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "high_score": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "score_per_pellet": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "speed_ramp_ms_per_pellet": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "tick_interval_ms": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "grid_dimensions": {
+                  "type": "object",
+                  "required": [
+                    "cols",
+                    "rows"
+                  ],
+                  "properties": {
+                    "cols": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "rows": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "metadata": {
+                  "type": "object"
+                }
+              },
+              "additionalProperties": false
+            },
+            "persistence.high_score.v1": {
+              "$schema": "http://json-schema.org/draft-07/schema#",
+              "$id": "persistence.high_score.v1",
+              "type": "object",
+              "required": [
+                "persisted_high_score",
+                "last_updated_at"
+              ],
+              "properties": {
+                "persisted_high_score": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last_updated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "versioning": {
+            "strategy": "semver",
+            "format": "major.minor.patch",
+            "compatibility_rules": {
+              "major": "Breaking changes; migration required before load",
+              "minor": "Backward-compatible additions; migration optional",
+              "patch": "Backward-compatible fixes; no migration required"
+            },
+            "default_version": "1.0.0",
+            "unknown_version_policy": "reject",
+            "registered_schemas": [
+              {
+                "schema_id": "entity.fsm.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "entity.snake.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "entity.food.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "item.food_pellet.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "progression.run.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "progression.score.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "save_load.save_slot.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "save_load.save_game.v1",
+                "version": "1.0.0"
+              },
+              {
+                "schema_id": "persistence.high_score.v1",
+                "version": "1.0.0"
+              }
+            ],
+            "migration_path": [
+              {
+                "migration_id": "identity_v1",
+                "from_version": "1.0.0",
+                "to_version": "1.0.0",
+                "description": "No-op identity migration for initial schema",
+                "breaking": false,
+                "required": false
+              }
+            ]
+          },
+          "serialization_contracts": {
+            "save_contract": {
+              "preconditions": [
+                "serialization_lock_acquired",
+                "boundary_not_in_active_tick"
+              ],
+              "atomic_write": true,
+              "write_strategy": "write_to_temp_file_then_atomic_rename",
+              "checksum_algorithm": "sha256",
+              "encoding": "utf-8",
+              "output_format": "application/json",
+              "required_fields": [
+                "save_id",
+                "timestamp",
+                "schema_version",
+                "fsm_state",
+                "snake_state",
+                "food_state",
+                "score_state",
+                "grid_dimensions"
+              ],
+              "max_save_retries": 3,
+              "postconditions": [
+                "checksum_verified",
+                "save_slot_index_updated"
+              ]
+            },
+            "load_contract": {
+              "preconditions": [
+                "save_slot_exists",
+                "checksum_valid",
+                "schema_version_registered"
+              ],
+              "validation": "strict_json_schema_draft_07",
+              "migration_on_load": true,
+              "rollback_on_failure": true,
+              "type_coercion": false,
+              "additional_properties": false,
+              "postconditions": [
+                "state_satisfies_contract_invariants",
+                "persistence_boundary_notified_if_high_score_changed"
+              ]
+            },
+            "migration_contract": {
+              "migration_registry": {},
+              "migration_steps": [
+                {
+                  "migration_id": "identity_v1",
+                  "from_version": "1.0.0",
+                  "to_version": "1.0.0",
+                  "description": "No-op identity migration for initial schema",
+                  "breaking": false,
+                  "required": false,
+                  "idempotent": true
+                }
+              ],
+              "failure_policy": "abort_and_preserve_original_file",
+              "idempotent": true
+            },
+            "validation_contract": {
+              "validator": "json_schema_draft_07",
+              "additional_properties": false,
+              "required_enforcement": true,
+              "type_coercion": false,
+              "format_validation": true
+            },
+            "atomicity_contract": {
+              "concurrent_write_guard": "exclusive_file_lock",
+              "corruption_recovery": "fallback_to_last_known_good_save_slot",
+              "max_corruption_retries": 2
+            },
+            "boundary_rules": {
+              "persistence_read_only_during_active_run": true,
+              "high_score_writes_only_on_run_ended": true,
+              "no_fsm_entity_references_across_boundaries": true,
+              "save_load_only_in_idle_or_game_over": true
+            }
+          }
+        }
+      },
+      "sign_off": {
+        "sign_off": {
+          "approved": true,
+          "coupling_review": "pass - explicit system boundaries only",
+          "over_engineering_check": "pass - boundaries match Stage 3 scope",
+          "extensibility_review": "pass - new content via schema extension",
+          "required_changes": null
+        }
+      },
+      "required_changes": {
+        "issue": "sign_off not approved",
+        "return_to": "systems_architect"
+      }
+    }
+  }
+}

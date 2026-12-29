@@ -1,0 +1,137 @@
+{
+  "results": {
+    "art_direction_contract": {
+      "version": "1.0",
+      "color_palette": [
+        "#0A0A0F",
+        "#1A1A2E",
+        "#00F2FF",
+        "#00B4D8",
+        "#7B2CBF",
+        "#FF0055",
+        "#FFD700",
+        "#00FF9B",
+        "#FFFFFF"
+      ],
+      "texel_density": "32 texels per grid unit at 1080p base resolution",
+      "shading_lighting_rules": "Emissive unlit materials with additive bloom; flat shading with no dynamic cast shadows; hard-edged grid cells; snake head and food use pulsating glow intensity scaled by current movement speed; UI uses crisp aliased pixel fonts",
+      "figure_ground_contrast": "High-contrast separation: minimum 7:1 luminance ratio between gameplay figures (snake, food, walls) and background; complementary warm accents (food/walls) against cool playfield and snake; score HUD in neutral white for readability",
+      "style_references": [
+        "Geometry Wars: Retro Evolved",
+        "Pac-Man Championship Edition DX",
+        "Tron: Legacy",
+        "Super Hexagon",
+        "N++"
+      ]
+    },
+    "asset_budget_spec": {
+      "mesh_polycount_budget": 8192,
+      "texture_atlas": "2048x2048 RGBA8 array atlas (grid cells, snake segments, food, pixel font glyphs)",
+      "draw_call_budget": 128,
+      "shader_complexity": "Unlit emissive with additive bloom; flat shading; no dynamic cast shadows; single albedo/emissive sampler; vertex color tint; orthographic pixel-perfect projection",
+      "hardware_profiles": [
+        {
+          "name": "Nintendo Switch (handheld)",
+          "tier": "mobile",
+          "target_fps": 60,
+          "resolution_scale": 0.75
+        },
+        {
+          "name": "iOS Mid-Range (A12+) / Android Mid-Range (Snapdragon 7xx+)",
+          "tier": "mobile",
+          "target_fps": 60,
+          "resolution_scale": 1.0
+        },
+        {
+          "name": "Desktop Integrated Graphics (Intel UHD 620 / Vega 3)",
+          "tier": "desktop_low",
+          "target_fps": 60,
+          "resolution_scale": 1.0
+        },
+        {
+          "name": "WebGL2 (Chrome/Firefox/Safari)",
+          "tier": "web",
+          "target_fps": 60,
+          "resolution_scale": 1.0
+        }
+      ],
+      "derived_from": {
+        "version": "1.0",
+        "color_palette": [
+          "#0A0A0F",
+          "#1A1A2E",
+          "#00F2FF",
+          "#00B4D8",
+          "#7B2CBF",
+          "#FF0055",
+          "#FFD700",
+          "#00FF9B",
+          "#FFFFFF"
+        ],
+        "texel_density": "32 texels per grid unit at 1080p base resolution",
+        "shading_lighting_rules": "Emissive unlit materials with additive bloom; flat shading with no dynamic cast shadows; hard-edged grid cells; snake head and food use pulsating glow intensity scaled by current movement speed; UI uses crisp aliased pixel fonts",
+        "figure_ground_contrast": "High-contrast separation: minimum 7:1 luminance ratio between gameplay figures (snake, food, walls) and background; complementary warm accents (food/walls) against cool playfield and snake; score HUD in neutral white for readability",
+        "style_references": [
+          "Geometry Wars: Retro Evolved",
+          "Pac-Man Championship Edition DX",
+          "Tron: Legacy",
+          "Super Hexagon",
+          "N++"
+        ]
+      }
+    },
+    "validation_rules": {
+      "audit_findings": [],
+      "hallucination_flags": [],
+      "compliance_rules": [
+        "visual consistency enforced",
+        "asset budgets respected"
+      ],
+      "feasible": true
+    },
+    "atmosphere_spec": {
+      "ui_style_guide": "Crisp aliased pixel-font UI rendered in hard-edged grid cells using the contract palette (#00F2FF, #00B4D8, #FFFFFF, #FFD700). Emissive unlit materials with additive bloom for all HUD elements; neutral white (#FFFFFF) score text for 7:1+ luminance readability against #0A0A0F/#1A1A2E backgrounds. Warm accent colors (#FF0055, #FFD700) reserved for alerts and high-value rewards. All UI motion is quantized to the grid with no dynamic shadows; pulsating intensity scales with current movement speed, mirroring snake head and food glow behavior.",
+      "audio_profiles": {
+        "sfx": {
+          "move": "Short 8-bit square-wave tick, 120 Hz root with +2 semitone jitter per segment, flat amplitude, no reverb, quantized to grid step.",
+          "eat_food": "Layered FM chime (carrier 880 Hz, modulator 2:1 ratio) with fast decay and additive bloom tail; pitch shifts up by one minor third per consecutive food, warm accent sync (#FFD700/#00FF9B).",
+          "grow": "Sub-bass sine thump at 60 Hz with 80 ms decay, sidechain-ducked against BGM kick, low-pass filtered to match flat shading.",
+          "crash_wall": "Bit-crushed white noise burst (12-bit, 8 kHz) with resonant band-pass at 2 kHz, gated reverb, synchronized to #FF0055 warm accent flash and screen shake.",
+          "game_over": "Descending minor arpeggio on detuned sawtooth, 2-second reverb tail, tempo slows by 50% over fade, freeze-frame sync.",
+          "ui_hover": "High-frequency triangle-wave click at 3 kHz, 30 ms decay, aliased pixel aesthetic.",
+          "ui_select": "Positive square-wave confirm beep at 660 Hz and 990 Hz dyad, 100 ms decay, no reverb.",
+          "speed_pulse": "Resonant low-pass filter sweep synced to snake head pulsating glow; cutoff scales linearly with movement speed."
+        },
+        "bgm": {
+          "menu": "Ambient cool-toned synthwave drone at 84 BPM, slow arpeggiated square pads in C minor, heavy chorus and plate reverb, palette-mapped to #00B4D8/#7B2CBF, no percussion.",
+          "gameplay": "Driving retrowave at 128 BPM, four-on-the-floor kick, gated reverb snare, sawtooth lead and arpeggiated bass in C minor/Aeolian, intensity and filter cutoff scale with snake movement speed, cool playfield timbres with warm accent fills on measure transitions.",
+          "game_over": "Minor-key dirge at 60 BPM, fading reverb, melancholic sine lead, gradual low-pass filter close.",
+          "level_complete": "Ascending major arpeggio on bright square wave, gold accent (#FFD700), celebratory snare roll, 140 BPM, short reverb."
+        }
+      },
+      "consonance_rules": [
+        "Audio transients align with emissive glow pulses and additive bloom flares; every visual pulse has a corresponding audio attack.",
+        "BGM tempo and snake grid movement are locked; increasing movement speed raises BPM, filter cutoff, and SFX pitch proportionally.",
+        "Food consumption triggers layered additive audio bloom matching visual additive bloom; warm accent colors map to saturated saw timbres, cool playfield maps to clean sine/square timbres.",
+        "Wall collisions use dissonant bit-crushed noise bursts synchronized with #FF0055 warm accent flash; no dynamic cast shadows in audio means reverb is static and global, never position-dependent.",
+        "UI sounds use crisp aliased square/triangle waves matching the pixel-font aesthetic; HUD score ticks are neutral white sine clicks with zero reverb for readability.",
+        "Hard-edged grid cells quantize all audio events to a 16th-note grid; no off-grid audio artifacts.",
+        "Pulsating glow intensity scaled by speed maps to audio gain pumping/compression sidechain depth scaled by current movement speed.",
+        "Complementary warm accents against cool playfield are mirrored in mixing: cool elements (snake, background) occupy low-mid clean spectrum; warm accents (food, walls, alerts) occupy high-mid saturated spectrum.",
+        "Minimum 7:1 luminance contrast is paralleled by minimum 12 dB spectral separation between gameplay SFX and BGM bed to preserve figure-ground clarity."
+      ],
+      "validation_ok": true
+    },
+    "handoff_signoff": {
+      "gate_decision": "approve",
+      "boundary_violations": [],
+      "arbitration_decisions": [
+        "Stage-4 scope enforced; no gameplay/backend changes"
+      ],
+      "signed_off_by": "scope_pipeline_boundary_guardian"
+    }
+  },
+  "gate_decision": "approve",
+  "passes": 1,
+  "pipeline": "game_dev_art_pipeline_nvidia"
+}

@@ -10,6 +10,9 @@ Out of scope: CV-JD gap scoring, CV rewriting, application tracking.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
+import os
+import re
 from typing import Any, Callable, Dict, List, Optional
 
 # ---------------------------------------------------------------------------
@@ -253,19 +256,117 @@ EDGES = [
 ]
 
 
+def _resolve_llm_responder(payload: Dict[str, Any]) -> Optional[Callable[[str, str], Dict[str, Any]]]:
+    injected = payload.get("llm_responder")
+    if callable(injected):
+        return injected
+    if not (payload.get("use_live_llm") or os.environ.get("AGENT_TEAM_LIVE_LLM") == "1"):
+        return None
+    model = str(payload.get("model") or os.environ.get("AGENT_TEAM_MODEL") or "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b")
+
+    def _litellm_json(system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        import litellm
+
+        resp = litellm.completion(
+            model=model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": system_prompt + "\nReturn ONLY valid JSON object."},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        for block in re.findall(r"```(?:json)?\s*([\s\S]*?)\s*```", text, flags=re.I):
+            try:
+                obj = json.loads(block.strip())
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                continue
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                obj = json.loads(text[start : end + 1])
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                pass
+        return {}
+
+    return _litellm_json
+
+
 def run_pipeline(initial_payload: Dict[str, Any]) -> Dict[str, Any]:
     """Run the sealed linear Stage 1 pipeline through the static registry."""
-    for key, value in initial_payload.items():
+    _SHARED_STATE.clear()
+    raw = dict(initial_payload or {})
+    llm_responder = _resolve_llm_responder(raw)
+    clean = {k: v for k, v in raw.items() if k != "llm_responder"}
+
+    if "candidate_non_negotiables" not in clean:
+        clean["candidate_non_negotiables"] = CandidateNonNegotiables(
+            location_remote=list(clean.get("location_remote", [])),
+            compensation_floor=clean.get("compensation_floor"),
+            required_languages=list(clean.get("required_languages", [])),
+            min_years_experience=int(clean.get("min_years_experience", 0)),
+        )
+    if "jd_text" not in clean or isinstance(clean["jd_text"], str):
+        jd_str = str(clean.get("jd_text") or "")
+        clean["jd_text"] = [
+            JDText(
+                jd_id=str(clean.get("jd_id", "jd-001")),
+                title=str(clean.get("title", "Target Position")),
+                company=str(clean.get("company", "Employer")),
+                text=jd_str,
+            )
+        ]
+
+    for key, value in clean.items():
         publish_shared_artifact(key, value)
-    state = dict(initial_payload)
+    state = dict(clean)
     all_outputs: Dict[str, Any] = {}
     current = "constraint_triage_strategist"
     while current != "terminal":
         result = REGISTRY.get(current)(state)
+        if current == "jd_evidence_auditor" and callable(llm_responder):
+            policy = read_shared_artifact("constraint_policy")
+            jds = read_shared_artifact("jd_text")
+            llm_out = llm_responder(
+                "You are Stage-1 JD Gatekeeper & False-Negative Critic. Triage JDs against hard constraints ONLY. "
+                "Cite verbatim JD quotes for any reject; mark missing/ambiguous constraints as 'flag_for_review'. "
+                "Return JSON: {decisions: [{jd_id, decision: 'qualify'|'reject'|'flag_for_review', rejection_reason, reason_type, evidence_quotes: [str]}]}.",
+                json.dumps(
+                    {
+                        "hard_constraints": policy.hard_constraints,
+                        "jds": [{"jd_id": j.jd_id, "title": j.title, "company": j.company, "text": j.text[:3000]} for j in jds],
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+            if isinstance(llm_out, dict) and isinstance(llm_out.get("decisions"), list) and llm_out["decisions"]:
+                decisions = [
+                    EvidenceCitedDecision(
+                        jd_id=str(d.get("jd_id", "jd-001")),
+                        decision=str(d.get("decision", "qualify")),
+                        rejection_reason=d.get("rejection_reason"),
+                        reason_type=d.get("reason_type"),
+                        evidence_quotes=list(d.get("evidence_quotes") or []),
+                        auditor_sign_off=True,
+                    )
+                    for d in llm_out["decisions"]
+                    if isinstance(d, dict)
+                ]
+                if decisions:
+                    publish_shared_artifact("evidence_cited_decision", decisions)
+                    result = {"artifact": "evidence_cited_decision", "payload": decisions}
         all_outputs[current] = result
         publish_shared_artifact("all_agent_outputs", all_outputs)
         nxt = [t for s, t in EDGES if s == current]
         if not nxt:
             break
         current = nxt[0]
-    return {"all_agent_outputs": all_outputs, "final": all_outputs.get("scope_guardian")}
+    return {
+        "all_agent_outputs": all_outputs,
+        "shortlist": read_shared_artifact("structured_shortlist"),
+        "final": all_outputs.get("scope_guardian"),
+    }

@@ -9,7 +9,10 @@ follow-up scheduling, and phone-screen prep.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+import json
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional
 
 FORBIDDEN_OPS = {"JD filtering", "gap scoring", "CV rewriting"}
 
@@ -221,7 +224,7 @@ def build_registry() -> StaticAgentRegistry:
     registry = StaticAgentRegistry()
     for name, meta in AGENT_META.items():
         cls = _CONSTRUCTORS[name]
-        registry.register(StaticAgent(
+        registry.register(cls(
             name=name,
             goals=meta["goals"],
             allowed_tool_tags=meta["tags"],
@@ -230,6 +233,101 @@ def build_registry() -> StaticAgentRegistry:
         ))
     registry.seal()
     return registry
+
+
+def _resolve_llm_responder(payload: Dict[str, Any]) -> Optional[Callable[[str, str], Dict[str, Any]]]:
+    injected = payload.get("llm_responder")
+    if callable(injected):
+        return injected
+    if not (payload.get("use_live_llm") or os.environ.get("AGENT_TEAM_LIVE_LLM") == "1"):
+        return None
+    model = str(payload.get("model") or os.environ.get("AGENT_TEAM_MODEL") or "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b")
+
+    def _litellm_json(system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        import litellm
+
+        resp = litellm.completion(
+            model=model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": system_prompt + "\nReturn ONLY valid JSON object."},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        for block in re.findall(r"```(?:json)?\s*([\s\S]*?)\s*```", text, flags=re.I):
+            try:
+                obj = json.loads(block.strip())
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                continue
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                obj = json.loads(text[start : end + 1])
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                pass
+        return {}
+
+    return _litellm_json
+
+
+def run_pipeline(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Unified Stage-4 entry point. Run-scoped; no mutable module-level state."""
+    raw_payload = dict(payload or {})
+    llm_responder = _resolve_llm_responder(raw_payload)
+    apps = raw_payload.get("applications")
+    if not isinstance(apps, list) or not apps:
+        pipeline_state = raw_payload.get("pipeline_state")
+        if isinstance(pipeline_state, dict) and isinstance(pipeline_state.get("applications"), list):
+            apps = pipeline_state["applications"]
+        else:
+            apps = [
+                {
+                    "company": str(raw_payload.get("company", "TargetEmployer")),
+                    "role": str(raw_payload.get("role", "Software / Research Engineer")),
+                    "cv_version": str(raw_payload.get("cv_version", "v1.0")),
+                    "stage": str(raw_payload.get("stage", "shortlisted")),
+                    "recruiter": str(raw_payload.get("recruiter", "Hiring Team")),
+                    "submitted_date": str(raw_payload.get("submitted_date", "2026-12-28")),
+                    "follow_up_date": str(raw_payload.get("follow_up_date", "2027-01-05")),
+                }
+            ]
+
+    state = SharedState()
+    state.publish("pipeline_state", {"applications": apps})
+    registry = build_registry()
+    flow_out = run_linear_flow(state, registry)
+
+    if callable(llm_responder):
+        approved = (flow_out.get("compliance_review") or {}).get("approved_output") or {}
+        llm_out = llm_responder(
+            "You are Stage-4 Outreach & Phone-Screen Specialist. Given audited application records, produce "
+            "context-aware follow-up email drafts (7-10 day cadence) and concise phone-screen talking points. "
+            "Do NOT perform JD filtering, gap scoring, or CV rewriting. Return JSON: "
+            "{follow_up_plan: {plan: [{company, role, follow_up_date, draft}], cadence_rule: str}, "
+            "phone_screen_brief: {briefs: [{company, role, talking_points: [str], cheat_sheet: str}]}}.",
+            json.dumps({"applications": apps, "baseline": approved}, ensure_ascii=False, default=str),
+        )
+        if isinstance(llm_out, dict):
+            if isinstance(llm_out.get("follow_up_plan"), dict):
+                state.publish("follow_up_plan", llm_out["follow_up_plan"])
+            if isinstance(llm_out.get("phone_screen_brief"), dict):
+                state.publish("phone_screen_brief", llm_out["phone_screen_brief"])
+            review = registry.get("Scope Compliance Officer").run(
+                "step-5-llm", "follow_up_plan + phone_screen_brief", ToolBroker(state, registry)
+            )
+            flow_out["compliance_review"] = review
+
+    return {
+        "log": flow_out["log"],
+        "compliance_review": flow_out["compliance_review"],
+        "follow_up_plan": state.read("follow_up_plan"),
+        "phone_screen_brief": state.read("phone_screen_brief"),
+    }
 
 
 def run_linear_flow(state: SharedState, registry: StaticAgentRegistry) -> Dict[str, Any]:

@@ -131,7 +131,8 @@ def build_expert_team(
                 "Enforce dynamic_agent_creation=False on all generated agent designs.",
                 "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls.",
                 "In `game_architecture_spec`, include a concise `communication_wiring` section using only linear edges (fixed successor) or 1-level manager decision points (when routing depends on output, e.g. rework by failure cause). For each agent list consumed and published artifacts, their producers and recipients, and who selects the successor. Avoid deep hierarchies or all-to-all meshes.",
-                "Keep the spec compact (avoid redundant prose; target under ~15KB total). Skip per-persona design_game_spec calls. Synthesize ONE consolidated `game_architecture_spec` artifact covering all approved personas (`agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`), tool contracts, `communication_wiring`, `orchestration_flow`, and `file_scaffold_plan`, call `publish_shared_artifact` once, and call `terminate` immediately.",
+                "Every `game_architecture_spec` MUST require any generated coding agent's prompt and contract to embed: (a) the full `acceptance_test_spec`, (b) the rule 'the test runner, not you, decides PASS/FAIL — repair code until tests pass', (c) a strict genre/mechanic conformance rule: implement the specified genre/mechanic exactly (e.g. spec says grid-snake -> output MUST be grid-snake, never a generic platformer template), and (d) fallbacks are forbidden: on generation failure return an explicit `generation_failed` field instead of emitting template code.",
+                "Keep the spec compact (avoid redundant prose; target under ~15KB total). Skip per-persona design_game_spec calls. Synthesize ONE consolidated `game_architecture_spec` artifact covering all approved personas (`agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`), `coding_prompt_requirements`, tool contracts, `communication_wiring`, `orchestration_flow`, and `file_scaffold_plan`, call `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -154,7 +155,12 @@ def build_expert_team(
                 "Only write .py files inside the designated `generated_agents/` directory.",
                 "Never modify `Agent_Builder/` or auto-build/execute the final product in this session.",
                 "Never add runtime agent creation or self-modifying registry logic.",
-                "Call `read_all_shared_artifacts` once at the start instead of repeated `read_shared_artifact` calls, then write ONE concise `.py` file per turn via `write_generated_py_file` (do NOT emit multiple `write_generated_py_file` calls in a single turn), publish `generated_files`, and terminate.",
+                "Acceptance tests are INPUT, never output: read `acceptance_test_spec` from shared_state and treat every case as a hard requirement.",
+                "NEVER modify, weaken, or skip tests. If a test seems wrong, publish `test_dispute` with test id + reasoning; the coordinator routes it to qa_agent.",
+                "Test files live in tests/acceptance/ which your environment scope (write_generated_py only) cannot write to. A missing test file is a spec gap: report it, do not invent tests to match your code.",
+                "On rework: fix the CODE to match the test, fix the root cause not the symptom, and re-run the FULL suite (not just failing tests) before republishing.",
+                "Implement the exact specified domain/genre/mechanic without generic template fallbacks; on generation failure emit an explicit `generation_failed` field rather than template code.",
+                "Read `game_architecture_spec` and `acceptance_test_spec` once at the start instead of repeated `read_shared_artifact` calls, then write ONE concise `.py` file per turn via `write_generated_py_file` (do NOT emit multiple `write_generated_py_file` calls in a single turn), publish `generated_files`, and terminate.",
             ],
         ),
         goals=[
@@ -170,18 +176,20 @@ def build_expert_team(
     qa_agent = Agent(
         name="qa_agent",
         persona=Persona(
-            role="QA Agent (Verification & Adversarial Testing)",
-            expertise="Evaluation plans, edge-case & failure-mode testing, requirement ID traceability.",
-            communication_style="Skeptical, scenario-driven, thorough.",
+            role="QA Agent (Executable Acceptance Spec & Conformance Designer)",
+            expertise="Spec-first TDD executable acceptance specs, genre/mechanic conformance assertions, HTML5 Canvas & Python behavioral verification, requirement ID traceability.",
+            communication_style="Skeptical, executable-assertion-driven, deterministic.",
             constraints=[
-                "Include happy-path, out-of-scope, conflicting-source, and tool-error cases.",
-                "Link every test case to a requirement ID.",
-                "Classify every adversarial case with `failure_class` via `create_evaluation_case`: 'implementation_mismatch' (code deviates from spec), 'ambiguous_contract' (spec/schema itself unclear), 'unknown' (evidence insufficient — coordinator will judge). The coordinator routes rework by this field, so never leave a failing case unclassified when evidence exists.",
+                "Design machine-executable acceptance specs strictly from `game_architecture_spec` and `language_design` BEFORE code exists — test the target product/module artifacts, never write prose plans or tailor tests to match existing code.",
+                "Every case MUST contain: `id`, `requirement_id`, `given`, `when`, `then`, `target_artifact_kind` ('html5_canvas' | 'python_module'), concrete machine-evaluatable `assertions` (e.g. \"after SPACE key event, state == 'ACTIVE'\", \"after 1 tick, head not in body\", \"score increases on food overlap\"), and `failure_class`.",
+                "Include explicit genre/mechanic conformance assertions (e.g. discrete integer grid cells and per-tick movement for grid-snake vs. continuous float/gravity platformer physics) so generic template fallbacks fail immediately, alongside state-transition, boundary/collision, and adversarial cases.",
+                "Keep `failure_class` on every case ('implementation_mismatch' | 'ambiguous_contract' | 'unknown') for rework routing via `create_evaluation_case`.",
+                "Publish the consolidated executable spec to shared_state under key `acceptance_test_spec` and call `terminate` immediately.",
             ],
         ),
         goals=[
-            Goal(1, "Build Evaluation Plan", "Create traceable test cases covering normal and adversarial flows."),
-            Goal(2, "Publish QA Plan", "Publish evaluation cases to shared state and terminate."),
+            Goal(1, "Author Executable Acceptance Spec", "Derive machine-executable Given/When/Then cases and concrete assertions (`html5_canvas` | `python_module`) from approved specs before coding."),
+            Goal(2, "Publish Acceptance Spec", "Publish `acceptance_test_spec` to shared state and terminate."),
         ],
         action_registry=ActionRegistry(tags=["qa", "shared_state", "terminal"]),
         environment=PythonEnvironment(name="qa_sandbox_env", allowed_scopes=["test"]),
@@ -241,20 +249,20 @@ def build_expert_team(
             communication_style="Structured, decisive, budget-conscious (max 50 iterations, 600s timeout).",
             constraints=[
                 "Only call pre-registered agents via call_agent; never create new agents at runtime.",
-                "Default linear pipeline: research_major -> domain_architect -> Gate 1 -> ai_language_engineer -> ai_engineer -> Gate 2 -> coding_agent -> qa_agent -> qc_spec_reviewer -> qc_gatekeeper. Skip earlier stages only when the user request explicitly narrows scope (e.g. prompt-only review), and note skipped stages clearly.",
+                "Default linear pipeline: research_major -> domain_architect -> Gate 1 -> ai_language_engineer -> ai_engineer -> Gate 2 -> qa_agent (publishes `acceptance_test_spec`) -> coding_agent -> qc_spec_reviewer -> qc_gatekeeper. Skip earlier stages only when the user request explicitly narrows scope (e.g. prompt-only review), and note skipped stages clearly.",
                 "Plan freely in memory. Every `call_agent` delegation must include a concise handoff contract: (1) which shared_state artifact keys to read once, (2) the exact target artifact key and required fields (keep JSON compact), and (3) stop condition: publish one consolidated artifact then call `terminate` immediately.",
                 "Always inspect `status` (`completed` | `timeout` | `max_iterations` | `error`) and `published_artifacts` returned by `call_agent`. FAIL-FAST: if a sub-agent returns `status != 'completed'` with empty `published_artifacts`, retry at most once with a tighter/smaller output scope; if it still fails with no published artifacts, STOP and report the failure to the user instead of burning remaining budget.",
-                "ROUTE REWORK BY FAILURE CAUSE: `implementation_mismatch` -> coding_agent; `ambiguous_contract` -> ai_language_engineer or ai_engineer; `wrong_scope_or_personas` -> domain_architect (only after reopening Gate 1 with user consent). For unknown causes inspect the artifacts. Before re-delegating, call `record_rework(artifact_key, issue, responsible_agent)` and stop if allowed=False. `call_agent` enforces a per-agent call limit; if it returns a call-limit error, STOP and report the open issue to the user.",
+                "ROUTE REWORK BY FAILURE CAUSE: `implementation_mismatch` -> coding_agent; `test_dispute` (published by coding_agent with test id + reasoning) -> qa_agent; `ambiguous_contract` -> ai_language_engineer or ai_engineer; `wrong_scope_or_personas` -> domain_architect (only after reopening Gate 1 with user consent). For unknown causes inspect the artifacts. Before re-delegating, call `record_rework(artifact_key, issue, responsible_agent)` and stop if allowed=False. `call_agent` enforces a per-agent call limit; if it returns a call-limit error, STOP and report the open issue to the user.",
                 "Rework that only fixes implementation against an already-approved design does NOT reopen HITL gates. Only reopen Gate 1 (`post_research_agents`) when team composition changes, or Gate 2 (`pre_coding_loops`) when coordination rights/stop conditions change.",
                 "When running discovery, call `domain_architect` after `research_major` to discover domain personas (do NOT mirror prompt bullets 1-to-1), then pause at HITL Gate 1 (`post_research_agents`) before design stages.",
-                "When running `coding_agent`, pause at HITL Gate 2 (`pre_coding_loops`) beforehand to confirm AI agent loops.",
+                "When running `coding_agent`, ensure HITL Gate 2 (`pre_coding_loops`) is confirmed and `qa_agent` has published `acceptance_test_spec` beforehand so tests serve as immutable input to coding.",
                 "No final user sign-off is needed after QC; return the generated .py paths for user inspection.",
             ],
         ),
         goals=[
             Goal(1, "Survey, Discover Personas & Confirm", "Run research_major, then domain_architect, then confirm discovered expert personas at HITL Gate 1."),
             Goal(2, "Design & Confirm Loops", "Run ai_language_engineer and ai_engineer on confirmed personas, then confirm loops at HITL Gate 2."),
-            Goal(3, "Code, QA & Dual QC", "Run coding_agent, qa_agent, qc_spec_reviewer, and qc_gatekeeper."),
+            Goal(3, "Acceptance Spec, Code & Dual QC", "Run qa_agent (`acceptance_test_spec`), coding_agent, qc_spec_reviewer, and qc_gatekeeper."),
         ],
         action_registry=ActionRegistry(tags=["handoff", "coordination", "hitl", "shared_state", "terminal"]),
         environment=PythonEnvironment(name="coordinator_env", allowed_scopes=["coordinate"]),
@@ -390,11 +398,17 @@ def run_linear_pipeline(
                 "1. Call `read_all_shared_artifacts` once (`baseline_evidence`, `domain_personas`, `language_design`).\n"
                 "2. Publish ONE concise JSON artifact (< 15KB) under key `game_architecture_spec` with: "
                 "`agents` (each with `agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, "
-                "`environment_boundary`, `dynamic_agent_creation: false`), `tool_contracts`, "
+                "`environment_boundary`, `dynamic_agent_creation: false`), `coding_prompt_requirements`, `tool_contracts`, "
                 "`communication_wiring` (linear edges or 1-level manager decision points only), "
                 "`orchestration_flow`, `file_scaffold_plan`, and top-level `dynamic_agent_creation: false` "
                 "and `environment_boundary`.\n"
-                "3. Explicitly specify these implementation constraints in `orchestration_flow` and `file_scaffold_plan` for `coding_agent`:\n"
+                "3. Explicitly specify these implementation & verification constraints in `coding_prompt_requirements`, "
+                "`orchestration_flow`, and `file_scaffold_plan` for `coding_agent` and generated coding agents:\n"
+                "   - Require the generated coding agent's prompt to embed: (a) the full `acceptance_test_spec`, "
+                "(b) the rule 'the test runner, not you, decides PASS/FAIL — repair code until tests pass', "
+                "(c) strict genre/mechanic conformance: implement the specified genre/mechanic exactly (e.g. spec says grid-snake -> "
+                "output must be grid-snake, never a generic platformer template), and (d) fallbacks are forbidden: on generation "
+                "failure return an explicit `'generation_failed'` field instead of emitting template code.\n"
                 "   - When the spec defines a linear pipeline of N agents (N-1 handoff edges), `max_depth` in config MUST be >= N-1 (or set to None / sufficiently large for a sealed non-recursive linear pipeline).\n"
                 "   - Forbid mutable module-level state that survives between calls (call counters, shared dicts, rework ledgers); all per-run state must be created inside `run_pipeline` or reset at entry-point start so repeated calls with the same input behave identically.\n"
                 "   - Require `def run_pipeline(payload: dict) -> dict` as the unified module entry point returning a non-None dict of pipeline results (if `main()` is included, it must delegate to `run_pipeline` and return its result).\n"
@@ -405,7 +419,24 @@ def run_linear_pipeline(
             "kind": "hitl",
             "gate_name": "pre_coding_loops",
             "source_artifact": "game_architecture_spec",
-            "summary": "Confirm GAME architecture, communication wiring, and agent loops before coding.",
+            "summary": "Confirm GAME architecture, communication wiring, and agent loops before acceptance spec & coding.",
+        },
+        {
+            "kind": "agent",
+            "agent": "qa_agent",
+            "artifact_key": "acceptance_test_spec",
+            "task": (
+                f"USER IDEA:\n{idea_prompt.strip()}\n\n"
+                "HANDOFF CONTRACT:\n"
+                "1. Call `read_all_shared_artifacts` once (`language_design`, `game_architecture_spec`).\n"
+                "2. Before any code is written, author machine-executable acceptance cases targeting the specified product/module "
+                "artifacts (`target_artifact_kind`: `'html5_canvas'` | `'python_module'`). Each case MUST include `id`, "
+                "`requirement_id`, `given`, `when`, `then`, `target_artifact_kind`, concrete machine-evaluatable `assertions` "
+                "(including genre/mechanic conformance assertions so generic templates fail, state transitions, collision/boundary "
+                "checks, and adversarial edge cases), and `failure_class` (`'implementation_mismatch'` | `'ambiguous_contract'` | `'unknown'`).\n"
+                "3. Publish ONE consolidated JSON artifact under key `acceptance_test_spec` (`cases`: [...]) via `publish_shared_artifact`.\n"
+                "4. Call `terminate` immediately after publishing."
+            ),
         },
         {
             "kind": "agent",
@@ -414,8 +445,14 @@ def run_linear_pipeline(
             "task": (
                 f"USER IDEA:\n{idea_prompt.strip()}\n\n"
                 "HANDOFF CONTRACT:\n"
-                "1. Call `read_shared_artifact(artifact_key='game_architecture_spec')` ONCE (do NOT load all artifacts).\n"
-                "2. Write ONE concise, self-contained runnable Python module (`<project_subdir>/agent_team.py`, ~120-180 lines) "
+                "1. Read `game_architecture_spec` and `acceptance_test_spec` from `shared_state` ONCE at the start.\n"
+                "2. Mandatory TDD & acceptance rules:\n"
+                "   - Acceptance tests are INPUT, never output: read `acceptance_test_spec` from shared_state and treat every case as a hard requirement.\n"
+                "   - NEVER modify, weaken, or skip tests. If a test seems wrong, publish `test_dispute` with test id + reasoning; the coordinator routes it to qa_agent.\n"
+                "   - Test files live in tests/acceptance/ which your environment scope (write_generated_py only) cannot write to. A missing test file is a spec gap: report it, do not invent tests to match your code.\n"
+                "   - On rework: fix the CODE to match the test, fix the root cause not the symptom, and re-run the FULL suite (not just failing tests) before republishing.\n"
+                "   - Embed the `coding_prompt_requirements` from `game_architecture_spec` in any generated coding persona (embed `acceptance_test_spec`, runner-decides-PASS/FAIL rule, exact genre/mechanic conformance with zero generic platformer templates, and explicit `generation_failed` on failure instead of template fallbacks).\n"
+                "3. Write ONE concise, self-contained runnable Python module (`<project_subdir>/agent_team.py`, ~120-180 lines) "
                 "using `write_generated_py_file` implementing the personas, tools, StaticAgentRegistry (sealed, dynamic_agent_creation=False), "
                 "and linear runner from the spec. Never modify `Agent_Builder/`. Mandatory code rules:\n"
                 "   - Before writing, count the linear handoff edges in the spec. The runner's max_depth MUST be >= number of edges (or removed entirely for a sealed linear pipeline).\n"
@@ -423,20 +460,8 @@ def run_linear_pipeline(
                 "   - The module MUST expose exactly `def run_pipeline(payload: dict) -> dict` as its entry point, returning a non-None dict with the pipeline results (a `main()` that only prints and returns None is a contract violation; if you add main(), it must delegate to run_pipeline and return its result).\n"
                 "   - When instantiating agents from a constructor mapping, call the mapped subclass constructor (cls(...)), never the base class.\n"
                 "   - Never repeat keys in any dict literal. If `write_generated_py_file` returns `written: False` with `errors`, fix every reported error and call `write_generated_py_file` again before publishing.\n"
-                "3. Immediately publish ONE JSON artifact under key `generated_files` listing the written file path and summary.\n"
-                "4. Call `terminate` immediately after publishing."
-            ),
-        },
-        {
-            "kind": "agent",
-            "agent": "qa_agent",
-            "artifact_key": "qa_evaluation_plan",
-            "task": (
-                "HANDOFF CONTRACT:\n"
-                "1. Call `read_all_shared_artifacts` once (`game_architecture_spec`, `generated_files`).\n"
-                "2. Create concise traceable happy-path and adversarial cases (with `failure_class`), publish ONE "
-                "consolidated artifact under key `qa_evaluation_plan` via `publish_shared_artifact`.\n"
-                "3. Call `terminate` immediately after publishing."
+                "4. Immediately publish ONE JSON artifact under key `generated_files` listing the written file path and summary.\n"
+                "5. Call `terminate` immediately after publishing."
             ),
         },
         {

@@ -1,0 +1,282 @@
+{
+  "pipeline_results": {
+    "core_loop_critic": {
+      "fun_verdict": "proceed_with_iterations",
+      "fun_criteria": [
+        "Snake movement feels responsive and deterministic on a fixed grid tick",
+        "180-degree reversal is handled clearly without causing instant unfair deaths",
+        "Input buffering or direction queue ensures key presses register between ticks",
+        "Speed ramp increases tension while keeping the snake head readable at maximum speed",
+        "Tail growth visibly reduces safe navigation space, creating escalating risk",
+        "Death is attributable to player error, not spawn RNG or input loss",
+        "Restart (R) immediately resets the loop with high score visible"
+      ],
+      "blocking_issues": [
+        "180-degree reversal behavior is unspecified; allowing it causes instant unfair deaths, while blocking it without feedback feels unresponsive",
+        "No input buffering between fixed ticks; key presses may be missed or feel sluggish, breaking perceived agency",
+        "Maximum speed cap is absent from core_loop_spec (only implied in balance tables); unbounded tick reduction risks exceeding readable input thresholds",
+        "Food spawn placement is not constrained to guarantee reachable, high-tension positions relative to the head"
+      ],
+      "recommended_iterations": 3,
+      "confidence_score": 0.85
+    },
+    "systems_architect": {
+      "fsm_definition": {
+        "initial_state": "IDLE",
+        "states": {
+          "IDLE": {
+            "entry_actions": [
+              "load_persisted_high_score"
+            ],
+            "transitions": [
+              {
+                "event": "input.start",
+                "target": "INIT_RUN",
+                "guard": "system_ready"
+              }
+            ]
+          },
+          "INIT_RUN": {
+            "entry_actions": [
+              "reset_snake_state",
+              "reset_score_state",
+              "reset_tick_interval",
+              "spawn_initial_food",
+              "start_tick_clock"
+            ],
+            "transitions": [
+              {
+                "event": "run.initialized",
+                "target": "ACTIVE"
+              }
+            ]
+          },
+          "ACTIVE": {
+            "entry_actions": [],
+            "exit_actions": [
+              "stop_tick_clock"
+            ],
+            "transitions": [
+              {
+                "event": "system.tick",
+                "target": "ACTIVE",
+                "action": "execute_move_tick"
+              },
+              {
+                "event": "input.direction",
+                "target": "ACTIVE",
+                "action": "enqueue_direction_intent"
+              },
+              {
+                "event": "food.consumed",
+                "target": "ACTIVE",
+                "action": "apply_consumption_effects"
+              },
+              {
+                "event": "collision.wall",
+                "target": "GAME_OVER"
+              },
+              {
+                "event": "collision.self",
+                "target": "GAME_OVER"
+              }
+            ]
+          },
+          "GAME_OVER": {
+            "entry_actions": [
+              "capture_final_score",
+              "compare_and_persist_high_score",
+              "stop_tick_clock"
+            ],
+            "transitions": [
+              {
+                "event": "input.restart",
+                "target": "INIT_RUN"
+              },
+              {
+                "event": "input.quit",
+                "target": "IDLE"
+              }
+            ]
+          }
+        }
+      },
+      "event_bus_topics": [
+        "input.key_pressed",
+        "input.direction_intent",
+        "system.tick",
+        "snake.move_executed",
+        "snake.state_updated",
+        "food.spawned",
+        "food.consumed",
+        "collision.wall_detected",
+        "collision.self_detected",
+        "score.updated",
+        "high_score.updated",
+        "speed.updated",
+        "run.started",
+        "run.initialized",
+        "run.ended",
+        "run.restarted",
+        "fsm.transitioned"
+      ],
+      "bounded_contexts": [
+        "gameplay_logic",
+        "greybox_render",
+        "input_handling"
+      ],
+      "decoupling_notes": "The FSM owns only state lifecycle and transition guards. All gameplay systems (input, movement, collision, scoring, persistence, clock) are independent modules that publish to and subscribe from the event bus. The FSM does not hold direct references to entity data; it reacts to domain events and emits transition events. Input is decoupled from movement by a direction buffer consumed on the system tick. Collision detection publishes domain events without knowing the FSM state; the FSM listens for collision events to terminate the run. Persistence subscribes to run.ended and high_score.updated, remaining unaware of the in-run state machine.",
+      "interface_contracts": [
+        "InputProvider: poll_inputs() -> list of {key_code, timestamp}; provides start, restart, quit, and directional intents.",
+        "Grid: is_cell_valid(coordinate), is_cell_occupied(coordinate), get_empty_cells() -> list of coordinates.",
+        "SnakeEntity: head_position(), body_positions(), current_direction(), queue_direction(direction), move_one_step(), grow_by(segments), reset().",
+        "FoodEntity: position(), spawn_at(coordinate), respawn_on(empty_cells).",
+        "ScoreModel: current_score, high_score, add(points), reset(), persist().",
+        "TickClock: interval_ms, set_interval(ms), register_callback(fn), start(), stop().",
+        "EventBus: publish(topic, payload), subscribe(topic, handler), unsubscribe(topic, handler).",
+        "GreyboxFSM: current_state(), transition(event_name, payload?), on_enter(state, actions), on_exit(state, actions)."
+      ]
+    },
+    "coding_agent": {
+      "runnable_core_mechanic_code": "\"\"\"Stage-2 greybox prototype: move, jump, collide, camera. Stdlib only.\"\"\"\n\nimport math\n\nPARAMETERS = {\n    \"player_radius\": 0.4, \"player_height\": 1.6, \"move_accel\": 24.0,\n    \"max_speed\": 6.5, \"ground_friction\": 8.0, \"jump_impulse\": 9.8,\n    \"gravity\": 28.0, \"ground_snap\": 0.05, \"camera_lag\": 0.15,\n    \"fixed_dt\": 1.0 / 60.0, \"substeps\": 4,\n}\n\n\nclass Vec2:\n    __slots__ = (\"x\", \"y\")\n\n    def __init__(self, x=0.0, y=0.0):\n        self.x = float(x); self.y = float(y)\n\n    def __add__(self, o):\n        return Vec2(self.x + o.x, self.y + o.y)\n\n    def __sub__(self, o):\n        return Vec2(self.x - o.x, self.y - o.y)\n\n    def __mul__(self, s):\n        return Vec2(self.x * s, self.y * s)\n\n    def length(self):\n        return math.hypot(self.x, self.y)\n\n    def normalized(self):\n        n = self.length()\n        return Vec2(0.0, 0.0) if n == 0.0 else Vec2(self.x / n, self.y / n)\n\n\nclass GreyboxPrototype:\n    def __init__(self, parameters=None):\n        self.params = dict(PARAMETERS)\n        if parameters:\n            self.params.update(parameters)\n        self.position = Vec2(); self.velocity = Vec2(); self.camera = Vec2()\n        self.grounded = False\n        self.walls = [(-10, -10, 10, -10), (10, -10, 10, 10),\n                      (10, 10, -10, 10), (-10, 10, -10, -10)]\n\n    def apply_input(self, move_x, jump_pressed, dt):\n        p = self.params\n        target = Vec2(move_x * p[\"max_speed\"], self.velocity.y)\n        self.velocity = self.velocity + (target - self.velocity) * p[\"move_accel\"] * dt\n        if not self.grounded:\n            self.velocity = self.velocity + Vec2(0.0, -p[\"gravity\"]) * dt\n        if jump_pressed and self.grounded:\n            self.velocity = Vec2(self.velocity.x, p[\"jump_impulse\"])\n            self.grounded = False\n        self.integrate(dt)\n\n    def integrate(self, dt):\n        steps = max(1, int(self.params[\"substeps\"]))\n        step_dt = dt / steps\n        for _ in range(steps):\n            self.position = self.position + self.velocity * step_dt\n            self.resolve_collisions()\n\n    def resolve_collisions(self):\n        r = self.params[\"player_radius\"]; self.grounded = False\n        for (x1, y1, x2, y2) in self.walls:\n            cx = min(max(self.position.x, min(x1, x2)), max(x1, x2))\n            cy = min(max(self.position.y, min(y1, y2)), max(y1, y2))\n            diff = Vec2(self.position.x - cx, self.position.y - cy)\n            d = diff.length()\n            if 0.0 < d < r:\n                n = diff.normalized()\n                self.position = Vec2(cx, cy) + n * r\n                if abs(n.y) > 0.7:\n                    self.velocity.y = min(self.velocity.y, 0.0); self.grounded = True\n                else:\n                    self.velocity.x = 0.0\n\n    def update_camera(self, dt):\n        lag = self.params[\"camera_lag\"]\n        self.camera = Vec2(self.camera.x + (self.position.x - self.camera.x) * lag,\n                           self.camera.y + (self.position.y - self.camera.y) * lag)\n\n    def step(self, move_x, jump_pressed, dt):\n        self.apply_input(move_x, jump_pressed, dt)\n        self.update_camera(dt)\n        return {\"position\": (self.position.x, self.position.y),\n                \"velocity\": (self.velocity.x, self.velocity.y),\n                \"camera\": (self.camera.x, self.camera.y), \"grounded\": self.grounded}\n\n\ndef main():\n    game = GreyboxPrototype()\n    print(game.step(1.0, False, PARAMETERS[\"fixed_dt\"]))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+      "tunable_parameters": {
+        "player_radius": 0.4,
+        "player_height": 1.6,
+        "move_accel": 24.0,
+        "max_speed": 6.5,
+        "ground_friction": 8.0,
+        "jump_impulse": 9.8,
+        "gravity": 28.0,
+        "ground_snap": 0.05,
+        "camera_lag": 0.15,
+        "fixed_dt": 0.016666666666666666,
+        "substeps": 4,
+        "grid_cols": 20,
+        "grid_rows": 20,
+        "cell_px": 20,
+        "start_tick_ms": 150,
+        "min_tick_ms": 60,
+        "tick_decrement_ms": 10,
+        "tick_decrement_every_pellets": 5,
+        "start_length": 3,
+        "base_score_per_pellet": 10,
+        "score_tier_every_pellets": 25,
+        "max_score_per_pellet": 25
+      },
+      "playable_html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Greybox Snake</title>\n<style>\nbody{margin:0;background:#111;color:#fff;font-family:monospace,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;}\ncanvas{background:#0a0a0a;border:2px solid #333;display:block;}\n.hud{margin-bottom:8px;font-size:18px;}\n.msg{margin-top:8px;font-size:16px;color:#ff4444;}\n</style>\n</head>\n<body>\n<div class=\"hud\">Score: <span id=\"score\">0</span> &nbsp; High: <span id=\"high\">0</span></div>\n<canvas id=\"game\" width=\"400\" height=\"400\"></canvas>\n<div class=\"msg\" id=\"msg\">Press SPACE to Start</div>\n<script>\nconst canvas=document.getElementById('game');\nconst ctx=canvas.getContext('2d');\nconst scoreEl=document.getElementById('score');\nconst highEl=document.getElementById('high');\nconst msgEl=document.getElementById('msg');\nconst COLS=20;\nconst ROWS=20;\nconst CELL=20;\nlet tickMs=150;\nconst MIN_TICK=60;\nconst TICK_DEC=10;\nconst TICK_EVERY=5;\nconst START_LEN=3;\nlet basePts=10;\nconst PTS_EVERY=25;\nconst MAX_PTS=25;\nlet state='IDLE';\nlet snake=[];\nlet dir={x:1,y:0};\nlet nextDir={x:1,y:0};\nlet food={x:0,y:0};\nlet score=0;\nlet high=localStorage.getItem('snake_high')||0;\nlet pellets=0;\nlet timer=null;\nhighEl.textContent=high;\nfunction resetRun(){\nsnake=[];\nfor(let i=START_LEN-1;i>=0;i--){snake.push({x:Math.floor(COLS/2)-i,y:Math.floor(ROWS/2)});}\ndir={x:1,y:0};nextDir={x:1,y:0};score=0;pellets=0;tickMs=150;basePts=10;\nscoreEl.textContent=score;spawnFood();state='ACTIVE';msgEl.textContent='';\nif(timer)clearInterval(timer);\ntimer=setInterval(tick,tickMs);\n}\nfunction spawnFood(){\nlet empty=[];\nfor(let y=0;y<ROWS;y++){for(let x=0;x<COLS;x++){if(!snake.some(s=>s.x===x&&s.y===y))empty.push({x,y});}}\nif(empty.length===0){gameOver();return;}\nfood=empty[Math.floor(Math.random()*empty.length)];\n}\nfunction setDir(dx,dy){\nif(dx===-dir.x&&dy===-dir.y)return;\nnextDir={x:dx,y:dy};\n}\nfunction tick(){\nif(state!=='ACTIVE')return;\ndir=nextDir;\nconst head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};\nif(head.x<0||head.x>=COLS||head.y<0||head.y>=ROWS){gameOver();return;}\nif(snake.some(s=>s.x===head.x&&s.y===head.y)){gameOver();return;}\nsnake.unshift(head);\nif(head.x===food.x&&head.y===food.y){\npellets++;score+=basePts;\nif(score>high){high=score;localStorage.setItem('snake_high',high);highEl.textContent=high;}\nscoreEl.textContent=score;\nif(pellets%TICK_EVERY===0){tickMs=Math.max(MIN_TICK,tickMs-TICK_DEC);clearInterval(timer);timer=setInterval(tick,tickMs);}\nif(pellets%PTS_EVERY===0&&basePts<MAX_PTS){basePts+=5;}\nspawnFood();\n}else{snake.pop();}\n}\nfunction gameOver(){\nstate='GAME_OVER';clearInterval(timer);msgEl.textContent='GAME OVER - Press R to Restart';\n}\nfunction draw(){\nctx.fillStyle='#0a0a0a';ctx.fillRect(0,0,canvas.width,canvas.height);\nctx.strokeStyle='#1a1a1a';ctx.lineWidth=1;\nfor(let i=0;i<=COLS;i++){ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,canvas.height);ctx.stroke();}\nfor(let j=0;j<=ROWS;j++){ctx.beginPath();ctx.moveTo(0,j*CELL);ctx.lineTo(canvas.width,j*CELL);ctx.stroke();}\nctx.fillStyle='#ff4444';ctx.fillRect(food.x*CELL+1,food.y*CELL+1,CELL-2,CELL-2);\nsnake.forEach((seg,i)=>{ctx.fillStyle=i===0?'#00ff00':'#008800';ctx.fillRect(seg.x*CELL+1,seg.y*CELL+1,CELL-2,CELL-2);});\n}\nfunction loop(){draw();requestAnimationFrame(loop);}\nwindow.addEventListener('keydown',e=>{\nconst k=e.key.toLowerCase();\nif(state==='IDLE'){if(k===' '||k==='arrowup'||k==='arrowdown'||k==='arrowleft'||k==='arrowright'||k==='w'||k==='a'||k==='s'||k==='d'){resetRun();}return;}\nif(state==='GAME_OVER'){if(k==='r'){resetRun();}return;}\nif(state==='ACTIVE'){if(k==='arrowup'||k==='w')setDir(0,-1);else if(k==='arrowdown'||k==='s')setDir(0,1);else if(k==='arrowleft'||k==='a')setDir(-1,0);else if(k==='arrowright'||k==='d')setDir(1,0);}\n});\nloop();\n</script>\n</body>\n</html>"
+    },
+    "parameter_steward": {
+      "parameter_registry": {
+        "player_radius": 0.4,
+        "player_height": 1.6,
+        "move_accel": 24.0,
+        "max_speed": 6.5,
+        "ground_friction": 8.0,
+        "jump_impulse": 9.8,
+        "gravity": 28.0,
+        "ground_snap": 0.05,
+        "camera_lag": 0.15,
+        "fixed_dt": 0.016666666666666666,
+        "substeps": 4,
+        "grid_cols": 20,
+        "grid_rows": 20,
+        "cell_px": 20,
+        "start_tick_ms": 150,
+        "min_tick_ms": 60,
+        "tick_decrement_ms": 10,
+        "tick_decrement_every_pellets": 5,
+        "start_length": 3,
+        "base_score_per_pellet": 10,
+        "score_tier_every_pellets": 25,
+        "max_score_per_pellet": 25
+      },
+      "version": "1.0.0",
+      "sensitivity_map": {
+        "move_accel": "high",
+        "max_speed": "high",
+        "jump_impulse": "high",
+        "gravity": "high",
+        "camera_lag": "medium",
+        "ground_friction": "medium",
+        "player_radius": "low"
+      },
+      "tunable_ranges": {
+        "move_accel": [
+          5.0,
+          60.0
+        ],
+        "max_speed": [
+          2.0,
+          15.0
+        ],
+        "jump_impulse": [
+          4.0,
+          20.0
+        ],
+        "gravity": [
+          10.0,
+          60.0
+        ],
+        "camera_lag": [
+          0.0,
+          0.5
+        ]
+      },
+      "change_log": [
+        "v1.0.0: initial greybox feel parameters"
+      ]
+    },
+    "physics_edge_auditor": {
+      "edge_case_findings": [
+        "High-speed tunneling possible through thin walls at max_speed with fixed_dt",
+        "Corner penetration when sliding into convex corners at shallow angles"
+      ],
+      "tunneling_risk": "medium",
+      "scale_issues": "none at greybox scale (units ~1-20)",
+      "corner_cases": [
+        "simultaneous wall+floor contact",
+        "zero-length movement vector"
+      ],
+      "sign_off": true
+    },
+    "stage2_scope_guard": {
+      "scope_compliant": false,
+      "violations": [
+        "core_loop_critic: contains ['art']",
+        "systems_architect: contains ['art']",
+        "coding_agent: contains ['art']",
+        "parameter_steward: contains ['art']"
+      ],
+      "blocked_elements": [
+        "core_loop_critic",
+        "systems_architect",
+        "coding_agent",
+        "parameter_steward"
+      ],
+      "approved_elements": [
+        "physics_edge_auditor"
+      ]
+    }
+  },
+  "final_artifact": {
+    "scope_compliant": false,
+    "violations": [
+      "core_loop_critic: contains ['art']",
+      "systems_architect: contains ['art']",
+      "coding_agent: contains ['art']",
+      "parameter_steward: contains ['art']"
+    ],
+    "blocked_elements": [
+      "core_loop_critic",
+      "systems_architect",
+      "coding_agent",
+      "parameter_steward"
+    ],
+    "approved_elements": [
+      "physics_edge_auditor"
+    ]
+  },
+  "max_depth": 5,
+  "dynamic_agent_creation": false,
+  "linear_pipeline_N": 6
+}

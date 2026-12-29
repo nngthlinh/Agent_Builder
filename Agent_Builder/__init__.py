@@ -23,6 +23,12 @@ from .core import (
     save_run_checkpoint,
     tool_register,
 )
+from .execution_layer import (
+    build_repair_prompt,
+    compute_tests_hash,
+    load_acceptance_spec,
+    run_acceptance_tests,
+)
 from .experts import build_expert_team, run_linear_pipeline
 from .llm import (
     DEFAULT_CLAUDE_API_BASE,
@@ -57,13 +63,17 @@ __all__ = [
     "TelemetryCollector",
     "build_agent_responders",
     "build_expert_team",
+    "build_repair_prompt",
+    "compute_tests_hash",
     "get_active_telemetry",
+    "load_acceptance_spec",
     "load_colab_secret",
     "load_resume_checkpoint",
     "make_escalating_responder",
     "make_fcc_litellm_responder",
     "make_litellm_responder",
     "register_tool",
+    "run_acceptance_tests",
     "run_linear_pipeline",
     "save_run_checkpoint",
     "tool_register",

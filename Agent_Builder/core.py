@@ -113,6 +113,7 @@ def get_tool_metadata(
     parameters_override: Optional[Dict[str, Any]] = None,
     terminal: bool = False,
     tags: Optional[List[str]] = None,
+    required_scopes: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Extract tool metadata while hiding injected dependencies (`action_context`, `_...`)."""
     resolved_name = tool_name or func.__name__
@@ -154,6 +155,7 @@ def get_tool_metadata(
         "function": func,
         "terminal": terminal,
         "tags": list(tags or []),
+        "required_scopes": list(required_scopes or []),
     }
 
 
@@ -163,6 +165,7 @@ def register_tool(
     parameters_override: Optional[Dict[str, Any]] = None,
     terminal: bool = False,
     tags: Optional[List[str]] = None,
+    required_scopes: Optional[List[str]] = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a Python function as a tagged agent tool."""
 
@@ -174,6 +177,7 @@ def register_tool(
             parameters_override=parameters_override,
             terminal=terminal,
             tags=tags,
+            required_scopes=required_scopes,
         )
         name = metadata["tool_name"]
         TOOLS[name] = {
@@ -182,6 +186,7 @@ def register_tool(
             "function": metadata["function"],
             "terminal": metadata["terminal"],
             "tags": metadata["tags"],
+            "required_scopes": metadata["required_scopes"],
         }
         for tag in metadata["tags"]:
             TOOLS_BY_TAG.setdefault(tag, [])
@@ -235,6 +240,7 @@ class Action:
     parameters: Dict[str, Any]
     terminal: bool = False
     tags: List[str] = field(default_factory=list)
+    required_scopes: List[str] = field(default_factory=list)
 
     def execute(self, **kwargs: Any) -> Any:
         return self.function(**kwargs)
@@ -272,6 +278,7 @@ class ActionRegistry:
                 parameters=meta["parameters"],
                 terminal=meta["terminal"],
                 tags=list(meta["tags"]),
+                required_scopes=list(meta.get("required_scopes", [])),
             )
 
     def register(self, action: Action) -> None:
@@ -348,10 +355,23 @@ class PythonEnvironment(Environment):
         action: Action,
         args: Dict[str, Any],
     ) -> Dict[str, Any]:
+        if action.required_scopes:
+            missing = [s for s in action.required_scopes if s not in self.allowed_scopes]
+            if missing:
+                return {
+                    "tool_executed": False,
+                    "environment": self.name,
+                    "error": (
+                        f"PermissionError: Action '{action.name}' requires scope(s) {missing}, "
+                        f"but environment '{self.name}' only allows {self.allowed_scopes}."
+                    ),
+                }
         try:
             args_copy = dict(args)
             if _has_named_parameter(action.function, "action_context"):
                 args_copy["action_context"] = action_context
+            if _has_named_parameter(action.function, "action_agent"):
+                args_copy["action_agent"] = agent
 
             for key, value in action_context.properties.items():
                 injected_name = f"_{key}"
@@ -618,8 +638,8 @@ def load_resume_checkpoint(
     )
     default_pipeline = (
         "research_major -> domain_architect -> HITL post_research_agents -> "
-        "ai_language_engineer -> ai_engineer -> HITL pre_coding_loops -> coding_agent -> "
-        "qa_agent -> qc_spec_reviewer -> qc_gatekeeper"
+        "ai_language_engineer -> ai_engineer -> HITL pre_coding_loops -> qa_agent -> "
+        "coding_agent -> qc_spec_reviewer -> qc_gatekeeper"
     )
     resume_note = (
         "\n\n[RESUME MODE]\n"

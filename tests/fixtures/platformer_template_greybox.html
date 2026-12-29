@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Greybox Prototype — Platformer Template</title>
+</head>
+<body>
+  <div id="hud"><b>GREYBOX PROTOTYPE:</b> Platformer | Controls: A/D or Arrows = Move, Space/W = Jump, R = Reset</div>
+  <canvas id="c" width="800" height="440"></canvas>
+<script>
+const canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+const P = { speed: 273.0, jump: 504.0, gravity: 1064.0 };
+const keys = {};
+window.addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "KeyR") reset(); });
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+let player, goal, score = 0, state = "idle";
+const platforms = [
+  {x: 0, y: 400, w: 800, h: 40},
+  {x: 160, y: 310, w: 150, h: 18},
+  {x: 390, y: 235, w: 160, h: 18},
+  {x: 610, y: 165, w: 140, h: 18}
+];
+function reset() {
+  player = {x: 50, y: 350, w: 28, h: 36, vx: 0, vy: 0, grounded: false};
+  spawnGoal();
+}
+function spawnGoal() {
+  const p = platforms[1 + (score % (platforms.length - 1))];
+  goal = {x: p.x + p.w / 2 - 10, y: p.y - 26, w: 20, h: 20};
+}
+reset();
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  const dir = (keys["ArrowRight"] || keys["KeyD"] ? 1 : 0) - (keys["ArrowLeft"] || keys["KeyA"] ? 1 : 0);
+  player.vx = dir * P.speed;
+  if ((keys["Space"] || keys["ArrowUp"] || keys["KeyW"]) && player.grounded) {
+    player.vy = -P.jump; player.grounded = false;
+  }
+  player.vy += P.gravity * dt;
+  player.x = Math.max(0, Math.min(772, player.x + player.vx * dt));
+  player.y += player.vy * dt;
+  player.grounded = false;
+  for (const p of platforms) {
+    if (player.x + player.w > p.x && player.x < p.x + p.w &&
+        player.y + player.h >= p.y && player.y + player.h <= p.y + p.h + 18 && player.vy >= 0) {
+      player.y = p.y - player.h; player.vy = 0; player.grounded = true;
+    }
+  }
+  state = !player.grounded ? (player.vy < 0 ? "jumping" : "falling") : (dir !== 0 ? "moving" : "idle");
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

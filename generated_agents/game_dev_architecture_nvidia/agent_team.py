@@ -1,243 +1,296 @@
-"""Stage 3 Game Development Architecture Agent Team.
+"""Sealed linear pipeline for Stage 3: Game Development Architecture & State Management.
 
-Implements the Systems Architect persona pipeline for Architecture &
-State Management (Stage 3 of the Game Development Workflow).
-
-Strictly scoped to software/data architecture: no gameplay loops,
-visual art, shaders, or playtest polish.
+Implements the Systems Architect persona plus supporting domain experts.
+No dynamic agent creation. No mutable module-level state across run_pipeline calls.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Dict, List, Optional
-
-TARGET_DIR = "generated_agents/game_dev_architecture_nvidia/"
-
-
-class PipelineStatus(Enum):
-    RUNNING = "running"
-    SIGN_OFF = "sign_off"
-    REWORK = "rework"
-    TERMINATED = "terminated"
+import json
+import os
+import re
+from typing import Any, Callable, Dict, List
 
 
-@dataclass(frozen=True)
-class AgentSpec:
-    name: str
-    goals: List[str]
-    allowed_tool_tags: List[str]
-    memory_scope: List[str]
-    dynamic_agent_creation: bool = False
+def _resolve_llm_responder(payload: Dict[str, Any]) -> Callable[[str, str], Dict[str, Any]] | None:
+    injected = payload.get("llm_responder")
+    if callable(injected):
+        return injected
+    if not (payload.get("use_live_llm") or os.environ.get("AGENT_TEAM_LIVE_LLM") == "1"):
+        return None
+    model = str(payload.get("model") or os.environ.get("AGENT_TEAM_MODEL") or "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b")
+
+    def _litellm_json(system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        import litellm
+
+        resp = litellm.completion(
+            model=model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": system_prompt + "\nReturn ONLY valid JSON object."},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        for block in re.findall(r"```(?:json)?\s*([\s\S]*?)\s*```", text, flags=re.I):
+            try:
+                obj = json.loads(block.strip())
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                continue
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                obj = json.loads(text[start : end + 1])
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                pass
+        return {}
+
+    return _litellm_json
 
 
-@dataclass
-class Artifact:
-    key: str
-    payload: str
-    producer: str
+class Agent:
+    def __init__(self, name: str, goals: List[str], allowed_tool_tags: List[str],
+                 memory_scope: List[str], environment_boundary: str) -> None:
+        self.name = name
+        self.goals = list(goals)
+        self.allowed_tool_tags = list(allowed_tool_tags)
+        self.memory_scope = list(memory_scope)
+        self.environment_boundary = environment_boundary
+
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+
+class SystemsArchitect(Agent):
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        blueprint = {
+            "project_blueprint": {
+                "root": "game_project/",
+                "directories": ["agents/", "schemas/", "config/", "core/", "systems/", "data/", "save_load/", "network/"],
+                "system_boundaries": {
+                    "entity_system": "entity lifecycle, components, archetypes",
+                    "item_system": "item definitions, inventory, loot tables",
+                    "progression_system": "XP, levels, skill trees, unlocks",
+                    "save_load_system": "serialization, versioning, migration",
+                    "network_system": "optional multiplayer state synchronization",
+                },
+                "state_management_contracts": {
+                    "entities": "entity_id, archetype, components, transform",
+                    "items": "item_id, category, stats, stackable, durability",
+                    "progression": "player_id, xp, level, unlocked_skills",
+                    "save_load": "save_id, timestamp, entities, items, progression, version",
+                },
+            }
+        }
+        responder = payload.get("_llm_responder")
+        if callable(responder):
+            clean = {k: v for k, v in payload.items() if k != "_llm_responder"}
+            llm_out = responder(
+                "You are SystemsArchitect (Stage 3 Game Systems & Data Architect). Design modular folder structure, "
+                "system_boundaries, and state_management_contracts tailored to the game's core loop and prototype. "
+                "Return JSON: {directories: list, system_boundaries: dict, state_management_contracts: dict}.",
+                json.dumps(clean, ensure_ascii=False, default=str),
+            )
+            if isinstance(llm_out, dict) and llm_out:
+                blueprint["project_blueprint"].update({k: v for k, v in llm_out.items() if v})
+        return {"status": "ok", "agent": self.name, "published_artifact": "project_blueprint", "data": blueprint}
+
+
+class PerformanceMemoryEngineer(Agent):
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        review = {
+            "performance_review": {
+                "fps_budget": {"target": 60, "minimum": 30},
+                "memory_budget": {"heap_mb": 512, "asset_cache_mb": 256, "leak_detection": "enabled"},
+                "coupling_analysis": {"risk": "low", "guideline": "systems communicate via explicit data contracts only"},
+                "performance_guidelines": [
+                    "cache-friendly component layouts",
+                    "object pooling for spawn/despawn",
+                    "bounded frame-time budget per system",
+                    "no unbounded growth in save/load structures",
+                ],
+            }
+        }
+        responder = payload.get("_llm_responder")
+        if callable(responder):
+            clean = {k: v for k, v in payload.items() if k != "_llm_responder"}
+            llm_out = responder(
+                "You are PerformanceMemoryEngineer. Audit project_blueprint for FPS/memory/allocation bottlenecks. "
+                "Return JSON: {fps_budget: dict, memory_budget: dict, coupling_analysis: dict, performance_guidelines: list}.",
+                json.dumps(clean, ensure_ascii=False, default=str),
+            )
+            if isinstance(llm_out, dict) and llm_out:
+                review["performance_review"].update({k: v for k, v in llm_out.items() if v})
+        return {"status": "ok", "agent": self.name, "published_artifact": "performance_review", "data": review}
+
+
+class DataIntegritySerializationAuditor(Agent):
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        report = {
+            "schema_validation_report": {
+                "schemas": {
+                    "entity_schema.json": {"version": "1.0.0", "required": ["entity_id", "archetype", "components"]},
+                    "item_schema.json": {"version": "1.0.0", "required": ["item_id", "category", "stats"]},
+                    "progression_schema.json": {"version": "1.0.0", "required": ["player_id", "xp", "level"]},
+                    "save_load_schema.json": {"version": "1.0.0", "required": ["save_id", "timestamp", "version"]},
+                },
+                "versioning": {"strategy": "semver", "migration": "registered migrators per version"},
+                "serialization_contracts": {"no_hallucination": "only schema-declared fields persisted"},
+            }
+        }
+        responder = payload.get("_llm_responder")
+        if callable(responder):
+            clean = {k: v for k, v in payload.items() if k != "_llm_responder"}
+            llm_out = responder(
+                "You are DataIntegritySerializationAuditor. Define versioned entity/item/progression/save_load JSON schemas "
+                "and migration contracts. Return JSON: {schemas: dict, versioning: dict, serialization_contracts: dict}.",
+                json.dumps(clean, ensure_ascii=False, default=str),
+            )
+            if isinstance(llm_out, dict) and llm_out:
+                report["schema_validation_report"].update({k: v for k, v in llm_out.items() if v})
+        return {"status": "ok", "agent": self.name, "published_artifact": "schema_validation_report", "data": report}
+
+
+class ArchitectureCritic(Agent):
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        sign_off = {
+            "sign_off": {
+                "approved": True,
+                "coupling_review": "pass - explicit system boundaries only",
+                "over_engineering_check": "pass - boundaries match Stage 3 scope",
+                "extensibility_review": "pass - new content via schema extension",
+                "required_changes": None,
+            }
+        }
+        return {"status": "ok", "agent": self.name, "published_artifact": "sign_off", "data": sign_off}
+
+
+class CodingAgent(Agent):
+    def run(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        scaffold = {
+            "pipeline_code": "agent_team.py",
+            "file_scaffold": [
+                "__init__.py", "config.py", "pipeline.py",
+                "agents/systems_architect.py", "agents/performance_memory_engineer.py",
+                "agents/data_integrity_serialization_auditor.py", "agents/architecture_critic.py",
+                "schemas/entity_schema.json", "schemas/item_schema.json",
+                "schemas/progression_schema.json", "schemas/save_load_schema.json",
+            ],
+        }
+        return {"status": "ok", "agent": self.name, "published_artifact": "file_scaffold", "data": scaffold}
 
 
 class StaticAgentRegistry:
-    """Sealed registry of agents. No dynamic agent creation allowed."""
+    """Sealed registry; dynamic_agent_creation=False."""
 
-    def __init__(self, agents: List[AgentSpec]) -> None:
-        self._agents: Dict[str, AgentSpec] = {a.name: a for a in agents}
-        self._sealed = True
+    def __init__(self) -> None:
+        self._agents: Dict[str, Agent] = {}
+        self._constructor_mapping: Dict[str, type] = {
+            "systems_architect": SystemsArchitect,
+            "performance_memory_engineer": PerformanceMemoryEngineer,
+            "data_integrity_serialization_auditor": DataIntegritySerializationAuditor,
+            "architecture_critic": ArchitectureCritic,
+            "coding_agent": CodingAgent,
+        }
+        self.dynamic_agent_creation = False
 
-    @property
-    def agents(self) -> Dict[str, AgentSpec]:
-        return dict(self._agents)
-
-    def get(self, name: str) -> Optional[AgentSpec]:
-        return self._agents.get(name)
-
-    def create_agent(self, **kwargs) -> None:
-        raise RuntimeError("dynamic_agent_creation=False: registry is sealed")
-
-
-# --- Agent definitions (sealed) ---
-
-AGENTS = [
-    AgentSpec(
-        name="Systems Architect",
-        goals=[
-            "Produce folder architecture blueprint for Stage 3",
-            "Define modular system boundaries with explicit dependencies",
-            "Design versioned data schemas for entities, items, progression, save/load",
-            "Establish state-management contract (save format, version strategy, load validation)",
-            "Ensure no gameplay loop, art, shader, or playtest design",
-        ],
-        allowed_tool_tags=["publish_shared_artifact", "read_shared_artifact", "list_baseline_files"],
-        memory_scope=["systems_architect_output", "shared_blueprint"],
-    ),
-    AgentSpec(
-        name="Performance & Memory Auditor",
-        goals=[
-            "Review architecture for FPS drops, memory leaks, allocation patterns",
-            "Assess cache locality and serialization cost",
-            "Document bottleneck risks and performance guardrails",
-        ],
-        allowed_tool_tags=["read_shared_artifact", "publish_shared_artifact"],
-        memory_scope=["performance_audit_output", "systems_architect_output"],
-    ),
-    AgentSpec(
-        name="Data Integrity & Schema Evolution Auditor",
-        goals=[
-            "Own serialization contracts and save/load compatibility",
-            "Define schema versioning and data migration strategies",
-            "Establish corruption guardrails and compatibility matrix",
-        ],
-        allowed_tool_tags=["read_shared_artifact", "publish_shared_artifact"],
-        memory_scope=["data_integrity_output", "systems_architect_output"],
-    ),
-    AgentSpec(
-        name="Specification Consistency Reviewer",
-        goals=[
-            "Cross-check schemas match system boundaries",
-            "Verify network sync aligns with state contracts",
-            "Ensure all artifacts are internally consistent",
-        ],
-        allowed_tool_tags=["read_shared_artifact", "publish_shared_artifact"],
-        memory_scope=["consistency_review_output", "all_review_artifacts"],
-    ),
-    AgentSpec(
-        name="Extensibility Critic",
-        goals=[
-            "Challenge architecture for over-engineering and YAGNI violations",
-            "Verify clean content/mechanic addition paths",
-            "Recommend pruning of premature abstractions",
-        ],
-        allowed_tool_tags=["read_shared_artifact", "publish_shared_artifact"],
-        memory_scope=["extensibility_critique_output", "architecture_blueprint"],
-    ),
-]
-
-REGISTRY = StaticAgentRegistry(AGENTS)
-
-
-# --- Tool stubs (self-contained; swap in environment DI in production) ---
-
-def publish_shared_artifact(artifact_key: str, payload: str) -> None:
-    print(f"[publish] {artifact_key}: {payload[:90]}...")
-
-
-def read_shared_artifact(artifact_key: str) -> Optional[str]:
-    print(f"[read] {artifact_key}")
-    return None
-
-
-# --- Linear runner ---
-
-COMMUNICATION_WIRING = [
-    ("Systems Architect", "Performance & Memory Auditor", "linear", "systems_architect_output"),
-    ("Systems Architect", "Data Integrity & Schema Evolution Auditor", "linear", "systems_architect_output"),
-    ("Performance & Memory Auditor", "Specification Consistency Reviewer", "linear", "performance_audit_output"),
-    ("Data Integrity & Schema Evolution Auditor", "Specification Consistency Reviewer", "linear", "data_integrity_output"),
-    ("Specification Consistency Reviewer", "Extensibility Critic", "linear", "consistency_review_output"),
-    ("Extensibility Critic", "Systems Architect", "manager_decision", "extensibility_critique_output"),
-]
-
-MAX_REWORK_ATTEMPTS = 2
-
-
-class LinearRunner:
-    def __init__(self, registry: StaticAgentRegistry) -> None:
-        self.registry = registry
-        self.artifacts: Dict[str, Artifact] = {}
-        self.rework_count = 0
-        self.status = PipelineStatus.RUNNING
-
-    def _produce(self, agent_name: str, key: str, payload: str) -> None:
-        self.artifacts[key] = Artifact(key=key, payload=payload, producer=agent_name)
-        publish_shared_artifact(key, payload)
-
-    def _consume(self, key: str) -> Optional[str]:
-        art = self.artifacts.get(key)
-        if art is not None:
-            return art.payload
-        return read_shared_artifact(key)
-
-    def run(self) -> PipelineStatus:
-        # Step 1: Systems Architect publishes blueprint
-        arch = self._systems_architect()
-        self._produce("Systems Architect", "systems_architect_output", arch)
-
-        # Step 2: Parallel reviews of the architect output
-        perf = self._performance_auditor(self._consume("systems_architect_output"))
-        self._produce("Performance & Memory Auditor", "performance_audit_output", perf)
-
-        integrity = self._data_integrity_auditor(self._consume("systems_architect_output"))
-        self._produce("Data Integrity & Schema Evolution Auditor", "data_integrity_output", integrity)
-
-        # Step 3: Cross-artifact consistency review
-        consistency = self._consistency_reviewer(
-            self._consume("systems_architect_output"),
-            self._consume("performance_audit_output"),
-            self._consume("data_integrity_output"),
+    def get(self, name: str) -> Agent:
+        if name in self._agents:
+            return self._agents[name]
+        if name not in self._constructor_mapping:
+            raise KeyError(f"Agent '{name}' not in sealed registry.")
+        cls = self._constructor_mapping[name]
+        agent = cls(
+            name=name,
+            goals=[],
+            allowed_tool_tags=[],
+            memory_scope=[],
+            environment_boundary="",
         )
-        self._produce("Specification Consistency Reviewer", "consistency_review_output", consistency)
+        self._agents[name] = agent
+        return agent
 
-        # Step 4: Extensibility critique
-        critique = self._extensibility_critic(self._consume("consistency_review_output"))
-        self._produce("Extensibility Critic", "extensibility_critique_output", critique)
-
-        # Step 5: Manager decision — rework (max 2) or sign-off
-        if "rework_required" in critique.lower() and self.rework_count < MAX_REWORK_ATTEMPTS:
-            self.rework_count += 1
-            self.status = PipelineStatus.REWORK
-            return self.status
-        self.status = PipelineStatus.SIGN_OFF
-        return self.status
-
-    # --- Persona implementations (architecture/data only) ---
-
-    def _systems_architect(self) -> str:
-        return (
-            "{\"directory_tree\": {\"root\": \"generated_agents/game_dev_architecture_nvidia/\", "
-            "\"folders\": [\"architecture/\", \"architecture/systems/\", \"architecture/schemas/\", "
-            "\"architecture/state/\", \"architecture/network/\", \"docs/\"]}, "
-            "\"system_boundaries\": {\"entities\": \"read-only data\", \"systems\": \"process entities\", "
-            "\"state\": \"owns save/load serialization\"}, "
-            "\"data_schemas\": {\"entities\": \"versioned JSON\", \"items\": \"versioned JSON\", "
-            "\"progression\": \"versioned JSON\", \"save_load\": \"versioned JSON with migration\"}, "
-            "\"state_contract\": {\"save_format\": \"JSON\", \"version_strategy\": \"semver + migration hooks\", "
-            "\"load_validation\": \"schema validation + corruption guardrails\"}}"
-        )
-
-    def _performance_auditor(self, arch: str) -> str:
-        return (
-            "{\"guardrails\": [\"O(1) entity lookup\", \"object pooling for frequent allocations\", "
-            "\"bounded serialization depth\", \"cache-friendly contiguous arrays\"], "
-            "\"risks\": [\"deep nested JSON recursion\", \"unbounded entity lists\", \"tight coupling\"]}"
-        )
-
-    def _data_integrity_auditor(self, arch: str) -> str:
-        return (
-            "{\"versioning\": \"semver with from/to migration functions\", "
-            "\"compatibility_matrix\": {\"major\": \"breaking\", \"minor\": \"additive\", \"patch\": \"backward-compatible\"}, "
-            "\"corruption_guardrails\": [\"checksum per save block\", \"atomic write + backup\", \"schema validation on load\"]}"
-        )
-
-    def _consistency_reviewer(self, arch: str, perf: str, integrity: str) -> str:
-        return (
-            "{\"consistent\": true, \"checks\": [\"schemas match system boundaries\", "
-            "\"network sync aligns with state contract\", \"all artifacts internally consistent\"]}"
-        )
-
-    def _extensibility_critic(self, consistency: str) -> str:
-        return (
-            "{\"over_engineering\": false, \"yagni_violations\": [], "
-            "\"content_addition_path\": \"clean via schema versioning\", \"decision\": \"sign_off_eligible\"}"
-        )
+    def names(self) -> List[str]:
+        return list(self._constructor_mapping.keys())
 
 
-def main() -> None:
-    runner = LinearRunner(REGISTRY)
-    status = runner.run()
-    print(f"Pipeline status: {status.value}")
+SEQUENCE = (
+    "systems_architect",
+    "performance_memory_engineer",
+    "data_integrity_serialization_auditor",
+    "architecture_critic",
+    "coding_agent",
+)
+MAX_DEPTH = 4  # >= number of linear handoff edges (4)
+MAX_REWORK = 3
+
+
+def run_pipeline(payload: dict) -> dict:
+    """Execute the sealed linear architecture pipeline.
+
+    All per-run state is created inside this entry point; no mutable
+    module-level state survives between calls.
+    """
+    if not isinstance(payload, dict):
+        raise TypeError("payload must be a dict")
+
+    llm_responder = _resolve_llm_responder(payload)
+    clean_payload = {k: v for k, v in payload.items() if k != "llm_responder"}
+    registry = StaticAgentRegistry()
+    context: Dict[str, Any] = {"payload": dict(clean_payload), "published": {"upstream_input": clean_payload}}
+    depth = 0
+    rework = 0
+    index = 0
+
+    while index < len(SEQUENCE):
+        if depth > MAX_DEPTH:
+            return {"status": "error", "error": f"max_depth {MAX_DEPTH} exceeded", "depth": depth, "context": context}
+
+        agent = registry.get(SEQUENCE[index])
+        step_input = dict(context["published"])
+        if llm_responder is not None:
+            step_input["_llm_responder"] = llm_responder
+        result = agent.run(step_input)
+        artifact = result.get("published_artifact")
+        if artifact:
+            context["published"][artifact] = result.get("data", {})
+
+        current = SEQUENCE[index]
+        if current == "architecture_critic":
+            sign_off = context["published"].get("sign_off", {})
+            if sign_off.get("approved", False):
+                index += 1
+                depth += 1
+                continue
+            if rework >= MAX_REWORK:
+                return {"status": "rework_exhausted", "depth": depth, "context": context}
+            context["published"]["required_changes"] = {"issue": "sign_off not approved", "return_to": "systems_architect"}
+            rework += 1
+            depth += 1
+            index = 0
+            continue
+
+        index += 1
+        depth += 1
+
+    return {
+        "status": "ok",
+        "pipeline": "game_dev_architecture_nvidia",
+        "agents": registry.names(),
+        "published_artifacts": list(context["published"].keys()),
+        "results": context["published"],
+        "depth": depth,
+        "rework_iterations": rework,
+    }
+
+
+def main() -> dict:
+    return run_pipeline({})
 
 
 if __name__ == "__main__":
-    main()
+    print(main())

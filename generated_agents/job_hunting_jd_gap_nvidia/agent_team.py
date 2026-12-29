@@ -7,10 +7,11 @@ No CV/cover-letter rewriting, no application tracking.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 
 # ---------------------------------------------------------------------------
@@ -206,6 +207,70 @@ def run_linear(jd_text: str, cv_text: str) -> dict:
         ),
         "agents_involved": [diag.name, compiler.name],
     }
+    return report
+
+
+def _resolve_llm_responder(payload: Dict[str, Any]) -> Optional[Callable[[str, str], Dict[str, Any]]]:
+    injected = payload.get("llm_responder")
+    if callable(injected):
+        return injected
+    if not (payload.get("use_live_llm") or os.environ.get("AGENT_TEAM_LIVE_LLM") == "1"):
+        return None
+    model = str(payload.get("model") or os.environ.get("AGENT_TEAM_MODEL") or "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b")
+
+    def _litellm_json(system_prompt: str, user_prompt: str) -> Dict[str, Any]:
+        import litellm
+
+        resp = litellm.completion(
+            model=model,
+            temperature=0.2,
+            messages=[
+                {"role": "system", "content": system_prompt + "\nReturn ONLY valid JSON object."},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        for block in re.findall(r"```(?:json)?\s*([\s\S]*?)\s*```", text, flags=re.I):
+            try:
+                obj = json.loads(block.strip())
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                continue
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            try:
+                obj = json.loads(text[start : end + 1])
+                if isinstance(obj, dict):
+                    return obj
+            except ValueError:
+                pass
+        return {}
+
+    return _litellm_json
+
+
+def run_pipeline(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Unified Stage-2 entry point (deterministic offline, live LLM when llm_responder/use_live_llm is set)."""
+    raw = dict(payload or {})
+    llm_responder = _resolve_llm_responder(raw)
+    jd_text = str(raw.get("jd_text") or raw.get("job_description") or "")
+    cv_text = str(raw.get("cv_text") or raw.get("base_cv") or "")
+    report = run_linear(jd_text, cv_text)
+    if callable(llm_responder):
+        llm_out = llm_responder(
+            "You are JD Forensic Diagnostician & Gap Report Compiler (Stage 2). Decode explicit & implicit JD "
+            "requirements, cross-examine against CV evidence ONLY (buckets: strong, unclear, missing + transferable_suggestion), "
+            "and compute an evidence-backed fit_score (0-100) and recommendation ('interview'|'upskill'|'reject'). "
+            "Return JSON: {fit_score: float, buckets: {strong: int, unclear: int, missing: int}, "
+            "matches: [{requirement, bucket, evidence}], missing_compensation: [{missing, transferable_suggestion, compensatable}], "
+            "recommendation: str}.",
+            json.dumps({"jd_text": jd_text[:5000], "cv_text": cv_text[:6000]}, ensure_ascii=False),
+        )
+        if isinstance(llm_out, dict) and llm_out:
+            for k in ("fit_score", "buckets", "matches", "missing_compensation", "recommendation"):
+                if llm_out.get(k) is not None:
+                    report[k] = llm_out[k]
     return report
 
 

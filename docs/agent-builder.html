@@ -1,0 +1,84 @@
+<div id="ab-tree" lang="vi">
+<style>
+#ab-tree {
+  --paper:var(--background,Canvas);
+  --ink:var(--foreground,CanvasText);
+  --muted-ink:color-mix(in srgb,var(--ink) 76%,var(--paper));
+  --rail:color-mix(in srgb,var(--ink) 26%,var(--paper));
+  --a:var(--viz-series-1,LinkText);
+  --b:var(--viz-series-2,VisitedText);
+  --c:var(--viz-series-3,teal);
+  --d:var(--viz-series-4,darkorange);
+  --e:var(--viz-series-5,mediumslateblue);
+  color:var(--ink); background:var(--paper); container-type:inline-size;
+  font:400 var(--font-size-base,14px)/1.48 system-ui,sans-serif;
+  max-width:860px; margin:auto; overflow-wrap:anywhere; padding:8px 0 14px;
+}
+#ab-tree * {box-sizing:border-box}
+#ab-tree h2,#ab-tree h3 {margin:0;font-weight:500}
+#ab-tree h2 {font-size:1.26em;line-height:1.3}
+#ab-tree .root {display:flex;align-items:center;gap:12px;padding:0 62px 6px 1px}
+#ab-tree .root svg {background:var(--ink);color:var(--paper);border-radius:13px;flex:none;padding:9px}
+#ab-tree small {font-size:12px;color:var(--muted-ink);display:block}
+#ab-tree .branch {position:relative;padding:14px 0 0 48px;--tone:color-mix(in srgb,var(--hue) 52%,var(--ink));--edge:color-mix(in srgb,var(--hue) 48%,var(--paper))}
+#ab-tree .branch:before {content:"";position:absolute;left:21px;top:-7px;bottom:0;border-left:1.5px solid var(--rail)}
+#ab-tree .branch:last-of-type:before {height:43px;bottom:auto}
+#ab-tree .branch:after {content:"";position:absolute;left:21px;top:24px;width:27px;height:12px;border:solid var(--rail);border-width:0 0 1.5px 1.5px;border-bottom-left-radius:9px}
+#ab-tree .branch:last-of-type:before {height:31px}
+#ab-tree .fork {display:grid;grid-template-columns:158px minmax(0,1fr);align-items:start}
+#ab-tree .label {display:flex;gap:9px;align-items:center;min-height:44px;background:color-mix(in srgb,var(--hue) 10%,var(--paper));border:1px solid var(--edge);border-radius:11px;padding:9px 10px}
+#ab-tree .label h3 {font-size:1em}
+#ab-tree .label svg {flex:none;width:19px;height:19px;color:var(--tone)}
+#ab-tree .limbs {position:relative;padding-left:34px}
+#ab-tree .limbs:before {content:"";position:absolute;left:0;top:22px;width:17px;border-top:1.5px solid var(--edge)}
+#ab-tree details {position:relative;min-width:0}
+#ab-tree .limbs>details:before {content:"";position:absolute;left:-17px;top:0;bottom:0;border-left:1.5px solid var(--edge)}
+#ab-tree .limbs>details:first-child:before {top:22px}
+#ab-tree .limbs>details:last-child:before {bottom:auto;height:22px}
+#ab-tree .limbs>details:after {content:"";position:absolute;top:22px;left:-17px;width:17px;border-top:1.5px solid var(--edge)}
+#ab-tree summary {display:flex;gap:9px;position:relative;align-items:center;list-style:none;padding:5px 6px 5px 10px;min-height:44px;cursor:default;border-radius:8px}
+#ab-tree summary::-webkit-details-marker {display:none}
+#ab-tree summary:before {content:"";position:absolute;left:-3px;top:19px;width:7px;height:7px;background:var(--tone);border-radius:50%}
+#ab-tree summary:after {content:"";width:6px;height:6px;border:solid var(--muted-ink);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 3px auto;flex:none}
+#ab-tree details[open]>summary:after {transform:rotate(225deg);margin-block:4px 0}
+#ab-tree summary:hover,#ab-tree details[open]>summary {background:color-mix(in srgb,var(--hue) 8%,var(--paper))}
+#ab-tree summary b {font-weight:500;flex:0 0 32%}
+#ab-tree summary span {font-size:12px;line-height:1.45;color:var(--muted-ink)}
+#ab-tree .info {padding:8px 8px 10px 12px;font-size:13px}
+#ab-tree .info>div {padding:5px 0}
+#ab-tree .info>small {margin-top:7px}
+#ab-tree strong {font-weight:500;color:var(--tone)}
+#ab-tree code {font: .95em/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#ab-tree .cmd {display:block;padding:8px 10px;margin:6px 0;background:color-mix(in srgb,var(--ink) 5%,var(--paper));border-radius:7px;user-select:all}
+#ab-tree .path {border-left:1.5px solid var(--edge);margin:6px 0 6px 5px;padding:0 0 0 14px}
+#ab-tree .path>div {position:relative;padding:4px 0}
+#ab-tree .path>div:before {content:"";position:absolute;left:-15px;top:14px;width:10px;border-top:1.5px solid var(--edge)}
+#ab-tree .path .gate {font-weight:500;color:var(--tone)}
+#ab-tree .roles {color:var(--muted-ink);font-size:12px;margin:3px 0}
+#ab-tree .warn {color:color-mix(in srgb,var(--red,crimson) 60%,var(--ink));font-weight:500}
+#ab-tree .key {margin:15px 0 0 48px;padding-top:10px;border-top:1px solid var(--rail)}
+@container (max-width:600px) {
+  #ab-tree .fork {display:block}
+  #ab-tree .branch {padding-left:34px}
+  #ab-tree .branch:before,#ab-tree .branch:after {left:16px}
+  #ab-tree .branch:after {width:18px}
+  #ab-tree .limbs:before {display:none}
+  #ab-tree .limbs>details:first-child:before {top:0}
+  #ab-tree .key {margin-left:34px}
+  #ab-tree .root {padding-right:36px}
+  #ab-tree .label {padding:7px 10px}
+  #ab-tree .label small {display:inline;margin-left:8px}
+}
+@container (max-width:470px) {
+  #ab-tree summary {flex-wrap:wrap;gap:0;padding:7px 19px 7px 10px}
+  #ab-tree summary b,#ab-tree summary span {flex-basis:100%}
+  #ab-tree summary:after {position:absolute;right:5px;top:16px}
+  #ab-tree .info {padding-inline:3px}
+}
+@media print {#ab-tree details>* {display:block} #ab-tree details {break-inside:avoid}}
+</style>
+<div class="root">
+  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="2" width="6" height="6" rx="1.5"/><path d="M12 8v4M4 16v-4h16v4M12 12v4"/><rect x="1" y="16" width="6" height="6" rx="1.5"/><rect x="9" y="16" width="6" height="6" rx="1.5"/><rect x="17" y="16" width="6" height="6" rx="1.5"/></svg>
+  <div><h2>Agent Builder</h2><small>Kiến trúc và luồng điều phối · 28/12/2026</small></div>
+</div>
+</div>

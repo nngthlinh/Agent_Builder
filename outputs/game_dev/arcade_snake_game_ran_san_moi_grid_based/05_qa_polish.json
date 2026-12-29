@@ -1,0 +1,91 @@
+{
+  "status": "terminal",
+  "reason": "auditor rejected report",
+  "results": {
+    "bug_report": {
+      "agent": "qa_explorer",
+      "artifact": "bug_report",
+      "bugs": [
+        {
+          "id": "BUG-001",
+          "title": "Opposite-direction input reversal causes instant neck self-collision",
+          "severity": "High",
+          "repro": "While snake is moving Right, rapidly press Left (or Up then Down). The 180-degree turn is not rejected, causing the head to overlap the neck segment on the next tick and trigger immediate Game Over."
+        },
+        {
+          "id": "BUG-002",
+          "title": "Food spawner soft-locks when snake occupies all valid grid cells",
+          "severity": "Critical",
+          "repro": "Play until the snake length approaches total grid cell count. After eating the final reachable food, the spawner cannot find an empty cell, enters an infinite search loop, or spawns food inside the snake body, making further progression impossible."
+        },
+        {
+          "id": "BUG-003",
+          "title": "High-speed movement tunnels through wall boundaries",
+          "severity": "High",
+          "repro": "Allow speed to ramp up over an extended session (90+ minutes). At maximum velocity, the snake head advances more than one grid unit per tick or delta-time interpolation skips the wall collision check, clipping through the boundary without Game Over."
+        },
+        {
+          "id": "BUG-004",
+          "title": "Rapid R-key restarts stack overlapping game loops",
+          "severity": "Medium",
+          "repro": "On the Game Over screen, spam the R key 10+ times in quick succession. Multiple restart triggers fire before the previous instance fully tears down, causing duplicate input handlers, ghost snake segments, and HUD corruption."
+        },
+        {
+          "id": "BUG-005",
+          "title": "Directional input buffered during Game Over executes on restart",
+          "severity": "Medium",
+          "repro": "Hold a directional key (e.g., Left) at the moment of death. Press R to restart. The buffered input is processed on the first tick of the new run, forcing an immediate 180-degree reversal into the neck or a wall, causing instant death."
+        },
+        {
+          "id": "BUG-006",
+          "title": "Speed ramp reduces tick interval to zero or negative, freezing the game",
+          "severity": "High",
+          "repro": "Extend play beyond the intended speed cap. The movement interval decrements until it reaches <= 0ms, causing a division-by-zero, busy-loop, or frozen update thread that soft-locks the client."
+        },
+        {
+          "id": "BUG-007",
+          "title": "Conflicting simultaneous axis inputs produce undefined direction",
+          "severity": "Low",
+          "repro": "Hold opposing keys on the same axis simultaneously (e.g., W and S, or A and D). The input system resolves to a null or alternating vector, causing erratic steering or unexpected self-collision."
+        },
+        {
+          "id": "BUG-008",
+          "title": "Food pellet spawns inside snake body, forcing unavoidable collision",
+          "severity": "Medium",
+          "repro": "Random food placement fails to validate against all snake segments. A pellet spawns on a body tile; the player cannot consume it without overlapping the tail, triggering an immediate self-collision Game Over."
+        }
+      ],
+      "reproduction_steps": [
+        "Move Right, then rapidly press Left to reverse into the neck and trigger instant Game Over.",
+        "Play until the snake fills the grid; eat the last food and observe the spawner hang or spawn food inside the snake.",
+        "Let speed ramp to maximum over an extended session; observe the head clipping through the wall boundary.",
+        "On the Game Over screen, spam R repeatedly; observe overlapping game loops and HUD corruption.",
+        "Hold a direction key while dying, press R, and observe immediate collision on the first tick of the new run.",
+        "Extend play beyond the speed cap; observe the tick interval reach zero and the game freeze.",
+        "Hold W and S simultaneously; observe undefined direction or erratic movement.",
+        "Observe food spawning on a snake body segment, forcing an unavoidable collision."
+      ],
+      "source": "qa_explorer"
+    },
+    "exploit_report": {
+      "agent": "economy_stress_tester",
+      "artifact": "exploit_report",
+      "exploits": [],
+      "session_duration_minutes": 90,
+      "state_transition_log": [
+        "t=0 min currency=0",
+        "t=90 min: no economy exploits surfaced"
+      ],
+      "source": "economy_stress_tester"
+    },
+    "verified_dossier": {
+      "agent": "qa_auditor",
+      "artifact": "verified_dossier",
+      "verdict": "rejected",
+      "source": "qa_explorer",
+      "fix_proposal": "No critical findings to verify.",
+      "regression_test": "N/A"
+    }
+  },
+  "release": "no-go"
+}

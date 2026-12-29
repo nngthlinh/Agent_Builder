@@ -1,0 +1,568 @@
+{
+  "status": "completed",
+  "artifacts": {
+    "core_loop_spec": {
+      "core_feeling": "Escalating arcade tension as the snake grows longer and faster, turning every turn into a calculated risk.",
+      "mechanic": "Continuous grid-based snake movement where the player steers to consume food while avoiding walls and its own tail.",
+      "player_action": "Press WASD or Arrow keys to change the snake's direction toward the next food pellet.",
+      "reward": "Gain score points, grow the snake's tail by one segment, and respawn a new food pellet.",
+      "progression": "Movement speed ramps up gradually and the tail lengthens, shrinking safe navigation space; high score persists between runs.",
+      "repeat_condition": "Collide with a wall or the snake's own tail to trigger Game Over, then press R to restart.",
+      "loop_steps": [
+        "Snake moves automatically forward on the grid each tick.",
+        "Player presses a direction key to steer the snake toward food.",
+        "Snake head overlaps a food pellet.",
+        "Score increases, tail grows by one segment, and a new food pellet spawns.",
+        "Game speed increases slightly, raising difficulty.",
+        "Repeat steps 1-4 until the snake hits a wall or its own tail.",
+        "Game Over displays final score; press R to restart the loop."
+      ]
+    },
+    "scope_boundaries": {
+      "mvp_features": [
+        "Grid-based snake movement with fixed tick rate",
+        "Snake head, body segments, and growth on food consumption",
+        "Food spawning at random empty grid cells",
+        "WASD and Arrow key input for directional steering",
+        "Collision detection against grid walls and snake's own body",
+        "Score increment and display",
+        "Gradual movement speed increase as score/tail length grows",
+        "Game Over state with final score display",
+        "Restart input (R key) to reset run",
+        "Persistent high score saved between sessions",
+        "Minimalist visual representation sufficient to read grid state"
+      ],
+      "deferred_features": [
+        "Smooth interpolation/animation between grid cells",
+        "Sound effects and background music",
+        "Particle effects, screen shake, or juice",
+        "Pause menu and settings UI",
+        "Multiple game modes, grid sizes, or wall layouts",
+        "Power-ups or special food types",
+        "Snake skins, themes, or cosmetic unlocks",
+        "Mobile touch controls",
+        "Online leaderboards or cloud saves",
+        "Achievements and replay system"
+      ],
+      "cut_features": [
+        "Multiplayer or co-op snake",
+        "Narrative, cutscenes, or characters",
+        "RPG progression, skill trees, or leveling",
+        "In-game economy, shop, or currency",
+        "Daily quests, battle pass, or live-ops",
+        "Procedural level generation beyond food placement",
+        "Boss fights or combat mechanics",
+        "Voice acting and localization",
+        "Full controller support (MVP is keyboard-first)",
+        "Camera systems beyond static grid view"
+      ],
+      "scope_rationale": "The core loop is a single-player arcade snake where tension comes exclusively from lengthening tail and increasing speed. Any feature that does not directly tighten that loop—modes, cosmetics, social systems, story, or economy—is scope creep. Ship the tightest possible version of the specified loop first; polish and variety come after the core mechanic is proven fun and finishable.",
+      "finishability_note": "A solo developer can ship this MVP in 1-2 weeks. The primary risk is adding \"just one more mode\" or cosmetic systems before the base loop is shippable. Prioritize collision reliability and speed ramp feel over visual polish; an ugly but responsive snake is finishable, a feature-complete but unfocused one is not."
+    },
+    "px_audit_report": {
+      "core_feeling_aligned": true,
+      "emotional_gaps": [
+        "Tension is cognitive rather than visceral due to the absence of sound, screen shake, or particle feedback.",
+        "Close calls and near-misses are not highlighted, reducing the emotional spike of calculated risk.",
+        "No escalating stakes or danger-zone signaling within a run beyond raw speed and tail length.",
+        "Abrupt Game Over with no death moment or failure reflection weakens loss impact.",
+        "Uniform food reward lacks variable reinforcement to sustain dopamine spikes."
+      ],
+      "ux_friction_points": [
+        "180-degree reversal behavior is unspecified; allowing it causes instant unfair deaths, while blocking it without feedback feels unresponsive.",
+        "No input buffering between fixed ticks; key presses may be missed or feel sluggish.",
+        "Fixed grid speed ramp has no stated cap; high speeds may exceed readable input and response thresholds.",
+        "Food can spawn far from the head, forcing low-tension traversal instead of calculated risk.",
+        "Minimalist visuals may reduce head-to-body contrast at high speeds and long lengths.",
+        "Game Over shows only final score; no visual indication of collision cause or location.",
+        "Restart is keyboard-only (R key) with no alternative input mentioned.",
+        "No pause option means real-world interruptions force run termination."
+      ],
+      "player_psychology_notes": [
+        "Loss aversion is strong: run progress is wiped on collision, though persistent high score provides long-term retention.",
+        "Speed ramp plus shrinking safe space creates an anxiety curve that can push players out of flow if not paced carefully.",
+        "Constant reward interval with decreasing time between rewards increases arousal and just-one-more-try compulsion.",
+        "Goal gradient effect: as tail lengthens, the same food pellet feels higher-risk, encouraging cautious or desperate play.",
+        "Zeigarnik effect drives immediate restarts after death to resolve the unfinished run.",
+        "Lack of sensory juice shifts tension from embodied arousal to abstract calculation, potentially reducing engagement.",
+        "Input latency or missed ticks break perceived agency and trigger frustration or unfairness attributions."
+      ],
+      "recommendations": [
+        "Implement input buffering or a direction queue so inputs between ticks register on the next movement step.",
+        "Define and communicate 180-degree reversal rules to prevent unfair deaths.",
+        "Add minimal visual juice within MVP scope: distinct head color, subtle food spawn flash, and speed-ramp visual indicator.",
+        "Display current score and high score during gameplay, not only on Game Over.",
+        "Cap maximum speed or add high-contrast visual aids to preserve readability at high speeds.",
+        "Signal danger state when speed or length crosses thresholds to make risk legible.",
+        "Show collision location or cause briefly on Game Over to close the feedback loop.",
+        "Make Press R to Restart prominent and consider adding a click restart affordance if UI is added later.",
+        "Ensure food spawns never create unwinnable enclosed spaces on the open grid.",
+        "Add a start screen showing high score to set expectations before the first run."
+      ]
+    },
+    "balance_tables": {
+      "stat_progression": [
+        {
+          "score_threshold": 0,
+          "pellets_eaten": 0,
+          "tail_length": 3,
+          "tick_ms": 150,
+          "points_per_pellet": 10,
+          "grid_cells": 400,
+          "safe_space_percent": 99.25
+        },
+        {
+          "score_threshold": 50,
+          "pellets_eaten": 5,
+          "tail_length": 8,
+          "tick_ms": 120,
+          "points_per_pellet": 10,
+          "grid_cells": 400,
+          "safe_space_percent": 98.0
+        },
+        {
+          "score_threshold": 100,
+          "pellets_eaten": 10,
+          "tail_length": 13,
+          "tick_ms": 100,
+          "points_per_pellet": 15,
+          "grid_cells": 400,
+          "safe_space_percent": 96.75
+        },
+        {
+          "score_threshold": 200,
+          "pellets_eaten": 20,
+          "tail_length": 23,
+          "tick_ms": 85,
+          "points_per_pellet": 15,
+          "grid_cells": 400,
+          "safe_space_percent": 94.25
+        },
+        {
+          "score_threshold": 350,
+          "pellets_eaten": 35,
+          "tail_length": 38,
+          "tick_ms": 70,
+          "points_per_pellet": 20,
+          "grid_cells": 400,
+          "safe_space_percent": 90.5
+        },
+        {
+          "score_threshold": 500,
+          "pellets_eaten": 50,
+          "tail_length": 53,
+          "tick_ms": 60,
+          "points_per_pellet": 20,
+          "grid_cells": 400,
+          "safe_space_percent": 86.75
+        },
+        {
+          "score_threshold": 750,
+          "pellets_eaten": 75,
+          "tail_length": 78,
+          "tick_ms": 60,
+          "points_per_pellet": 25,
+          "grid_cells": 400,
+          "safe_space_percent": 80.5
+        },
+        {
+          "score_threshold": 1000,
+          "pellets_eaten": 100,
+          "tail_length": 103,
+          "tick_ms": 60,
+          "points_per_pellet": 25,
+          "grid_cells": 400,
+          "safe_space_percent": 74.25
+        }
+      ],
+      "reward_curve": [
+        {
+          "milestone_score": 0,
+          "reward": "base_pellet",
+          "value": 10,
+          "effect": "+1 tail segment, +10 score"
+        },
+        {
+          "milestone_score": 50,
+          "reward": "speed_tier",
+          "value": "120ms tick",
+          "effect": "Movement speed increases, arousal rises"
+        },
+        {
+          "milestone_score": 100,
+          "reward": "pellet_value_tier",
+          "value": 15,
+          "effect": "Each pellet now worth 15 points"
+        },
+        {
+          "milestone_score": 200,
+          "reward": "speed_tier",
+          "value": "85ms tick",
+          "effect": "Faster movement, tighter reaction window"
+        },
+        {
+          "milestone_score": 350,
+          "reward": "pellet_value_tier",
+          "value": 20,
+          "effect": "Each pellet now worth 20 points"
+        },
+        {
+          "milestone_score": 500,
+          "reward": "speed_cap",
+          "value": "60ms tick",
+          "effect": "Maximum readable speed reached; difficulty now scales via length only"
+        },
+        {
+          "milestone_score": 750,
+          "reward": "pellet_value_tier",
+          "value": 25,
+          "effect": "Each pellet now worth 25 points"
+        },
+        {
+          "milestone_score": 1000,
+          "reward": "high_score_benchmark",
+          "value": "persisted record",
+          "effect": "Elite run candidate for persisted high score"
+        }
+      ],
+      "economy_sources": [
+        {
+          "source": "food_pellet_consumption",
+          "currency": "score_points",
+          "yield": "10-25 points per pellet",
+          "scaling": "Increases every 25 pellets (10 -> 15 -> 20 -> 25)"
+        },
+        {
+          "source": "run_survival",
+          "currency": "score_points",
+          "yield": "indirect; more pellets per unit time as speed rises",
+          "scaling": "Higher speed shortens inter-pellet intervals"
+        },
+        {
+          "source": "high_score_persistence",
+          "currency": "prestige",
+          "yield": "1 persisted record per session",
+          "scaling": "Only beats previous high score; no decay"
+        }
+      ],
+      "economy_sinks": [
+        {
+          "sink": "collision_death",
+          "currency": "current_run_score",
+          "cost": "100% forfeiture",
+          "effect": "Run score resets to 0; high score remains if exceeded"
+        },
+        {
+          "sink": "tail_length",
+          "currency": "navigable_grid_space",
+          "cost": "1 occupied cell per pellet",
+          "effect": "Permanent reduction of safe pathfinding area for the run"
+        },
+        {
+          "sink": "speed_ramp",
+          "currency": "player_reaction_time",
+          "cost": "tick_ms reduced 10-15ms per tier until 60ms cap",
+          "effect": "Escalating input demand per subsequent point"
+        },
+        {
+          "sink": "shop_or_currency_spend",
+          "currency": "none",
+          "cost": "0",
+          "effect": "Feature cut per scope boundaries; no in-game economy sink exists"
+        }
+      ],
+      "difficulty_curve": "Piecewise linear speed ramp with hard readability cap: tick interval drops from 150ms to 60ms across the first 50 pellets (-10ms per 5 pellets), then locks at 60ms while tail length grows +1 cell per pellet without bound. Early risk comes from shrinking reaction windows; late risk comes from shrinking navigable space on a 400-cell grid. Maximum theoretical run length is bounded by grid capacity and input latency, not by enemy density or RNG walls, producing a deterministic skill ceiling where collision probability approaches 100% as tail length approaches grid capacity."
+    },
+    "integrity_review": {
+      "consistent": true,
+      "hallucinations": [],
+      "contradictions": [],
+      "implementability_issues": [],
+      "verdict": "approve"
+    }
+  },
+  "bundle": {
+    "core_loop_spec": {
+      "core_feeling": "Escalating arcade tension as the snake grows longer and faster, turning every turn into a calculated risk.",
+      "mechanic": "Continuous grid-based snake movement where the player steers to consume food while avoiding walls and its own tail.",
+      "player_action": "Press WASD or Arrow keys to change the snake's direction toward the next food pellet.",
+      "reward": "Gain score points, grow the snake's tail by one segment, and respawn a new food pellet.",
+      "progression": "Movement speed ramps up gradually and the tail lengthens, shrinking safe navigation space; high score persists between runs.",
+      "repeat_condition": "Collide with a wall or the snake's own tail to trigger Game Over, then press R to restart.",
+      "loop_steps": [
+        "Snake moves automatically forward on the grid each tick.",
+        "Player presses a direction key to steer the snake toward food.",
+        "Snake head overlaps a food pellet.",
+        "Score increases, tail grows by one segment, and a new food pellet spawns.",
+        "Game speed increases slightly, raising difficulty.",
+        "Repeat steps 1-4 until the snake hits a wall or its own tail.",
+        "Game Over displays final score; press R to restart the loop."
+      ]
+    },
+    "scope_boundaries": {
+      "mvp_features": [
+        "Grid-based snake movement with fixed tick rate",
+        "Snake head, body segments, and growth on food consumption",
+        "Food spawning at random empty grid cells",
+        "WASD and Arrow key input for directional steering",
+        "Collision detection against grid walls and snake's own body",
+        "Score increment and display",
+        "Gradual movement speed increase as score/tail length grows",
+        "Game Over state with final score display",
+        "Restart input (R key) to reset run",
+        "Persistent high score saved between sessions",
+        "Minimalist visual representation sufficient to read grid state"
+      ],
+      "deferred_features": [
+        "Smooth interpolation/animation between grid cells",
+        "Sound effects and background music",
+        "Particle effects, screen shake, or juice",
+        "Pause menu and settings UI",
+        "Multiple game modes, grid sizes, or wall layouts",
+        "Power-ups or special food types",
+        "Snake skins, themes, or cosmetic unlocks",
+        "Mobile touch controls",
+        "Online leaderboards or cloud saves",
+        "Achievements and replay system"
+      ],
+      "cut_features": [
+        "Multiplayer or co-op snake",
+        "Narrative, cutscenes, or characters",
+        "RPG progression, skill trees, or leveling",
+        "In-game economy, shop, or currency",
+        "Daily quests, battle pass, or live-ops",
+        "Procedural level generation beyond food placement",
+        "Boss fights or combat mechanics",
+        "Voice acting and localization",
+        "Full controller support (MVP is keyboard-first)",
+        "Camera systems beyond static grid view"
+      ],
+      "scope_rationale": "The core loop is a single-player arcade snake where tension comes exclusively from lengthening tail and increasing speed. Any feature that does not directly tighten that loop—modes, cosmetics, social systems, story, or economy—is scope creep. Ship the tightest possible version of the specified loop first; polish and variety come after the core mechanic is proven fun and finishable.",
+      "finishability_note": "A solo developer can ship this MVP in 1-2 weeks. The primary risk is adding \"just one more mode\" or cosmetic systems before the base loop is shippable. Prioritize collision reliability and speed ramp feel over visual polish; an ugly but responsive snake is finishable, a feature-complete but unfocused one is not."
+    },
+    "px_audit_report": {
+      "core_feeling_aligned": true,
+      "emotional_gaps": [
+        "Tension is cognitive rather than visceral due to the absence of sound, screen shake, or particle feedback.",
+        "Close calls and near-misses are not highlighted, reducing the emotional spike of calculated risk.",
+        "No escalating stakes or danger-zone signaling within a run beyond raw speed and tail length.",
+        "Abrupt Game Over with no death moment or failure reflection weakens loss impact.",
+        "Uniform food reward lacks variable reinforcement to sustain dopamine spikes."
+      ],
+      "ux_friction_points": [
+        "180-degree reversal behavior is unspecified; allowing it causes instant unfair deaths, while blocking it without feedback feels unresponsive.",
+        "No input buffering between fixed ticks; key presses may be missed or feel sluggish.",
+        "Fixed grid speed ramp has no stated cap; high speeds may exceed readable input and response thresholds.",
+        "Food can spawn far from the head, forcing low-tension traversal instead of calculated risk.",
+        "Minimalist visuals may reduce head-to-body contrast at high speeds and long lengths.",
+        "Game Over shows only final score; no visual indication of collision cause or location.",
+        "Restart is keyboard-only (R key) with no alternative input mentioned.",
+        "No pause option means real-world interruptions force run termination."
+      ],
+      "player_psychology_notes": [
+        "Loss aversion is strong: run progress is wiped on collision, though persistent high score provides long-term retention.",
+        "Speed ramp plus shrinking safe space creates an anxiety curve that can push players out of flow if not paced carefully.",
+        "Constant reward interval with decreasing time between rewards increases arousal and just-one-more-try compulsion.",
+        "Goal gradient effect: as tail lengthens, the same food pellet feels higher-risk, encouraging cautious or desperate play.",
+        "Zeigarnik effect drives immediate restarts after death to resolve the unfinished run.",
+        "Lack of sensory juice shifts tension from embodied arousal to abstract calculation, potentially reducing engagement.",
+        "Input latency or missed ticks break perceived agency and trigger frustration or unfairness attributions."
+      ],
+      "recommendations": [
+        "Implement input buffering or a direction queue so inputs between ticks register on the next movement step.",
+        "Define and communicate 180-degree reversal rules to prevent unfair deaths.",
+        "Add minimal visual juice within MVP scope: distinct head color, subtle food spawn flash, and speed-ramp visual indicator.",
+        "Display current score and high score during gameplay, not only on Game Over.",
+        "Cap maximum speed or add high-contrast visual aids to preserve readability at high speeds.",
+        "Signal danger state when speed or length crosses thresholds to make risk legible.",
+        "Show collision location or cause briefly on Game Over to close the feedback loop.",
+        "Make Press R to Restart prominent and consider adding a click restart affordance if UI is added later.",
+        "Ensure food spawns never create unwinnable enclosed spaces on the open grid.",
+        "Add a start screen showing high score to set expectations before the first run."
+      ]
+    },
+    "balance_tables": {
+      "stat_progression": [
+        {
+          "score_threshold": 0,
+          "pellets_eaten": 0,
+          "tail_length": 3,
+          "tick_ms": 150,
+          "points_per_pellet": 10,
+          "grid_cells": 400,
+          "safe_space_percent": 99.25
+        },
+        {
+          "score_threshold": 50,
+          "pellets_eaten": 5,
+          "tail_length": 8,
+          "tick_ms": 120,
+          "points_per_pellet": 10,
+          "grid_cells": 400,
+          "safe_space_percent": 98.0
+        },
+        {
+          "score_threshold": 100,
+          "pellets_eaten": 10,
+          "tail_length": 13,
+          "tick_ms": 100,
+          "points_per_pellet": 15,
+          "grid_cells": 400,
+          "safe_space_percent": 96.75
+        },
+        {
+          "score_threshold": 200,
+          "pellets_eaten": 20,
+          "tail_length": 23,
+          "tick_ms": 85,
+          "points_per_pellet": 15,
+          "grid_cells": 400,
+          "safe_space_percent": 94.25
+        },
+        {
+          "score_threshold": 350,
+          "pellets_eaten": 35,
+          "tail_length": 38,
+          "tick_ms": 70,
+          "points_per_pellet": 20,
+          "grid_cells": 400,
+          "safe_space_percent": 90.5
+        },
+        {
+          "score_threshold": 500,
+          "pellets_eaten": 50,
+          "tail_length": 53,
+          "tick_ms": 60,
+          "points_per_pellet": 20,
+          "grid_cells": 400,
+          "safe_space_percent": 86.75
+        },
+        {
+          "score_threshold": 750,
+          "pellets_eaten": 75,
+          "tail_length": 78,
+          "tick_ms": 60,
+          "points_per_pellet": 25,
+          "grid_cells": 400,
+          "safe_space_percent": 80.5
+        },
+        {
+          "score_threshold": 1000,
+          "pellets_eaten": 100,
+          "tail_length": 103,
+          "tick_ms": 60,
+          "points_per_pellet": 25,
+          "grid_cells": 400,
+          "safe_space_percent": 74.25
+        }
+      ],
+      "reward_curve": [
+        {
+          "milestone_score": 0,
+          "reward": "base_pellet",
+          "value": 10,
+          "effect": "+1 tail segment, +10 score"
+        },
+        {
+          "milestone_score": 50,
+          "reward": "speed_tier",
+          "value": "120ms tick",
+          "effect": "Movement speed increases, arousal rises"
+        },
+        {
+          "milestone_score": 100,
+          "reward": "pellet_value_tier",
+          "value": 15,
+          "effect": "Each pellet now worth 15 points"
+        },
+        {
+          "milestone_score": 200,
+          "reward": "speed_tier",
+          "value": "85ms tick",
+          "effect": "Faster movement, tighter reaction window"
+        },
+        {
+          "milestone_score": 350,
+          "reward": "pellet_value_tier",
+          "value": 20,
+          "effect": "Each pellet now worth 20 points"
+        },
+        {
+          "milestone_score": 500,
+          "reward": "speed_cap",
+          "value": "60ms tick",
+          "effect": "Maximum readable speed reached; difficulty now scales via length only"
+        },
+        {
+          "milestone_score": 750,
+          "reward": "pellet_value_tier",
+          "value": 25,
+          "effect": "Each pellet now worth 25 points"
+        },
+        {
+          "milestone_score": 1000,
+          "reward": "high_score_benchmark",
+          "value": "persisted record",
+          "effect": "Elite run candidate for persisted high score"
+        }
+      ],
+      "economy_sources": [
+        {
+          "source": "food_pellet_consumption",
+          "currency": "score_points",
+          "yield": "10-25 points per pellet",
+          "scaling": "Increases every 25 pellets (10 -> 15 -> 20 -> 25)"
+        },
+        {
+          "source": "run_survival",
+          "currency": "score_points",
+          "yield": "indirect; more pellets per unit time as speed rises",
+          "scaling": "Higher speed shortens inter-pellet intervals"
+        },
+        {
+          "source": "high_score_persistence",
+          "currency": "prestige",
+          "yield": "1 persisted record per session",
+          "scaling": "Only beats previous high score; no decay"
+        }
+      ],
+      "economy_sinks": [
+        {
+          "sink": "collision_death",
+          "currency": "current_run_score",
+          "cost": "100% forfeiture",
+          "effect": "Run score resets to 0; high score remains if exceeded"
+        },
+        {
+          "sink": "tail_length",
+          "currency": "navigable_grid_space",
+          "cost": "1 occupied cell per pellet",
+          "effect": "Permanent reduction of safe pathfinding area for the run"
+        },
+        {
+          "sink": "speed_ramp",
+          "currency": "player_reaction_time",
+          "cost": "tick_ms reduced 10-15ms per tier until 60ms cap",
+          "effect": "Escalating input demand per subsequent point"
+        },
+        {
+          "sink": "shop_or_currency_spend",
+          "currency": "none",
+          "cost": "0",
+          "effect": "Feature cut per scope boundaries; no in-game economy sink exists"
+        }
+      ],
+      "difficulty_curve": "Piecewise linear speed ramp with hard readability cap: tick interval drops from 150ms to 60ms across the first 50 pellets (-10ms per 5 pellets), then locks at 60ms while tail length grows +1 cell per pellet without bound. Early risk comes from shrinking reaction windows; late risk comes from shrinking navigable space on a 400-cell grid. Maximum theoretical run length is bounded by grid capacity and input latency, not by enemy density or RNG walls, producing a deterministic skill ceiling where collision probability approaches 100% as tail length approaches grid capacity."
+    },
+    "integrity_review": {
+      "consistent": true,
+      "hallucinations": [],
+      "contradictions": [],
+      "implementability_issues": [],
+      "verdict": "approve"
+    }
+  },
+  "rework_cycles": 0,
+  "max_depth": 12,
+  "dynamic_agent_creation": false
+}

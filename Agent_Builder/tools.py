@@ -435,24 +435,50 @@ def request_hitl_confirmation(
     return {"gate_name": gate_name, **decision}
 
 
+def _is_within(child: Path, parent: Path) -> bool:
+    try:
+        child.relative_to(parent)
+        return True
+    except ValueError:
+        return False
+
+
 def _resolve_generated_py_path(
     relative_path: str,
     workspace_root: str,
     generated_output_dir: str,
+    allowed_scopes: Optional[List[str]] = None,
 ) -> Path:
     base = Path(workspace_root).resolve()
+    acceptance_dir = (base / "tests" / "acceptance").resolve()
+
+    # Check raw relative path first before stripping generated_output_dir prefix
+    raw_cleaned = relative_path.replace("\\", "/").lstrip("/")
+    raw_candidate = (base / raw_cleaned).resolve()
+    scopes = set(allowed_scopes or [])
+    if _is_within(raw_candidate, acceptance_dir) and "write_acceptance_tests" not in scopes:
+        raise PermissionError(
+            "tests/acceptance/ is owned by the execution layer; coding agents cannot access or write there."
+        )
+
     out_root = (base / generated_output_dir).resolve()
-    if not str(out_root).startswith(str(base)):
+    if not _is_within(out_root, base):
         raise ValueError("generated_output_dir must stay inside workspace_root.")
+    if _is_within(out_root, acceptance_dir) and "write_acceptance_tests" not in scopes:
+        raise PermissionError(
+            "tests/acceptance/ is owned by the execution layer; generated_output_dir cannot target it."
+        )
 
     # Normalize accidental duplicate prefix like "generated_agents/foo/bar.py"
-    cleaned = relative_path.replace("\\", "/").lstrip("/")
     prefix = generated_output_dir.replace("\\", "/").strip("/") + "/"
-    if cleaned.startswith(prefix):
-        cleaned = cleaned[len(prefix):]
+    cleaned = raw_cleaned[len(prefix):] if raw_cleaned.startswith(prefix) else raw_cleaned
 
     target = (out_root / cleaned).resolve()
-    if not str(target).startswith(str(out_root)):
+    if _is_within(target, acceptance_dir) and "write_acceptance_tests" not in scopes:
+        raise PermissionError(
+            "tests/acceptance/ is owned by the execution layer; coding agents cannot access or write there."
+        )
+    if not _is_within(target, out_root):
         raise ValueError("Write/read outside generated_output_dir is forbidden.")
     if target.suffix != ".py":
         raise ValueError("Only .py files may be written/read by coding_agent.")
@@ -509,23 +535,26 @@ def validate_generated_py_source(content: str) -> List[str]:
     return errors
 
 
-@tool_register(tags=["coding"])
+@tool_register(tags=["coding"], required_scopes=["write_generated_py"])
 def write_generated_py_file(
     action_context: ActionContext,
     relative_path: str,
     content: str,
+    action_agent: Any = None,
     _workspace_root: str = ".",
     _generated_output_dir: str = "generated_agents",
 ) -> Dict[str, Any]:
     """Write a target agent .py file into `generated_agents/` for future refinement.
 
-    Forbidden from modifying `Agent_Builder/` or building/running the final product.
+    Forbidden from modifying `Agent_Builder/`, `tests/acceptance/`, or building/running the final product.
     Validates syntax, duplicate dict keys, StaticAgentRegistry, and run_pipeline before writing.
     """
+    scopes = getattr(getattr(action_agent, "environment", None), "allowed_scopes", None)
     target = _resolve_generated_py_path(
         relative_path=relative_path,
         workspace_root=_workspace_root,
         generated_output_dir=_generated_output_dir,
+        allowed_scopes=scopes,
     )
     errors = validate_generated_py_source(content)
     if errors:
@@ -543,22 +572,51 @@ def write_generated_py_file(
     }
 
 
-@tool_register(tags=["coding"])
+@tool_register(tags=["coding"], required_scopes=["write_generated_py"])
 def read_generated_py_file(
     action_context: ActionContext,
     relative_path: str,
+    action_agent: Any = None,
     _workspace_root: str = ".",
     _generated_output_dir: str = "generated_agents",
 ) -> str:
     """Read an existing .py file inside `generated_agents/` for iterative refinement."""
+    scopes = getattr(getattr(action_agent, "environment", None), "allowed_scopes", None)
     target = _resolve_generated_py_path(
         relative_path=relative_path,
         workspace_root=_workspace_root,
         generated_output_dir=_generated_output_dir,
+        allowed_scopes=scopes,
     )
     if not target.is_file():
         return f"Error: File '{relative_path}' not found in '{_generated_output_dir}'."
     return target.read_text(encoding="utf-8", errors="replace")
+
+
+@tool_register(tags=["acceptance_io"], required_scopes=["write_acceptance_tests"])
+def write_acceptance_test_file(
+    action_context: ActionContext,
+    relative_path: str,
+    content: str,
+    _workspace_root: str = ".",
+) -> Dict[str, Any]:
+    """Write an executable acceptance test/spec file under `tests/acceptance/`.
+
+    Owned exclusively by the execution layer (`write_acceptance_tests` scope);
+    coding agents (`write_generated_py` scope) are blocked at the environment boundary.
+    """
+    base = Path(_workspace_root).resolve()
+    acceptance_root = (base / "tests" / "acceptance").resolve()
+    cleaned = relative_path.replace("\\", "/").lstrip("/")
+    prefix = "tests/acceptance/"
+    if cleaned.startswith(prefix):
+        cleaned = cleaned[len(prefix):]
+    target = (acceptance_root / cleaned).resolve()
+    if not _is_within(target, acceptance_root):
+        raise ValueError("write_acceptance_test_file may only write inside tests/acceptance/.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return {"written": True, "path": str(target), "bytes": len(content.encode("utf-8"))}
 
 
 # ---------------------------------------------------------------------------
@@ -570,25 +628,52 @@ def read_generated_py_file(
 def create_evaluation_case(
     case_id: str,
     requirement_id: str,
-    scenario: str,
-    expected_outcome: str,
+    scenario: str = "",
+    expected_outcome: str = "",
     is_adversarial: bool = False,
-    failure_class: str = "none",
+    failure_class: str = "implementation_mismatch",
+    target_artifact_kind: str = "python_module",
+    given: Optional[List[str]] = None,
+    when: Optional[List[str]] = None,
+    then: Optional[List[str]] = None,
+    assertions: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """Create a traceable test case linked to a requirement ID.
+    """Create a machine-executable acceptance test case linked to a requirement ID.
 
-    ``failure_class`` classifies what a failing run of this case would mean, so
-    the coordinator can route rework to the responsible expert:
+    ``target_artifact_kind`` must be ``"html5_canvas"`` or ``"python_module"``.
+    ``failure_class`` classifies what a failing run of this case means for rework routing:
     - "implementation_mismatch": code deviates from the approved spec -> coding_agent.
     - "ambiguous_contract": spec/schema itself is unclear or contradictory -> ai_language_engineer / ai_engineer.
     - "unknown": evidence not yet sufficient to classify -> coordinator judges.
-    - "none": happy-path case, no failure expected.
+    - "none": informational/baseline check with no rework route.
     """
+    allowed_kinds = {"html5_canvas", "python_module"}
+    if target_artifact_kind not in allowed_kinds:
+        raise ValueError(
+            f"Invalid target_artifact_kind {target_artifact_kind!r}; expected one of {sorted(allowed_kinds)}"
+        )
+    allowed_failure_classes = {"implementation_mismatch", "ambiguous_contract", "unknown", "none"}
+    if failure_class not in allowed_failure_classes:
+        raise ValueError(
+            f"Invalid failure_class {failure_class!r}; expected one of {sorted(allowed_failure_classes)}"
+        )
+    given_list = list(given or ([] if not scenario else [scenario]))
+    when_list = list(when or [])
+    then_list = list(then or ([] if not expected_outcome else [expected_outcome]))
+    assertion_list = list(assertions or then_list)
+    resolved_scenario = scenario or "; ".join(given_list + when_list)
+    resolved_expected = expected_outcome or "; ".join(then_list or assertion_list)
     return {
+        "id": case_id,
         "case_id": case_id,
         "requirement_id": requirement_id,
-        "scenario": scenario,
-        "expected_outcome": expected_outcome,
+        "target_artifact_kind": target_artifact_kind,
+        "given": given_list,
+        "when": when_list,
+        "then": then_list,
+        "assertions": assertion_list,
+        "scenario": resolved_scenario,
+        "expected_outcome": resolved_expected,
         "is_adversarial": is_adversarial,
         "failure_class": failure_class,
     }
