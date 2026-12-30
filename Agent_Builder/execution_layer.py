@@ -28,14 +28,37 @@ JS_HARNESS_PATH = Path(__file__).resolve().parent / "execution_layer" / "js_harn
 REPAIR_PROMPT_TEMPLATE_PATH = Path(__file__).resolve().parent / "prompts" / "repair_prompt.md"
 
 _PYTHON_SUBPROCESS_RUNNER = r"""
+import ast
 import importlib.util
+import inspect
 import json
+import math
 import pathlib
+import re
 import sys
+import traceback
 
 payload = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 mod_path = pathlib.Path(payload["module_path"]).resolve()
 cases = payload.get("cases") or []
+
+
+def _failure_phase(exc, default):
+    # A NameError raised inside run_pipeline is an implementation failure.
+    frames = traceback.extract_tb(exc.__traceback__)
+    if isinstance(exc, (NameError, SyntaxError)) and not any(f.filename == str(mod_path) for f in frames):
+        return "test_expression"
+    return default
+
+
+def _as_list(val):
+    if val is None:
+        return []
+    if isinstance(val, str):
+        stripped = val.strip()
+        return [stripped] if stripped else []
+    return list(val)
+
 
 spec = importlib.util.spec_from_file_location("target_artifact_mod", str(mod_path))
 if spec is None or spec.loader is None:
@@ -54,13 +77,21 @@ if spec is None or spec.loader is None:
 passed = []
 failed = []
 
+# Reserve stdout for the report. Generated modules may print during import or execution.
+report_stream = sys.stdout
+sys.stdout = sys.stderr
+source = mod_path.read_bytes()
+
 for case in cases:
     cid = str(case.get("id") or case.get("case_id") or "unnamed_py_case")
-    scenario = str(case.get("scenario") or "; ".join(str(x) for x in (case.get("given") or []) + (case.get("when") or [])))
+    given_steps = _as_list(case.get("given"))
+    when_steps = _as_list(case.get("when"))
+    scenario = str(case.get("scenario") or "; ".join(str(x) for x in given_steps + when_steps))
     module = importlib.util.module_from_spec(spec)
     sys.modules["target_artifact_mod"] = module
     try:
-        spec.loader.exec_module(module)
+        # A same-size repair within one second can leave a stale .pyc cache hit.
+        exec(compile(source, str(mod_path), "exec"), module.__dict__)
     except Exception as exc:
         failed.append({
             "id": cid,
@@ -71,11 +102,18 @@ for case in cases:
         })
         continue
 
-    ns = {"module": module, "__builtins__": __builtins__}
+    ns = {
+        "module": module,
+        "__builtins__": __builtins__,
+        "inspect": inspect,
+        "json": json,
+        "math": math,
+        "re": re,
+    }
     ns.update({k: getattr(module, k) for k in dir(module) if not k.startswith("__")})
 
     step_error = None
-    for step in list(case.get("given") or []) + list(case.get("when") or []):
+    for step in given_steps + when_steps:
         code = None
         if isinstance(step, dict) and step.get("action") in ("exec", "eval"):
             code = step.get("code")
@@ -83,8 +121,9 @@ for case in cases:
             code = step.strip().split(":", 1)[1]
         if code:
             try:
-                exec(code, ns, ns)
+                exec(code.strip(), ns, ns)
             except Exception as exc:
+                step_phase = _failure_phase(exc, "steps")
                 step_error = f"{type(exc).__name__}: {exc}"
                 break
 
@@ -94,11 +133,11 @@ for case in cases:
             "scenario": scenario,
             "expected": "Given/When setup executes cleanly",
             "actual": step_error,
-            "evidence": {"phase": "steps"},
+            "evidence": {"phase": step_phase},
         })
         continue
 
-    assertions = list(case.get("assertions") or [])
+    assertions = _as_list(case.get("assertions"))
     if not assertions:
         failed.append({
             "id": cid,
@@ -122,8 +161,52 @@ for case in cases:
             expected = True
             actual_expr = None
 
+        expr_stripped = expr.strip()
         try:
-            ok = bool(eval(expr, ns, ns))
+            ok = bool(eval(expr_stripped, ns, ns))
+        except SyntaxError as syn_exc:
+            # Allow valid Python `assert ...` blocks if ast.parse(..., mode='exec') contains an Assert node
+            ran_exec_assert = False
+            try:
+                parsed_stmt = ast.parse(expr_stripped, mode="exec")
+                if any(isinstance(n, ast.Assert) for n in ast.walk(parsed_stmt)):
+                    ran_exec_assert = True
+                    exec(compile(parsed_stmt, "<assertion>", "exec"), ns, ns)
+                    ok = True
+            except AssertionError as ass_exc:
+                ok = False
+                actual = f"AssertionError: {ass_exc}" if str(ass_exc) else False
+                failed.append({
+                    "id": cid,
+                    "scenario": scenario,
+                    "expected": expected,
+                    "actual": actual,
+                    "evidence": {"failed_assertion": desc, "expression": expr},
+                })
+                case_failed = True
+                break
+            except Exception as exec_exc:
+                if ran_exec_assert:
+                    ok = False
+                    failed.append({
+                        "id": cid,
+                        "scenario": scenario,
+                        "expected": expected,
+                        "actual": f"{type(exec_exc).__name__}: {exec_exc}",
+                        "evidence": {"failed_assertion": desc, "expression": expr},
+                    })
+                    case_failed = True
+                    break
+            if not ran_exec_assert:
+                failed.append({
+                    "id": cid,
+                    "scenario": scenario,
+                    "expected": expected,
+                    "actual": f"SyntaxError: {syn_exc}",
+                    "evidence": {"phase": "test_expression", "failed_assertion": desc, "expression": expr},
+                })
+                case_failed = True
+                break
         except Exception as exc:
             ok = False
             actual = f"{type(exc).__name__}: {exc}"
@@ -132,7 +215,7 @@ for case in cases:
                 "scenario": scenario,
                 "expected": expected,
                 "actual": actual,
-                "evidence": {"failed_assertion": desc, "expression": expr},
+                "evidence": {"phase": _failure_phase(exc, "assertions"), "failed_assertion": desc, "expression": expr},
             })
             case_failed = True
             break
@@ -158,7 +241,7 @@ for case in cases:
     if not case_failed:
         passed.append(cid)
 
-print(json.dumps({"passed": passed, "failed": failed}, default=str))
+print(json.dumps({"passed": passed, "failed": failed}, default=str), file=report_stream)
 """
 
 
@@ -198,11 +281,15 @@ def load_acceptance_spec(spec_or_path: Union[str, Path, Dict[str, Any], List[Dic
         if isinstance(data, list):
             return {"cases": data, "_source_path": str(path.resolve())}
         if isinstance(data, dict):
+            if "cases" not in data and isinstance(data.get("acceptance_test_spec"), dict):
+                data = data["acceptance_test_spec"]
             return {**data, "_source_path": str(path.resolve())}
         raise ValueError(f"Unsupported acceptance spec JSON root in {path}")
     if isinstance(spec_or_path, list):
         return {"cases": list(spec_or_path)}
     if isinstance(spec_or_path, dict):
+        if "cases" not in spec_or_path and isinstance(spec_or_path.get("acceptance_test_spec"), dict):
+            return dict(spec_or_path["acceptance_test_spec"])
         return dict(spec_or_path)
     raise TypeError(f"Unsupported acceptance_spec type: {type(spec_or_path).__name__}")
 
@@ -392,7 +479,7 @@ def _run_python_module_cases(
             )
         try:
             proc = subprocess.run(
-                [sys.executable, "-c", _PYTHON_SUBPROCESS_RUNNER, str(payload_path)],
+                [sys.executable, "-X", "utf8", "-c", _PYTHON_SUBPROCESS_RUNNER, str(payload_path)],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -402,12 +489,12 @@ def _run_python_module_cases(
         finally:
             payload_path.unlink(missing_ok=True)
 
-        if proc.returncode != 0:
+        if proc.returncode != 0 or not proc.stdout.strip():
             failed.append(
                 {
                     "id": "execution_layer.python_runner_error",
                     "scenario": "Execute Python subprocess acceptance runner",
-                    "expected": "returncode == 0",
+                    "expected": "Exit code 0 and a non-empty JSON test report",
                     "actual": f"returncode == {proc.returncode}",
                     "evidence": {
                         "stderr": (proc.stderr or "").strip()[:1000],
@@ -517,13 +604,23 @@ def run_acceptance_tests(
         failed.extend(html_res.get("failed") or [])
 
     if py_cases:
-        py_res = _run_python_module_cases(
-            resolved_artifacts.get("python_module"),
-            py_cases,
-            timeout_seconds=timeout_seconds,
-        )
-        passed.extend(py_res.get("passed") or [])
-        failed.extend(py_res.get("failed") or [])
+        try:
+            py_res = _run_python_module_cases(
+                resolved_artifacts.get("python_module"),
+                py_cases,
+                timeout_seconds=timeout_seconds,
+            )
+        except (subprocess.TimeoutExpired, ValueError) as exc:
+            failed.append({
+                "id": "execution_layer.python_runner_error",
+                "scenario": "Execute Python acceptance suite",
+                "expected": f"JSON report within {timeout_seconds}s",
+                "actual": f"Timeout after {timeout_seconds}s" if isinstance(exc, subprocess.TimeoutExpired) else str(exc),
+                "evidence": {},
+            })
+        else:
+            passed.extend(py_res.get("passed") or [])
+            failed.extend(py_res.get("failed") or [])
 
     return {
         "verdict_source": "test_runner",

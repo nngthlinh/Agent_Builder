@@ -49,6 +49,27 @@ _COMPACTABLE_READ_TOOLS = {
     "read_all_shared_artifacts",
 }
 
+# Core specification artifacts that must NEVER be truncated out of coding/QA/QC context
+# unless superseded by a newer read of the exact same artifact key.
+_PINNED_ARTIFACT_KEYS = {
+    "game_architecture_spec",
+    "acceptance_test_spec",
+    "language_design",
+    "tdd_test_report",
+}
+
+
+def _extract_read_artifact_key(item: Dict[str, Any]) -> Optional[str]:
+    if item.get("tool") != "read_shared_artifact":
+        return None
+    content = item.get("content")
+    if not isinstance(content, dict):
+        return None
+    inner = content.get("result")
+    if isinstance(inner, dict) and isinstance(inner.get("artifact_key"), str):
+        return inner["artifact_key"]
+    return None
+
 
 def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     messages: List[Dict[str, Any]] = [
@@ -58,7 +79,7 @@ def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     tool_result_indices = [
         idx for idx, item in enumerate(memory) if item.get("type") == "tool_result"
     ]
-    recent_tool_cutoff = tool_result_indices[-2] if len(tool_result_indices) > 2 else -1
+    recent_tool_cutoff = tool_result_indices[-4] if len(tool_result_indices) > 4 else -1
     read_all_indices = [
         idx
         for idx, item in enumerate(memory)
@@ -66,6 +87,13 @@ def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         and item.get("tool") == "read_all_shared_artifacts"
     ]
     latest_read_all_idx = read_all_indices[-1] if read_all_indices else -1
+
+    latest_idx_by_artifact: Dict[str, int] = {}
+    for idx, item in enumerate(memory):
+        if item.get("type") == "tool_result":
+            akey = _extract_read_artifact_key(item)
+            if akey:
+                latest_idx_by_artifact[akey] = idx
 
     for idx, item in enumerate(memory):
         item_type = item.get("type")
@@ -76,12 +104,19 @@ def _build_messages(prompt_payload: Dict[str, Any]) -> List[Dict[str, Any]]:
         elif item_type == "tool_result":
             tool_name = item.get("tool")
             serialized = json.dumps(item.get("content"), ensure_ascii=False)
+            akey = _extract_read_artifact_key(item)
             superseded_by_read_all = (
                 latest_read_all_idx > idx
                 and tool_name in ("read_shared_artifact", "read_all_shared_artifacts")
             )
+            superseded_same_key = bool(akey and latest_idx_by_artifact.get(akey, idx) > idx)
+            is_pinned_latest = (
+                (akey in _PINNED_ARTIFACT_KEYS and not superseded_same_key and not superseded_by_read_all)
+                or (tool_name == "read_all_shared_artifacts" and idx == latest_read_all_idx)
+            )
             if (
-                (superseded_by_read_all or idx < recent_tool_cutoff)
+                not is_pinned_latest
+                and (superseded_by_read_all or superseded_same_key or idx < recent_tool_cutoff)
                 and tool_name in _COMPACTABLE_READ_TOOLS
                 and len(serialized) > 800
             ):
@@ -119,10 +154,19 @@ def _build_litellm_tools(available_tools: List[Dict[str, Any]]) -> List[Dict[str
     ]
 
 
+DEFAULT_MAX_OUTPUT_TOKENS = 8192
+_NEMOTRON_SUPER_VL = "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b"
+
+
+class _CodingOutputLimit(RuntimeError):
+    """Retrying the same generation budget will not recover a truncated answer."""
+
+
 def make_litellm_responder(
     model: str = "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
     temperature: float = 0.2,
     timeout: float = 120.0,
+    max_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
     api_base: Optional[str] = None,
     api_key: Optional[str] = None,
     _is_fallback: bool = False,
@@ -154,6 +198,15 @@ def make_litellm_responder(
             "timeout": effective_timeout,
             "num_retries": 0,
         }
+        if max_tokens and max_tokens > 0:
+            kwargs["max_tokens"] = int(max_tokens)
+        nemotron_coding = agent_name == "coding_agent" and model == _NEMOTRON_SUPER_VL
+        if nemotron_coding:
+            # NIM shares the completion budget between reasoning and the tool arguments.
+            # LiteLLM's nvidia_nim adapter accepts template settings via extra_body.
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+            if max_tokens == DEFAULT_MAX_OUTPUT_TOKENS:
+                kwargs["max_tokens"] = 16384
         if api_base:
             kwargs["api_base"] = api_base
         if api_key:
@@ -167,8 +220,11 @@ def make_litellm_responder(
         stream_deadline = t0 + effective_timeout + 120.0
         if isinstance(remaining_budget, (int, float)):
             stream_deadline = min(stream_deadline, t0 + max(10.0, float(remaining_budget)))
-        try:
-            stream_resp = litellm.completion(**kwargs, stream=True)
+
+        def _complete(call_kwargs: Dict[str, Any]) -> Any:
+            if prompt_payload.get("_retry_without_stream"):
+                return litellm.completion(**call_kwargs, stream=False)
+            stream_resp = litellm.completion(**call_kwargs, stream=True)
             chunks = []
             for chunk in stream_resp:
                 chunks.append(chunk)
@@ -176,9 +232,36 @@ def make_litellm_responder(
                     raise TimeoutError(
                         f"Stream exceeded deadline ({round(time.monotonic() - t0, 1)}s)"
                     )
-            response = litellm.stream_chunk_builder(chunks, messages=messages)
-            if response is None:
-                raise RuntimeError("Empty streamed completion response")
+            return litellm.stream_chunk_builder(chunks, messages=messages) if chunks else None
+
+        try:
+            try:
+                response = _complete(kwargs)
+            except Exception as first_exc:
+                if "max_tokens" in str(first_exc).lower() and "max_tokens" in kwargs:
+                    kwargs["max_tokens"] = min(4096, int(kwargs["max_tokens"]))
+                    response = _complete(kwargs)
+                else:
+                    raise
+            if not getattr(response, "choices", None):
+                raise RuntimeError("Empty completion response (no choices)")
+            choice0 = response.choices[0]
+            finish_reason = getattr(choice0, "finish_reason", None)
+            message = getattr(choice0, "message", None)
+            tool_calls = getattr(message, "tool_calls", None)
+            if agent_name == "coding_agent":
+                usage = getattr(response, "usage", None)
+                print(
+                    f"[coding_agent] {model} finish_reason={finish_reason!r} "
+                    f"max_tokens={kwargs.get('max_tokens', 'default')} "
+                    f"completion_tokens={getattr(usage, 'completion_tokens', None)} "
+                    f"tool_calls={len(tool_calls or [])}",
+                    flush=True,
+                )
+            if nemotron_coding and finish_reason == "length" and not tool_calls:
+                raise _CodingOutputLimit("Output token limit reached before a tool call (finish_reason='length')")
+            if not tool_calls and not str(getattr(message, "content", None) or "").strip():
+                raise RuntimeError(f"Empty completion response (finish_reason={finish_reason!r})")
         except Exception as exc:
             latency_ms = round((time.monotonic() - t0) * 1000.0, 1)
             if telemetry is not None:
@@ -197,22 +280,49 @@ def make_litellm_responder(
             raise
 
         latency_ms = round((time.monotonic() - t0) * 1000.0, 1)
-        message = response.choices[0].message
-
-        tool_calls = getattr(message, "tool_calls", None)
         if tool_calls:
             requested_tools = [
                 getattr(getattr(tc, "function", None), "name", None) or "unknown"
                 for tc in tool_calls
             ]
-            # Keep baseline single-tool execution unchanged during Chặng 1 measurement
-            call = tool_calls[0]
-            executed_tools = [call.function.name]
-            raw_args = call.function.arguments or "{}"
-            try:
-                parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
-            except json.JSONDecodeError:
-                parsed_args = {}
+            parsed_calls: List[Dict[str, Any]] = []
+            for tc in tool_calls:
+                fn_name = getattr(getattr(tc, "function", None), "name", None) or ""
+                raw_args = getattr(getattr(tc, "function", None), "arguments", None) or "{}"
+                if isinstance(raw_args, dict):
+                    parsed_calls.append({"tool": fn_name, "args": raw_args})
+                    continue
+                try:
+                    decoded = json.loads(raw_args)
+                    if not isinstance(decoded, dict):
+                        parsed_calls.append(
+                            {
+                                "tool": fn_name,
+                                "args": {},
+                                "tool_parse_error": (
+                                    f"Tool '{fn_name}' arguments must decode to a JSON object, "
+                                    f"got {type(decoded).__name__}."
+                                ),
+                            }
+                        )
+                    else:
+                        parsed_calls.append({"tool": fn_name, "args": decoded})
+                except json.JSONDecodeError as exc:
+                    parsed_calls.append(
+                        {
+                            "tool": fn_name,
+                            "args": {},
+                            "tool_parse_error": (
+                                f"Malformed or truncated JSON arguments for tool '{fn_name}' "
+                                f"({exc.msg} at char {exc.pos} of {len(raw_args)} chars, "
+                                f"finish_reason={finish_reason!r}). "
+                                "Your tool-call JSON was cut off or had unescaped quotes/newlines. "
+                                "Retry immediately with a more compact payload and valid JSON escaping."
+                            ),
+                        }
+                    )
+
+            first = parsed_calls[0]
             if telemetry is not None:
                 telemetry.record(
                     "llm_call",
@@ -222,13 +332,17 @@ def make_litellm_responder(
                     latency_ms=latency_ms,
                     ok=True,
                     requested_tools=requested_tools,
-                    executed_tools=executed_tools,
-                    dropped_tool_count=max(0, len(requested_tools) - len(executed_tools)),
+                    executed_tools=requested_tools,
+                    dropped_tool_count=0,
                 )
-            return {
-                "tool": call.function.name,
-                "args": parsed_args,
+            out: Dict[str, Any] = {
+                "tool": first["tool"],
+                "args": first["args"],
+                "tool_calls": parsed_calls,
             }
+            if "tool_parse_error" in first:
+                out["tool_parse_error"] = first["tool_parse_error"]
+            return out
 
         if telemetry is not None:
             telemetry.record(
@@ -256,6 +370,7 @@ def make_fcc_litellm_responder(
     temperature: float = 0.2,
     timeout: float = 120.0,
     fallback_timeout: float = 120.0,
+    max_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
 ) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
     """Create a LiteLLM responder supporting NVIDIA NIM, Anthropic/3rd-party, and OpenRouter.
 
@@ -286,6 +401,7 @@ def make_fcc_litellm_responder(
             model=fcc_model,
             temperature=temperature,
             timeout=timeout,
+            max_tokens=max_tokens,
             api_base=fcc_base_url,
             api_key=primary_key or "fcc-local",
         )
@@ -294,6 +410,7 @@ def make_fcc_litellm_responder(
         model=primary_model,
         temperature=temperature,
         timeout=timeout,
+        max_tokens=max_tokens,
         api_base=api_base,
         api_key=primary_key,
     )
@@ -311,6 +428,7 @@ def make_fcc_litellm_responder(
                         model=fb_model,
                         temperature=temperature,
                         timeout=this_fb_timeout,
+                        max_tokens=max_tokens,
                         api_key=fb_key,
                         _is_fallback=True,
                     ),
@@ -341,11 +459,15 @@ def make_fcc_litellm_responder(
         def _budget_exhausted(min_needed_s: float = 10.0) -> bool:
             return call_deadline is not None and (call_deadline - time.monotonic()) < min_needed_s
 
+        retry_without_stream = False
         for attempt in range(max_attempts):
             if attempt > 0 and _budget_exhausted():
                 break
             try:
-                res = primary_fn(_payload_with_remaining())
+                payload = _payload_with_remaining()
+                if retry_without_stream:
+                    payload = {**payload, "_retry_without_stream": True}
+                res = primary_fn(payload)
                 if _is_empty_response(res):
                     raise RuntimeError("Empty completion response (no tool call and blank content)")
                 tool_name = res.get("tool") or "reply"
@@ -357,14 +479,22 @@ def make_fcc_litellm_responder(
                 short_err = f"{type(exc).__name__}: {err_str[:160]}"
                 is_timeout = "timeout" in err_str.lower() or "timeout" in type(exc).__name__.lower()
                 is_empty = "empty completion" in err_str.lower()
-                is_retryable = is_timeout or is_empty or any(
+                output_limit = isinstance(exc, _CodingOutputLimit)
+                is_retryable = output_limit or is_timeout or is_empty or any(
                     code in err_str for code in ("429", "500", "502", "503", "504")
                 )
                 if not is_retryable:
                     print(f"[{agent_name}] ERROR ({primary_model}): {short_err}", flush=True)
                     raise
+                # Spend one existing attempt on a full response before slow fallbacks.
+                if (agent_name == "coding_agent" and is_empty and attempt == 0
+                        and not _budget_exhausted(min_needed_s=20.0)):
+                    retry_without_stream = True
+                    print(f"[{agent_name}] {short_err}. Retrying {primary_model} without streaming.", flush=True)
+                    continue
+                retry_without_stream = False
                 if fallback_fns and not _budget_exhausted():
-                    print(f"[{agent_name}] {primary_model} failed ({type(exc).__name__}), trying {len(fallback_fns)} fallback(s)...", flush=True)
+                    print(f"[{agent_name}] {primary_model} failed ({short_err}), trying {len(fallback_fns)} fallback(s)...", flush=True)
                     for fb_model, fb_fn in fallback_fns:
                         if _budget_exhausted():
                             print(f"[{agent_name}] Skipping remaining fallback ({fb_model}): agent timeout budget nearly exhausted.", flush=True)
@@ -379,6 +509,9 @@ def make_fcc_litellm_responder(
                             last_exc = fb_exc
                             print(f"[{agent_name}] fallback ({fb_model}) failed ({type(fb_exc).__name__}: {str(fb_exc)[:120]})", flush=True)
                             continue
+                # Changing stream mode does not change the token limit. Try fallbacks once.
+                if output_limit:
+                    break
                 # Avoid burning multiple minutes retrying slow timeouts after primary + fallbacks already failed
                 if is_timeout and (fallback_fns or attempt >= 1):
                     break
@@ -509,6 +642,7 @@ def build_agent_responders(
     temperature: float = 0.2,
     timeout: float = 120.0,
     fallback_timeout: float = 120.0,
+    max_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
     gatekeeper_escalation_model: Optional[str] = "anthropic/nghi/claude-opus-5.5",
 ) -> Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]]:
     """Build per-agent responder callables from a static ``agent_name -> model`` map.
@@ -542,6 +676,7 @@ def build_agent_responders(
                 temperature=temperature,
                 timeout=timeout,
                 fallback_timeout=fallback_timeout,
+                max_tokens=max_tokens,
             )
         return cache[cache_key]
 

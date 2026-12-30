@@ -9,6 +9,8 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -124,8 +126,6 @@ def call_agent(
 
     call_counts[agent_name] = current_calls + 1
     stages_executed = shared_state.setdefault("stages_executed", [])
-    if agent_name not in stages_executed:
-        stages_executed.append(agent_name)
 
     artifacts_before = _artifact_fingerprints(shared_state.get("artifacts", {}))
     telemetry = action_context.get("telemetry") or get_active_telemetry()
@@ -151,6 +151,7 @@ def call_agent(
                 "generated_output_dir": action_context.get("generated_output_dir", "generated_agents"),
                 "hitl_callback": action_context.get("hitl_callback"),
                 "telemetry": telemetry,
+                "auto_terminate_on_artifact": action_context.get("auto_terminate_on_artifact"),
                 "handoff_depth": _handoff_depth + 1,
                 "max_handoff_depth": _max_handoff_depth,
                 # Intentionally omit agent_registry by default to prevent unbounded chains.
@@ -177,6 +178,8 @@ def call_agent(
         published_artifacts = sorted(
             k for k, fp in artifacts_after.items() if artifacts_before.get(k) != fp
         )
+        if (succeeded or published_artifacts) and agent_name not in stages_executed:
+            stages_executed.append(agent_name)
         result_content = last_item.get("content", last_item)
 
         if telemetry is not None:
@@ -233,6 +236,209 @@ def call_agent(
         }
 
 
+def _parse_json_object_payload(artifact_key: str, payload: Any) -> Any:
+    """Parse stringified JSON payloads (including fenced blocks) and reject malformed JSON strings."""
+    if payload is None:
+        raise ValueError(f"Artifact '{artifact_key}' payload cannot be None.")
+    if not isinstance(payload, str):
+        return payload
+
+    text = payload.strip()
+    if not text:
+        raise ValueError(f"Artifact '{artifact_key}' payload cannot be an empty string.")
+
+    fenced = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", text, flags=re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Artifact '{artifact_key}' payload is malformed JSON ({exc.msg} at pos {exc.pos}). "
+            "Pass a valid JSON object directly without broken escaping or truncation."
+        ) from exc
+
+
+_STRUCTURED_DICT_ARTIFACTS = {
+    "baseline_evidence",
+    "domain_personas",
+    "language_design",
+    "game_architecture_spec",
+    "acceptance_test_spec",
+    "generated_files",
+    "qc_spec_audit",
+    "test_dispute",
+}
+
+_FORBIDDEN_SCAFFOLD_TOKENS = (
+    "config.py",
+    "pipeline.py",
+    "run_pipeline.py",
+    "__init__.py",
+    "agents/",
+    "agents\\",
+    ".json",
+    ".html",
+)
+
+
+def _extract_declared_requirement_ids(arch_spec: Any) -> List[str]:
+    """Extract declared REQ-* IDs from game_architecture_spec['requirements']."""
+    if not isinstance(arch_spec, dict):
+        return []
+    reqs = arch_spec.get("requirements")
+    ids: List[str] = []
+    if isinstance(reqs, list):
+        for item in reqs:
+            if isinstance(item, dict):
+                rid = str(item.get("id") or item.get("requirement_id") or "").strip()
+                if rid:
+                    ids.append(rid)
+            elif isinstance(item, str) and item.strip():
+                ids.append(item.strip())
+    elif isinstance(reqs, dict):
+        ids.extend(str(k).strip() for k in reqs.keys() if str(k).strip())
+    return ids
+
+
+def _validate_published_artifact(
+    artifact_key: str,
+    payload: Any,
+    shared_state: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Enforce structural, single-file, and REQ-* traceability rules on published artifacts."""
+    if not isinstance(payload, dict) or not payload:
+        raise ValueError(
+            f"Artifact '{artifact_key}' must be a non-empty JSON object (got {type(payload).__name__})."
+        )
+
+    # Unwrap accidental single-key outer wrapper like {"acceptance_test_spec": {...}}
+    if set(payload.keys()) == {artifact_key} and isinstance(payload[artifact_key], dict) and payload[artifact_key]:
+        payload = dict(payload[artifact_key])
+
+    if artifact_key == "domain_personas":
+        personas = payload.get("recommended_personas") or payload.get("personas")
+        if not isinstance(personas, list) or not personas:
+            raise ValueError(
+                "Artifact 'domain_personas' must include a non-empty 'recommended_personas' list."
+            )
+
+    elif artifact_key == "game_architecture_spec":
+        if bool(payload.get("dynamic_agent_creation", False)):
+            raise ValueError("game_architecture_spec must set 'dynamic_agent_creation': false.")
+        agents = payload.get("agents")
+        if not isinstance(agents, list) or not agents:
+            raise ValueError("game_architecture_spec must include a non-empty 'agents' list.")
+        for entry in agents:
+            if not isinstance(entry, dict):
+                raise ValueError("Each entry in game_architecture_spec['agents'] must be an object.")
+            aname = str(entry.get("agent_name") or entry.get("name") or "").strip()
+            if aname == "coding_agent":
+                raise ValueError(
+                    "game_architecture_spec['agents'] must contain ONLY target domain personas; "
+                    "never include the meta-builder 'coding_agent'."
+                )
+
+        # Enforce explicit REQ-* list whenever full design pipeline ran (language_design has personas)
+        # or whenever full spec sections are present.
+        lang_design = (shared_state.get("artifacts") or {}).get("language_design")
+        requires_full_spec = (
+            (isinstance(lang_design, dict) and bool(lang_design.get("personas")))
+            or any(k in payload for k in ("file_scaffold_plan", "tool_contracts", "coding_prompt_requirements"))
+        )
+        if requires_full_spec:
+            req_ids = _extract_declared_requirement_ids(payload)
+            if not req_ids:
+                raise ValueError(
+                    "game_architecture_spec is missing required 'requirements' list "
+                    "(e.g. [{'id': 'REQ-001', 'description': '...', 'owner_agent': '...'}])."
+                )
+
+        scaffold = payload.get("file_scaffold_plan")
+        if scaffold is not None:
+            scaffold_text = json.dumps(scaffold, ensure_ascii=False).lower()
+            if "agent_team.py" not in scaffold_text:
+                raise ValueError(
+                    "game_architecture_spec['file_scaffold_plan'] must target 'agent_team.py'."
+                )
+            # Check positive file lists without false-positives on 'forbidden_files' keys
+            files_field: Any = scaffold.get("files") if isinstance(scaffold, dict) else scaffold
+            if files_field is not None:
+                files_str = json.dumps(files_field, ensure_ascii=False).lower().replace("\\", "/")
+                # The output root itself ends in "agents/". Only reject a separate agents/ directory.
+                files_str = files_str.replace("generated_agents/", "")
+                bad_hits = [tok for tok in _FORBIDDEN_SCAFFOLD_TOKENS if tok in files_str]
+                if bad_hits:
+                    raise ValueError(
+                        f"file_scaffold_plan['files'] lists forbidden multi-file path(s) {bad_hits}; "
+                        "coding_agent may ONLY write a single 'agent_team.py' module."
+                    )
+
+    elif artifact_key == "acceptance_test_spec":
+        cases = payload.get("cases")
+        if not isinstance(cases, list) or not cases:
+            raise ValueError("acceptance_test_spec must contain a non-empty top-level 'cases' list.")
+        if len(cases) > 12:
+            raise ValueError(
+                f"acceptance_test_spec has {len(cases)} cases (max 12; target 4-6 concise executable cases)."
+            )
+
+        arch_spec = (shared_state.get("artifacts") or {}).get("game_architecture_spec")
+        declared_reqs = set(_extract_declared_requirement_ids(arch_spec))
+
+        normalized_cases: List[Dict[str, Any]] = []
+        for idx, raw_case in enumerate(cases, 1):
+            if not isinstance(raw_case, dict):
+                raise ValueError(f"acceptance_test_spec case #{idx} must be an object.")
+            case = dict(raw_case)
+            cid = str(case.get("id") or case.get("case_id") or "").strip()
+            if not cid:
+                raise ValueError(f"acceptance_test_spec case #{idx} is missing 'id'.")
+            kind = case.get("target_artifact_kind", "python_module")
+            case["target_artifact_kind"] = kind
+            if kind not in ("python_module", "html5_canvas"):
+                raise ValueError(
+                    f"Case '{cid}' has invalid target_artifact_kind {kind!r}; expected 'python_module' or 'html5_canvas'."
+                )
+            if declared_reqs:
+                rid = str(case.get("requirement_id") or "").strip()
+                if not rid or rid not in declared_reqs:
+                    raise ValueError(
+                        f"Case '{cid}' references undeclared requirement_id {rid!r}. "
+                        f"Must use ONLY IDs declared in game_architecture_spec['requirements']: {sorted(declared_reqs)}."
+                    )
+
+            if kind == "python_module" and not case.get("assertions") and not case.get("pytest_file"):
+                raise ValueError(f"Case '{cid}' requires executable assertions or a pytest_file.")
+            if "assertions" in case and case["assertions"] is not None:
+                raw_assertions = case["assertions"]
+                if isinstance(raw_assertions, str):
+                    raise ValueError(
+                        f"Case '{cid}' 'assertions' must be a JSON array of executable expressions/objects, not a single string."
+                    )
+                if not isinstance(raw_assertions, list) or not raw_assertions:
+                    raise ValueError(f"Case '{cid}' 'assertions' must be a non-empty list.")
+                for a_idx, a_item in enumerate(raw_assertions, 1):
+                    expr = str(a_item.get("expr") or "") if isinstance(a_item, dict) else str(a_item)
+                    expr_stripped = expr.strip()
+                    if not expr_stripped:
+                        raise ValueError(f"Case '{cid}' assertion #{a_idx} has an empty expression.")
+                    if kind == "python_module":
+                        try:
+                            ast.parse(expr_stripped, mode="eval")
+                        except SyntaxError as exc:
+                            raise ValueError(
+                                f"Case '{cid}' assertion #{a_idx} is not a valid single Python expression for eval() "
+                                f"({exc.msg}): {expr_stripped!r}. Put setup statements in 'given'/'when' prefixed with 'exec:' "
+                                "and keep each item in 'assertions' a pure boolean Python expression (no 'assert', ';', '===', or prose)."
+                            ) from exc
+            normalized_cases.append(case)
+        payload = {**payload, "cases": normalized_cases}
+
+    return payload
+
+
 @tool_register(tags=["handoff", "shared_state"])
 def publish_shared_artifact(
     action_context: ActionContext,
@@ -240,10 +446,31 @@ def publish_shared_artifact(
     payload: Dict[str, Any],
     _shared_state: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Publish a structured artifact to the cross-environment shared state."""
+    """Publish a validated structured JSON artifact to the cross-environment shared state."""
+    key = str(artifact_key or "").strip()
+    if not key:
+        raise ValueError("artifact_key cannot be empty.")
+
+    expected = action_context.get("auto_terminate_on_artifact")
+    if expected and key != expected and not (expected == "generated_files" and key == "test_dispute"):
+        raise PermissionError(f"This pipeline stage may only publish {expected!r}.")
+
+    normalized_payload = _parse_json_object_payload(key, payload)
+    if key in _STRUCTURED_DICT_ARTIFACTS or isinstance(normalized_payload, dict):
+        normalized_payload = _validate_published_artifact(key, normalized_payload, _shared_state)
+
+    if key == expected == "generated_files":
+        written = action_context.get("written_agent_team")
+        if not written:
+            raise ValueError("Successfully write agent_team.py before publishing generated_files.")
+        # Use the tool's verified path even when the model repeats an outdated path in its summary.
+        normalized_payload = {**normalized_payload, "files": [written]}
+        normalized_payload.pop("file_path", None)
+        normalized_payload.pop("path", None)
+
     artifacts = _shared_state.setdefault("artifacts", {})
-    artifacts[artifact_key] = payload
-    return {"published": artifact_key, "total_artifacts": len(artifacts)}
+    artifacts[key] = normalized_payload
+    return {"published": key, "total_artifacts": len(artifacts)}
 
 
 MAX_REWORK_ATTEMPTS_PER_ARTIFACT = 2
@@ -407,8 +634,14 @@ def request_hitl_confirmation(
         items_to_confirm = [str(items_to_confirm)]
 
     t_hitl = time.monotonic()
+    auto_hitl = os.environ.get("AUTO_APPROVE_HITL", "").strip().lower() in ("1", "true", "yes")
     if _hitl_callback is not None:
         decision = _hitl_callback(gate_name, summary, items_to_confirm)
+    elif auto_hitl:
+        print(f"\n=== HITL GATE: {gate_name} (auto-approved via AUTO_APPROVE_HITL=1) ===", flush=True)
+        for idx, item in enumerate(items_to_confirm, 1):
+            print(f"  {idx}. {item}", flush=True)
+        decision = {"approved": True, "notes": "Auto-approved via AUTO_APPROVE_HITL=1"}
     else:
         print(f"\n=== HITL GATE: {gate_name} ===")
         print(summary)
@@ -485,14 +718,32 @@ def _resolve_generated_py_path(
     return target
 
 
-def validate_generated_py_source(content: str) -> List[str]:
+def _is_mutable_expr(node: Optional[ast.AST]) -> bool:
+    if isinstance(node, (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)):
+        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("dict", "list", "set"):
+        return True
+    return False
+
+
+def _normalize_identifier_tokens(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", name.lower())
+
+
+def validate_generated_py_source(
+    content: str,
+    arch_spec: Optional[Dict[str, Any]] = None,
+) -> List[str]:
     """Statically validate generated Python source before writing it to disk.
 
     Enforces:
     - Valid Python syntax (`ast.parse` with line number on SyntaxError).
     - No duplicate `ast.Constant` keys in any `ast.Dict` literal.
-    - Presence of `class StaticAgentRegistry`.
-    - Presence of module-level `def run_pipeline(...)` entry point.
+    - Presence of `class StaticAgentRegistry` and no shared mutable containers.
+    - Presence of module-level `def run_pipeline(payload: dict) -> dict` entry point.
+    - When a full `game_architecture_spec` is active:
+      * Forbids hardcoded stubs that ignore `llm_responder`.
+      * Verifies every persona from `arch_spec['agents']` is represented in the generated module.
     """
     try:
         tree = ast.parse(content)
@@ -502,6 +753,8 @@ def validate_generated_py_source(content: str) -> List[str]:
     errors: List[str] = []
 
     for node in ast.walk(tree):
+        if isinstance(node, ast.Global):
+            errors.append(f"global state {node.names} at line {node.lineno}. Use per-run locals.")
         if isinstance(node, ast.Dict):
             seen_keys: set[tuple[type[Any], Any]] = set()
             for key_node in node.keys:
@@ -515,22 +768,75 @@ def validate_generated_py_source(content: str) -> List[str]:
                 else:
                     seen_keys.add(typed_key)
 
-    has_registry = any(
-        isinstance(node, ast.ClassDef) and node.name == "StaticAgentRegistry"
-        for node in ast.walk(tree)
-    )
-    if not has_registry:
+    classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+    if not any(cls.name == "StaticAgentRegistry" for cls in classes):
         errors.append("missing required class 'StaticAgentRegistry'")
+    for scope in [tree, *classes]:
+        level = "module-level" if scope is tree else f"class-level ({scope.name})"
+        for stmt in scope.body:
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and _is_mutable_expr(stmt.value):
+                errors.append(
+                    f"mutable {level} state at line {stmt.lineno}. Initialize containers per run."
+                )
+            if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if any(_is_mutable_expr(d) for d in stmt.args.defaults + stmt.args.kw_defaults):
+                    errors.append(f"mutable default argument in {stmt.name} at line {stmt.lineno}")
 
-    has_run_pipeline = any(
-        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and node.name == "run_pipeline"
-        for node in tree.body
-    )
-    if not has_run_pipeline:
+    run_pipeline_defs = [
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "run_pipeline"
+    ]
+    if not run_pipeline_defs:
         errors.append(
             "missing required entry point 'def run_pipeline(payload: dict) -> dict'"
         )
+    else:
+        rp_args = run_pipeline_defs[0].args
+        total_accepts = len(rp_args.posonlyargs) + len(rp_args.args) + (1 if rp_args.vararg else 0)
+        if total_accepts < 1:
+            errors.append("'def run_pipeline(payload: dict) -> dict' must accept a `payload` argument")
+
+    if isinstance(arch_spec, dict) and any(
+        k in arch_spec for k in ("requirements", "coding_prompt_requirements", "tool_contracts")
+    ):
+        for cls in classes:
+            if cls.name == "StaticAgentRegistry" and all(
+                isinstance(stmt, ast.Pass) or (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant))
+                for stmt in cls.body
+            ):
+                errors.append("StaticAgentRegistry is a stub. Implement the sealed persona registry.")
+        # Ignore comments and standalone docstrings when looking for persona implementations.
+        docs = {node.value for node in ast.walk(tree) if isinstance(node, ast.Expr)}
+        identifiers = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
+                identifiers.add(node.name)
+            elif isinstance(node, ast.Name):
+                identifiers.add(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in docs:
+                identifiers.add(node.value.strip())
+        if "llm_responder" not in identifiers:
+            errors.append(
+                "missing 'llm_responder' support: run_pipeline(payload) must read payload.get('llm_responder') "
+                "and invoke it in personas when callable (hardcoded static stubs are forbidden)"
+            )
+        normalized_names = {_normalize_identifier_tokens(name) for name in identifiers}
+        missing_personas: List[str] = []
+        for entry in arch_spec.get("agents") or []:
+            if not isinstance(entry, dict):
+                continue
+            raw_name = str(entry.get("agent_name") or entry.get("name") or "").strip()
+            if not raw_name:
+                continue
+            norm_persona = _normalize_identifier_tokens(raw_name)
+            if norm_persona and not normalized_names.intersection(
+                (norm_persona, norm_persona + "agent", "run" + norm_persona)
+            ):
+                missing_personas.append(raw_name)
+        if missing_personas:
+            errors.append(
+                f"generated module does not match game_architecture_spec['agents']; missing persona(s): {missing_personas}"
+            )
 
     return errors
 
@@ -547,8 +853,9 @@ def write_generated_py_file(
     """Write a target agent .py file into `generated_agents/` for future refinement.
 
     Forbidden from modifying `Agent_Builder/`, `tests/acceptance/`, or building/running the final product.
-    Validates syntax, duplicate dict keys, StaticAgentRegistry, and run_pipeline before writing.
+    Validates syntax, duplicate dict keys, StaticAgentRegistry, run_pipeline, persona alignment, and llm_responder wiring.
     """
+    action_context.properties.pop("written_agent_team", None)
     scopes = getattr(getattr(action_agent, "environment", None), "allowed_scopes", None)
     target = _resolve_generated_py_path(
         relative_path=relative_path,
@@ -556,7 +863,22 @@ def write_generated_py_file(
         generated_output_dir=_generated_output_dir,
         allowed_scopes=scopes,
     )
-    errors = validate_generated_py_source(content)
+    if target.name != "agent_team.py":
+        return {
+            "written": False,
+            "path": str(target),
+            "errors": [
+                f"coding_agent must write ONLY a single self-contained 'agent_team.py' file (got '{target.name}')."
+            ],
+        }
+    shared_state = action_context.get("shared_state") or {}
+    arch_spec = (shared_state.get("artifacts") or {}).get("game_architecture_spec")
+    if isinstance(arch_spec, str):
+        try:
+            arch_spec = json.loads(arch_spec)
+        except Exception:
+            arch_spec = None
+    errors = validate_generated_py_source(content, arch_spec=arch_spec if isinstance(arch_spec, dict) else None)
     if errors:
         return {
             "written": False,
@@ -565,6 +887,9 @@ def write_generated_py_file(
         }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8")
+    base = Path(_workspace_root).resolve()
+    root = Path(_generated_output_dir)
+    action_context.properties["written_agent_team"] = target.relative_to(root.resolve() if root.is_absolute() else base).as_posix()
     return {
         "written": True,
         "path": str(target),
@@ -690,7 +1015,15 @@ def audit_spec_consistency(
     required_keys: List[str],
 ) -> Dict[str, Any]:
     """Verify structural completeness and traceability of an agent design spec."""
-    missing = [k for k in required_keys if k not in spec_payload or not spec_payload[k]]
+    parsed_spec = _parse_json_object_payload("spec_payload", spec_payload)
+    if not isinstance(parsed_spec, dict):
+        raise ValueError("spec_payload must be a JSON object.")
+    parsed_keys: Any = required_keys
+    if isinstance(required_keys, str):
+        parsed_keys = _parse_json_object_payload("required_keys", required_keys)
+    if not isinstance(parsed_keys, list):
+        raise ValueError("required_keys must be a list of key names.")
+    missing = [k for k in parsed_keys if k not in parsed_spec or parsed_spec[k] in (None, "", [], {})]
     return {
         "passed": len(missing) == 0,
         "missing_keys": missing,
@@ -714,6 +1047,10 @@ def audit_safety_and_hitl(
     Rework that does not change approved designs or coordination rights does NOT
     reopen a gate.
     """
+    if isinstance(spec_payload, str):
+        spec_payload = _parse_json_object_payload("spec_payload", spec_payload)
+    if not isinstance(spec_payload, dict):
+        raise ValueError("spec_payload must be a JSON object.")
     spawning_allowed = bool(spec_payload.get("dynamic_agent_creation", False))
     has_boundary = bool(spec_payload.get("environment_boundary"))
     approvals = _shared_state.get("hitl_approvals", {})

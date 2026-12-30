@@ -20,7 +20,7 @@ import time
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from .execution_layer import (
+from Agent_Builder.execution_layer import (
     DEFAULT_ACCEPTANCE_DIR,
     build_repair_prompt,
     compute_tests_hash,
@@ -28,7 +28,7 @@ from .execution_layer import (
     resolve_acceptance_spec_for_idea,
     run_acceptance_tests,
 )
-from .llm import load_colab_secret
+from Agent_Builder.llm import load_colab_secret
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERATED_DIR = REPO_ROOT / "generated_agents"
@@ -381,11 +381,14 @@ def run_game_dev_studio(
 
     # Stage 3: Systems Architecture & State Management
     print(f"[3/5] Stage 3 — Systems Architecture & Save/Load Schemas (game_dev_architecture_nvidia)...", flush=True)
+    prototype_validated = exec_report.get("status") == "passed" and not exec_report.get("generation_failed")
     s3 = modules["stage3_architecture"].run_pipeline(
         {
             "game_idea": game_idea,
-            "core_loop": (s1.get("artifacts") or {}).get("core_loop_spec", {}),
-            "prototype_fsm": ((s2.get("pipeline_results") or {}).get("systems_architect") or {}),
+            "prototype_validated_fun": prototype_validated,
+            "execution_report": exec_report,
+            "core_loop": (s1.get("artifacts") or s1).get("core_loop_spec", {}),
+            "prototype_fsm": ((s2.get("pipeline_results") or s2).get("systems_architect") or {}),
             "llm_responder": active_responder,
         }
     )
@@ -394,11 +397,17 @@ def run_game_dev_studio(
 
     # Stage 4: Art Direction, Shaders & Asset Budgets
     print(f"[4/5] Stage 4 — Art Direction & Asset Pipeline (game_dev_art_pipeline_nvidia)...", flush=True)
+    core_loop = (s1.get("artifacts") or s1).get("core_loop_spec", {})
     s4 = modules["stage4_art_pipeline"].run_pipeline(
         {
             "game_idea": game_idea,
-            "input_brief": {"core_loop": (s1.get("artifacts") or {}).get("core_loop_spec", {})},
-            "architecture": s3.get("results", {}),
+            "input_brief": {"core_loop": core_loop},
+            "greybox_manifest": {
+                "game_idea": game_idea,
+                "core_loop": core_loop,
+                "prototype_validated": prototype_validated,
+            },
+            "architecture": s3.get("results", s3),
             "llm_responder": active_responder,
         }
     )
@@ -408,6 +417,7 @@ def run_game_dev_studio(
     # Stage 5: Adversarial QA & Sensory Juice Polish
     print(f"[5/5] Stage 5 — Playtesting, QA & Juice Polish (game_dev_qa_polish_nvidia)...", flush=True)
     stage5_build_input: Dict[str, Any] = {
+        "build_id": slug,
         "verdict_source": exec_report["verdict_source"],
         "status": exec_report["status"],
         "passed": list(exec_report["passed"]),
@@ -416,20 +426,37 @@ def run_game_dev_studio(
         "generation_failed": bool(exec_report.get("generation_failed", False)),
         "cycles_executed": exec_report["cycles_executed"],
     }
+    art_contract = (s4.get("results") or s4).get("art_direction_contract", {})
     s5 = modules["stage5_qa_polish"].run_pipeline(
         {
             "game_idea": game_idea,
             "build": stage5_build_input,
-            "core_loop": (s1.get("artifacts") or {}).get("core_loop_spec", {}),
-            "art_contract": (s4.get("results") or {}).get("art_direction_contract", {}),
+            "game_build": stage5_build_input,
+            "core_loop": core_loop,
+            "art_contract": art_contract,
             "llm_responder": active_responder,
         }
     )
     stage_outputs["stage5_qa_polish"] = s5
     (out_root / "05_qa_polish.json").write_text(json.dumps(s5, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
-    core_loop = (s1.get("artifacts") or {}).get("core_loop_spec", {})
-    juice = ((s5.get("results") or {}).get("juice_prescription") or {}).get("juice_items", [])
+    raw_juice = s5.get("juice_prescriptions")
+    if not isinstance(raw_juice, list):
+        raw_juice = ((s5.get("results") or {}).get("juice_prescription") or {}).get("juice_items", [])
+    juice_lines = [
+        f"- **{item.get('id') or item.get('prescription_id', '')}**: "
+        f"{item.get('detail') or item.get('description', '')} "
+        f"({item.get('impact') or item.get('performance_impact', '')})"
+        for item in raw_juice[:6]
+        if isinstance(item, dict)
+    ]
+
+    raw_s4_gate = s4.get("gate_decision", "")
+    s4_gate_label = raw_s4_gate.get("gate_verdict", "") if isinstance(raw_s4_gate, dict) else str(raw_s4_gate)
+    s5_release_label = s5.get("release") or (
+        "go" if (s5.get("handoff_package") and prototype_validated) else "no-go"
+    )
+
     playable_label = f"`{html_path.name}` (open in Chrome/Edge to play)" if playable_html_path else "NOT GENERATED (`generation_failed`)"
     summary_md = "\n".join(
         [
@@ -441,11 +468,11 @@ def run_game_dev_studio(
             f"(passed={len(exec_report['passed'])}, failed={len(exec_report['failed'])}, cycles={exec_report['cycles_executed']})",
             f"- **Core Feeling**: {core_loop.get('core_feeling', '')}",
             f"- **Core Mechanic**: {core_loop.get('mechanic', '')}",
-            f"- **Stage 4 Gate Decision**: {s4.get('gate_decision', '')}",
-            f"- **Stage 5 Release Decision**: {s5.get('release', '')}",
+            f"- **Stage 4 Gate Decision**: {s4_gate_label}",
+            f"- **Stage 5 Release Decision**: {s5_release_label}",
             "",
             "## Top Juice & Polish Prescriptions",
-            *[f"- **{item.get('id', '')}**: {item.get('detail', '')} ({item.get('impact', '')})" for item in juice[:6]],
+            *juice_lines,
             "",
         ]
     )

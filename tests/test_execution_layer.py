@@ -17,9 +17,9 @@ from Agent_Builder.execution_layer import (
     compute_tests_hash,
     run_acceptance_tests,
 )
-from Agent_Builder.experts import build_expert_team, run_linear_pipeline
-from Agent_Builder.game_dev_studio import run_game_dev_studio
-from Agent_Builder.tools import create_evaluation_case
+from Agent_Builder.experts import _extract_hitl_items, build_expert_team, run_linear_pipeline
+from Agent_Builder.tools import create_evaluation_case, publish_shared_artifact
+from examples.game_dev_studio import run_game_dev_studio
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ACCEPTANCE_DIR = REPO_ROOT / "tests" / "acceptance"
@@ -337,6 +337,99 @@ class TestAllowedScopesAndPipelineOrder(unittest.TestCase):
             )
             self.assertEqual(coding_saw_acceptance_spec, [True])
 
+    def test_auto_terminate_stops_qa_agent_immediately_after_publish_without_looping(self) -> None:
+        """Regression test for live Nemotron bug: agent calling read_all_shared_artifacts after publish must not loop."""
+        qa_turns = 0
+        shared_state: Dict[str, Any] = {
+            "artifacts": {
+                "baseline_evidence": {"ok": True},
+                "domain_personas": {"recommended_personas": [{"name": "game_designer", "role": "Core loop"}]},
+                "language_design": {"schemas": {}},
+                "game_architecture_spec": {
+                    "dynamic_agent_creation": False,
+                    "environment_boundary": "generated_agents/demo",
+                    "agents": [{"agent_name": "game_designer", "goals": ["Design core loop"]}],
+                },
+                "generated_files": {"files": ["generated_agents/demo/agent_team.py"]},
+                "qc_spec_audit": {"passed": True},
+            },
+            "hitl_approvals": {
+                "post_research_agents": {"approved": True},
+                "pre_coding_loops": {"approved": True},
+            },
+        }
+
+        def runaway_qa_responder(prompt_ctx: Dict[str, Any]) -> Dict[str, Any]:
+            nonlocal qa_turns
+            if prompt_ctx["agent"] == "qc_spec_reviewer":
+                return {
+                    "tool": "publish_shared_artifact",
+                    "args": {"artifact_key": "qc_spec_audit", "payload": {"passed": True}},
+                }
+            qa_turns += 1
+            if qa_turns == 1:
+                return {
+                    "tool": "publish_shared_artifact",
+                    "args": {
+                        "artifact_key": "acceptance_test_spec",
+                        "payload": json.dumps({"cases": [{
+                            "id": "c1", "target_artifact_kind": "python_module",
+                            "assertions": ["run_pipeline({})['ok']"],
+                        }]}),
+                    },
+                }
+            # Without auto-terminate on expected artifact, this infinite read loop burned 600s
+            return {"tool": "read_all_shared_artifacts", "args": {}}
+
+        registry = build_expert_team(generate_response=runaway_qa_responder)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "generated_agents/demo/agent_team.py"
+            target.parent.mkdir(parents=True)
+            target.write_text(
+                "class StaticAgentRegistry: pass\ndef run_pipeline(p): return {'ok': True}\n",
+                encoding="utf-8",
+            )
+            res = run_linear_pipeline(
+                registry=registry,
+                idea_prompt="Stage 1 Game Design",
+                shared_state=shared_state,
+                workspace_root=tmp,
+                hitl_callback=lambda g, s, i: {"approved": True},
+            )
+        self.assertTrue(res["completed"])
+        self.assertIn("c1", shared_state["artifacts"]["tdd_test_report"]["passed"])
+        self.assertEqual(qa_turns, 1, "qa_agent must auto-complete immediately upon publishing acceptance_test_spec")
+        self.assertIsInstance(shared_state["artifacts"]["acceptance_test_spec"], dict)
+
+    def test_stringified_json_artifact_parsed_and_hitl_items_extracted(self) -> None:
+        """Regression test for HITL Gate 2 showing fallback label when LLM passes JSON string payload."""
+        shared_state: Dict[str, Any] = {"artifacts": {}}
+        stringified_spec = json.dumps(
+            {
+                "dynamic_agent_creation": False,
+                "agents": [
+                    {"agent_name": "game_designer", "goals": ["Author GDD & core loop"]},
+                    {"agent_name": "scope_guardian", "goals": ["Enforce MVP scope"]},
+                ],
+            }
+        )
+        publish_shared_artifact(
+            ActionContext({}),
+            artifact_key="game_architecture_spec",
+            payload=stringified_spec,  # type: ignore[arg-type]
+            _shared_state=shared_state,
+        )
+        stored = shared_state["artifacts"]["game_architecture_spec"]
+        self.assertIsInstance(stored, dict)
+        items = _extract_hitl_items(stored, "Approve stage 'pre_coding_loops'")
+        self.assertEqual(
+            items,
+            [
+                "game_designer: Author GDD & core loop",
+                "scope_guardian: Enforce MVP scope",
+            ],
+        )
+
 
 class TestStudioExecutionLayerWiring(unittest.TestCase):
     """W3 + Condition #4: Stage 2 repair cycle, no silent platformer fallback, real Stage 5 `build` input."""
@@ -379,7 +472,7 @@ class TestStudioExecutionLayerWiring(unittest.TestCase):
         }
 
         with tempfile.TemporaryDirectory() as tmp, patch(
-            "Agent_Builder.game_dev_studio._load_stage_module",
+            "examples.game_dev_studio._load_stage_module",
             side_effect=lambda folder: fake_modules[folder],
         ):
             studio_out = run_game_dev_studio(
@@ -425,7 +518,7 @@ class TestStudioExecutionLayerWiring(unittest.TestCase):
         }
 
         with tempfile.TemporaryDirectory() as tmp, patch(
-            "Agent_Builder.game_dev_studio._load_stage_module",
+            "examples.game_dev_studio._load_stage_module",
             side_effect=lambda folder: fake_modules[folder],
         ):
             studio_out = run_game_dev_studio(

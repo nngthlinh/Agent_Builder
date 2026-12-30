@@ -16,7 +16,21 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union, get_type_hints
+import sys
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 MAX_ITERATIONS_CEILING = 50
 DEFAULT_TIMEOUT_SECONDS = 3600.0
@@ -93,8 +107,25 @@ TOOLS: Dict[str, Dict[str, Any]] = {}
 TOOLS_BY_TAG: Dict[str, List[str]] = {}
 
 
+def _unwrap_optional(py_type: Any) -> Any:
+    """Unwrap Optional[T] / Union[T, None] to T when unambiguous."""
+    origin = get_origin(py_type)
+    if origin is Union:
+        non_none = [arg for arg in get_args(py_type) if arg is not type(None)]
+        if len(non_none) == 1:
+            return non_none[0]
+    return py_type
+
+
 def _get_json_type(py_type: Any) -> str:
-    """Map basic Python types to JSON Schema type strings."""
+    """Map basic and generic Python types (e.g. Dict[str, Any], List[str]) to JSON Schema types."""
+    resolved = _unwrap_optional(py_type)
+    origin = get_origin(resolved)
+    base = origin if origin is not None else resolved
+    if base in (dict, Mapping):
+        return "object"
+    if base in (list, tuple, set, frozenset, Sequence) and base not in (str, bytes, bytearray):
+        return "array"
     mapping = {
         str: "string",
         int: "integer",
@@ -103,7 +134,21 @@ def _get_json_type(py_type: Any) -> str:
         list: "array",
         dict: "object",
     }
-    return mapping.get(py_type, "string")
+    return mapping.get(base, "string")
+
+
+def _build_param_schema(py_type: Any) -> Dict[str, Any]:
+    """Build a JSON Schema property dict, including `items` for array types."""
+    resolved = _unwrap_optional(py_type)
+    json_type = _get_json_type(resolved)
+    if json_type == "array":
+        args = get_args(resolved)
+        if args and args[0] is not Any and args[0] is not Ellipsis:
+            item_schema = _build_param_schema(args[0])
+        else:
+            item_schema = {"type": "string"}
+        return {"type": "array", "items": item_schema}
+    return {"type": json_type}
 
 
 def get_tool_metadata(
@@ -140,9 +185,7 @@ def get_tool_metadata(
                 continue
 
             param_type = type_hints.get(param_name, str)
-            args_schema["properties"][param_name] = {
-                "type": _get_json_type(param_type)
-            }
+            args_schema["properties"][param_name] = _build_param_schema(param_type)
             if param.default is inspect.Parameter.empty:
                 args_schema["required"].append(param_name)
     else:
@@ -510,10 +553,25 @@ class Agent:
                 prompt_payload["remaining_timeout_seconds"] = max(1.0, deadline - time.monotonic())
                 decision = self.generate_response(prompt_payload)
 
-                tool_name = decision.get("tool")
-                tool_args = decision.get("args", {})
+                raw_calls = decision.get("tool_calls")
+                if isinstance(raw_calls, list) and raw_calls:
+                    calls_to_run = raw_calls
+                elif decision.get("tool"):
+                    calls_to_run = [
+                        {
+                            "tool": decision.get("tool"),
+                            "args": decision.get("args", {}),
+                            **(
+                                {"tool_parse_error": decision["tool_parse_error"]}
+                                if decision.get("tool_parse_error")
+                                else {}
+                            ),
+                        }
+                    ]
+                else:
+                    calls_to_run = []
 
-                if not tool_name:
+                if not calls_to_run:
                     if telemetry is not None:
                         telemetry.record(
                             "agent_turn",
@@ -529,44 +587,113 @@ class Agent:
                     completed_cleanly = True
                     break
 
-                action = self.action_registry.get_action(tool_name)
-                if action is None:
+                for call_idx, call_spec in enumerate(calls_to_run):
+                    tool_name = call_spec.get("tool")
+                    tool_args = call_spec.get("args", {})
+                    parse_error = call_spec.get("tool_parse_error")
+
+                    if parse_error:
+                        if telemetry is not None:
+                            telemetry.record(
+                                "agent_turn",
+                                agent=self.name,
+                                iteration=iteration,
+                                tool=tool_name,
+                                tool_executed=False,
+                                terminal=False,
+                            )
+                        skipped_tail = [c.get("tool") for c in calls_to_run[call_idx + 1 :]]
+                        err_msg = str(parse_error)
+                        if skipped_tail:
+                            err_msg += f" (Skipped queued tool calls {skipped_tail} until this error is fixed.)"
+                        if self.name == "coding_agent":
+                            print(f"[coding_agent] {tool_name} argument error: {err_msg}", flush=True)
+                        active_memory.add_memory({"type": "error", "content": err_msg})
+                        break
+
+                    action = self.action_registry.get_action(tool_name)
+                    if action is None:
+                        if telemetry is not None:
+                            telemetry.record(
+                                "agent_turn",
+                                agent=self.name,
+                                iteration=iteration,
+                                tool=tool_name,
+                                tool_executed=False,
+                                terminal=False,
+                            )
+                        active_memory.add_memory(
+                            {
+                                "type": "error",
+                                "content": f"Tool '{tool_name}' is not allowed for agent '{self.name}'.",
+                            }
+                        )
+                        break
+
+                    result = self.environment.execute_action(self, context, action, tool_args)
+                    if self.name == "coding_agent":
+                        if not result.get("tool_executed"):
+                            print(f"[coding_agent] {tool_name} failed: {str(result.get('error'))[:500]}", flush=True)
+                        elif tool_name == "write_generated_py_file":
+                            written = result["result"]
+                            detail = (
+                                f"bytes={written.get('bytes')}" if written.get("written")
+                                else f"errors={str(written.get('errors'))[:800]}"
+                            )
+                            print(
+                                f"[coding_agent] written={written.get('written')} "
+                                f"path={written.get('path')} {detail}",
+                                flush=True,
+                            )
                     if telemetry is not None:
                         telemetry.record(
                             "agent_turn",
                             agent=self.name,
                             iteration=iteration,
                             tool=tool_name,
-                            tool_executed=False,
-                            terminal=False,
+                            tool_executed=bool(result.get("tool_executed", True)),
+                            terminal=bool(action.terminal),
                         )
                     active_memory.add_memory(
                         {
-                            "type": "error",
-                            "content": f"Tool '{tool_name}' is not allowed for agent '{self.name}'.",
+                            "type": "tool_result",
+                            "tool": tool_name,
+                            "content": result,
                         }
                     )
-                    continue
+                    if action.terminal:
+                        completed_cleanly = True
+                        break
 
-                result = self.environment.execute_action(self, context, action, tool_args)
-                if telemetry is not None:
-                    telemetry.record(
-                        "agent_turn",
-                        agent=self.name,
-                        iteration=iteration,
-                        tool=tool_name,
-                        tool_executed=bool(result.get("tool_executed", True)),
-                        terminal=bool(action.terminal),
+                    auto_term_key = context.get("auto_terminate_on_artifact")
+                    if (
+                        auto_term_key
+                        and tool_name == "publish_shared_artifact"
+                        and result.get("tool_executed")
+                        and auto_term_key in (context.get("shared_state") or {}).get("artifacts", {})
+                    ):
+                        completed_cleanly = True
+                        break
+
+                    inner_res = result.get("result") if isinstance(result, dict) else None
+                    call_failed = (
+                        not result.get("tool_executed", True)
+                        or (isinstance(inner_res, dict) and inner_res.get("written") is False)
                     )
-                active_memory.add_memory(
-                    {
-                        "type": "tool_result",
-                        "tool": tool_name,
-                        "content": result,
-                    }
-                )
-                if action.terminal:
-                    completed_cleanly = True
+                    if call_failed and call_idx + 1 < len(calls_to_run):
+                        skipped_tail = [c.get("tool") for c in calls_to_run[call_idx + 1 :]]
+                        active_memory.add_memory(
+                            {
+                                "type": "error",
+                                "content": (
+                                    f"Tool '{tool_name}' reported an error/validation failure; "
+                                    f"skipped queued tool calls {skipped_tail} until '{tool_name}' succeeds."
+                                ),
+                            }
+                        )
+                        break
+
+                if completed_cleanly:
                     break
 
             if not completed_cleanly:
@@ -585,19 +712,58 @@ class Agent:
         return active_memory
 
 
+def _resolve_fresh_or_resume_mode(
+    force_fresh: Optional[bool] = None,
+    argv: Optional[Sequence[str]] = None,
+) -> Optional[str]:
+    """Determine 'FRESH', 'RESUME', or None (prompt interactively) from explicit args/CLI/env."""
+    if force_fresh is True:
+        return "FRESH"
+    if force_fresh is False:
+        return "RESUME"
+
+    cli_args = list(sys.argv[1:] if argv is None else argv)
+    for raw_arg in cli_args:
+        token = str(raw_arg).strip().lower().lstrip("-")
+        if token in ("false", "0", "no", "fresh", "clean", "reset", "no-resume", "no_resume"):
+            return "FRESH"
+        if token in ("true", "1", "yes", "resume"):
+            return "RESUME"
+
+    env_fresh = os.environ.get("FRESH", "").strip().lower()
+    if env_fresh in ("1", "true", "yes", "fresh"):
+        return "FRESH"
+
+    env_resume = os.environ.get("RESUME", "").strip().upper()
+    if env_resume in ("0", "FALSE", "NO", "FRESH", "CLEAN"):
+        return "FRESH"
+    if env_resume in ("1", "TRUE", "YES", "RESUME"):
+        return "RESUME"
+    return None
+
+
 def load_resume_checkpoint(
     artifacts_path: Union[str, Path],
     base_prompt: str,
+    *,
+    force_fresh: Optional[bool] = None,
+    argv: Optional[Sequence[str]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     """Prompt to resume from a saved `run_artifacts.json` checkpoint if one exists.
 
-    Type ``RESUME`` (or set ``RESUME=1``) to reuse saved ``artifacts`` and
-    ``hitl_approvals`` and instruct ``team_coordinator`` to continue from the
-    next incomplete stage. Press Enter for a fresh run.
+    Supports explicit fresh-run or resume control without interactive stdin hangs:
+    - CLI flags/args: `false` / `--fresh` / `--no-resume` -> fresh run; `true` / `--resume` -> resume.
+    - Env vars: `FRESH=1` or `RESUME=0` / `RESUME=false` -> fresh run; `RESUME=1` -> resume.
     """
     shared_state: Dict[str, Any] = {"artifacts": {}, "hitl_approvals": {}}
     effective_prompt = base_prompt.strip()
     path = Path(artifacts_path)
+    mode = _resolve_fresh_or_resume_mode(force_fresh=force_fresh, argv=argv)
+    if mode == "FRESH":
+        if path.is_file():
+            print(f"[checkpoint] Starting fresh run (ignoring existing {path}).", flush=True)
+        return shared_state, effective_prompt
+
     if not path.is_file():
         return shared_state, effective_prompt
 
@@ -615,8 +781,7 @@ def load_resume_checkpoint(
     print("Saved artifacts:", sorted(saved_artifacts.keys()))
     print("HITL approvals :", saved_hitl)
 
-    env_resume = os.environ.get("RESUME", "").strip().upper()
-    if env_resume in ("1", "TRUE", "YES", "RESUME"):
+    if mode == "RESUME":
         choice = "RESUME"
     else:
         try:
@@ -627,8 +792,22 @@ def load_resume_checkpoint(
     if choice != "RESUME":
         return shared_state, effective_prompt
 
+    cleaned_artifacts: Dict[str, Any] = {}
+    for art_key, art_val in saved_artifacts.items():
+        if isinstance(art_val, str):
+            stripped = art_val.strip()
+            try:
+                cleaned_artifacts[art_key] = json.loads(stripped)
+            except Exception:
+                print(
+                    f"[checkpoint] Dropping corrupted non-JSON artifact '{art_key}' so its stage re-runs cleanly.",
+                    flush=True,
+                )
+        else:
+            cleaned_artifacts[art_key] = art_val
+
     shared_state = {
-        "artifacts": dict(saved_artifacts),
+        "artifacts": cleaned_artifacts,
         "hitl_approvals": dict(saved_hitl),
         "stages_executed": list(data.get("stages_executed") or []),
         "agent_call_counts": {},
