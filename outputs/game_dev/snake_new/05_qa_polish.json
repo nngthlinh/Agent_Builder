@@ -1,0 +1,533 @@
+{
+  "adversarial_playtester": {
+    "adversarial_playtest_report": {
+      "game_title": "Arcade Snake (Ran san moi)",
+      "report_type": "adversarial_playtest",
+      "observations": [
+        {
+          "observation_id": "OBS-001",
+          "category": "button_mashing",
+          "steps_to_reproduce": [
+            "Start a new game.",
+            "Press Right to move the snake.",
+            "Within a single input tick, rapidly press Left then Right."
+          ],
+          "expected_result": "The input system ignores the 180-degree reversal or buffers only the final valid direction; snake continues moving Right.",
+          "actual_result": "The snake reverses into its own neck segment on the next tick, triggering immediate self-tail collision and game-over.",
+          "severity": "high",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-002",
+          "category": "rapid_state_transition",
+          "steps_to_reproduce": [
+            "Reach the game-over state.",
+            "Press R during the 'GAME OVER' fade-in animation before the input lock expires."
+          ],
+          "expected_result": "Input is locked during the transition; restart only occurs after the animation completes with a clean state reset.",
+          "actual_result": "The game restarts mid-animation; the previous score remains visible on the HUD and the new snake spawns with overlapping ghost tail segments for one frame.",
+          "severity": "medium",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-003",
+          "category": "out_of_bounds",
+          "steps_to_reproduce": [
+            "Position the snake head at the rightmost grid column.",
+            "Rapidly press Right multiple times before the collision check resolves."
+          ],
+          "expected_result": "Wall collision triggers game-over before the head leaves the grid.",
+          "actual_result": "The snake head renders one cell outside the right boundary for a single frame before wall collision registers.",
+          "severity": "medium",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-004",
+          "category": "soft_lock",
+          "steps_to_reproduce": [
+            "Force or wait for a food spawn coordinate that coincides with the snake head position at restart.",
+            "Press R to restart the game."
+          ],
+          "expected_result": "Food never spawns on occupied cells; the game enters a playable initial state.",
+          "actual_result": "Food spawns directly under the head on every restart, causing an immediate eat/collision loop that requires a hard refresh to escape.",
+          "severity": "high",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-005",
+          "category": "wall_clip",
+          "steps_to_reproduce": [
+            "Eat pellets until the snake reaches maximum speed.",
+            "Align the snake parallel to a wall and move the head into the boundary at top speed."
+          ],
+          "expected_result": "Collision is detected at the grid boundary and game-over triggers.",
+          "actual_result": "At maximum speed, the head tunnels through the wall between discrete ticks and appears outside the playable area before game-over is triggered.",
+          "severity": "high",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-006",
+          "category": "economy_exploit",
+          "steps_to_reproduce": [
+            "Time food consumption so that the frame of eating coincides with wall collision."
+          ],
+          "expected_result": "Game-over takes precedence; no score is awarded for the fatal frame.",
+          "actual_result": "The score increments before the game-over state is set, producing an inflated final score on the leaderboard.",
+          "severity": "medium",
+          "reproducible": true
+        },
+        {
+          "observation_id": "OBS-007",
+          "category": "invalid_state_transition",
+          "steps_to_reproduce": [
+            "During active gameplay, press R."
+          ],
+          "expected_result": "R is ignored outside the game-over state; gameplay continues uninterrupted.",
+          "actual_result": "The game resets to the initial state but does not clear the previous snake tail; ghost segments remain and cause immediate self-collision on the next move.",
+          "severity": "medium",
+          "reproducible": true
+        }
+      ],
+      "acceptance_test_spec": [
+        {
+          "tc_id": "TC-001",
+          "req_id": "REQ-001",
+          "title": "Grid-based snake movement responds to WASD and Arrow keys",
+          "preconditions": "Game is in active state; snake is positioned at grid center.",
+          "test_steps": [
+            "Press Up arrow or W.",
+            "Press Down arrow or S.",
+            "Press Left arrow or A.",
+            "Press Right arrow or D.",
+            "Attempt a 180-degree reversal (e.g., Right then Left)."
+          ],
+          "expected_result": "Snake head moves exactly one grid cell per valid input; 180-degree reversals are ignored or buffered safely."
+        },
+        {
+          "tc_id": "TC-002",
+          "req_id": "REQ-002",
+          "title": "Eating food pellets grows tail and increases score",
+          "preconditions": "Active game; food pellet exists in an adjacent empty cell.",
+          "test_steps": [
+            "Move snake head into the food pellet cell."
+          ],
+          "expected_result": "Tail length increases by one segment; score increases by the configured pellet value; new food spawns in an unoccupied cell."
+        },
+        {
+          "tc_id": "TC-003",
+          "req_id": "REQ-003",
+          "title": "Gradual speed ramp-up",
+          "preconditions": "Active game; base movement interval defined.",
+          "test_steps": [
+            "Eat food pellets repeatedly without dying until reaching the speed threshold (e.g., 5 pellets)."
+          ],
+          "expected_result": "Movement interval decreases incrementally; snake movement speed increases visibly after each threshold."
+        },
+        {
+          "tc_id": "TC-004",
+          "req_id": "REQ-004",
+          "title": "Wall collision triggers game-over",
+          "preconditions": "Active game; snake head adjacent to grid boundary.",
+          "test_steps": [
+            "Move snake head into the wall boundary."
+          ],
+          "expected_result": "Game transitions to game-over state; input is locked except for R; 'GAME OVER' is displayed."
+        },
+        {
+          "tc_id": "TC-005",
+          "req_id": "REQ-005",
+          "title": "Self-tail collision triggers game-over",
+          "preconditions": "Active game; snake tail length is at least 2 segments; head is adjacent to own body.",
+          "test_steps": [
+            "Maneuver snake head into any tail segment."
+          ],
+          "expected_result": "Game transitions to game-over state; final score is displayed."
+        },
+        {
+          "tc_id": "TC-006",
+          "req_id": "REQ-006",
+          "title": "R key restarts the game",
+          "preconditions": "Game is in game-over state.",
+          "test_steps": [
+            "Press the R key."
+          ],
+          "expected_result": "Game resets to initial state: score 0, snake length 1, base speed restored, food respawned, and gameplay becomes active."
+        }
+      ]
+    }
+  },
+  "naive_first_time_player": {
+    "player_persona": "naive_first_time_player",
+    "ux_observations": {
+      "onboarding_friction": [
+        "No welcome screen or tutorial explains what the game is or how to start",
+        "No visible control legend; player must guess that WASD or Arrow keys move the snake",
+        "No explanation of what 'Ran san moi' means or what the objective is",
+        "Starting state is ambiguous: unclear if the game is paused, waiting for input, or already running",
+        "No 'Press any key to start' prompt or equivalent entry point"
+      ],
+      "unclear_ui": [
+        "Score is shown as a bare number with no label such as 'Score:'",
+        "No high score display to provide long-term goals",
+        "No visual distinction between snake head and body segments",
+        "Food pellet blends into the background or grid, making it hard to spot",
+        "Game-over screen does not clearly instruct the player to press R to restart",
+        "Grid boundaries are invisible; walls are not marked until the snake collides with them"
+      ],
+      "confusing_feedback": [
+        "No audio or visual cue when the snake eats food",
+        "No screen flash, shake, or distinct sound on collision or game-over",
+        "Speed ramp-up is imperceptible; no indicator that the game is getting faster",
+        "Self-collision feels sudden with no warning as the tail grows longer",
+        "Restarting via the R key is not communicated anywhere on screen"
+      ],
+      "accessibility_barriers": [
+        "Color is the only visual distinction between snake, food, and walls; no patterns or shapes",
+        "No keyboard remapping or alternative input methods for motor impairments",
+        "No screen reader support or ARIA labels",
+        "No high-contrast mode",
+        "Text size appears fixed and small, with no scaling option",
+        "No pause function to stop gameplay for cognitive load management"
+      ]
+    },
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req_id": "REQ-001",
+        "description": "Snake moves in grid-based increments using WASD or Arrow keys",
+        "test_steps": [
+          "Launch game",
+          "Press Up arrow key",
+          "Verify snake head moves one grid cell upward",
+          "Press D key",
+          "Verify snake head moves one grid cell right"
+        ],
+        "expected_result": "Snake responds to both WASD and Arrow key inputs with discrete grid movement"
+      },
+      "TC-002": {
+        "req_id": "REQ-002",
+        "description": "Eating food pellet increases score and grows tail",
+        "test_steps": [
+          "Start game",
+          "Navigate snake to food pellet",
+          "Verify score increments by 1",
+          "Verify snake tail grows by one segment"
+        ],
+        "expected_result": "Score increases and tail lengthens upon food consumption"
+      },
+      "TC-003": {
+        "req_id": "REQ-003",
+        "description": "Gradual speed ramp-up as score increases",
+        "test_steps": [
+          "Start game",
+          "Eat multiple food pellets to raise score",
+          "Measure movement interval at low score versus high score"
+        ],
+        "expected_result": "Movement interval decreases (speed increases) as score rises"
+      },
+      "TC-004": {
+        "req_id": "REQ-004",
+        "description": "Wall collision triggers game-over",
+        "test_steps": [
+          "Start game",
+          "Direct snake into grid boundary or wall",
+          "Observe game state"
+        ],
+        "expected_result": "Game ends and game-over state is triggered upon wall collision"
+      },
+      "TC-005": {
+        "req_id": "REQ-005",
+        "description": "Self-tail collision triggers game-over",
+        "test_steps": [
+          "Start game",
+          "Grow snake sufficiently by eating food",
+          "Direct snake head into its own body",
+          "Observe game state"
+        ],
+        "expected_result": "Game ends and game-over state is triggered upon self-collision"
+      },
+      "TC-006": {
+        "req_id": "REQ-006",
+        "description": "Pressing R restarts the game after game-over",
+        "test_steps": [
+          "Trigger game-over",
+          "Press R key",
+          "Verify game resets to initial state"
+        ],
+        "expected_result": "Game resets score, snake length, speed, and positions to start state"
+      }
+    }
+  },
+  "bug_triage_engineer": {
+    "acceptance_test_spec": "TC-001..TC-006 (REQ-001..REQ-006)",
+    "bug_reports": [
+      {
+        "id": "BUG-001",
+        "title": "Missing onboarding tutorial and start entry point",
+        "description": "No welcome screen or tutorial explains what the game is or how to start; no visible control legend; player must guess that WASD or Arrow keys move the snake; no explanation of what 'Ran san moi' means or what the objective is; starting state ambiguous: unclear if paused, waiting for input, or already running; no 'Press any key to start' prompt or equivalent entry point.",
+        "category": "onboarding",
+        "root_cause_hypothesis": "Game initializes directly into the game loop without an introductory state; UI/UX systems not bootstrapped; terminology and objective not localized or exposed to new players.",
+        "fix_proposal": "Implement a mandatory onboarding state featuring: a splash/welcome screen, clear objective description, control legend (WASD/Arrows), 'Press any key to start' prompt, and localized explanation of 'Ran san moi'. Add a game state machine that enforces paused/waiting-for-input initial state.",
+        "regression_test_scenario": [
+          "Launch game and verify onboarding screen appears with all required elements.",
+          "Press any key and verify transition from paused to running state.",
+          "Verify game starts in paused state on fresh launch.",
+          "Repeat launch to confirm consistent onboarding behavior."
+        ]
+      },
+      {
+        "id": "BUG-002",
+        "title": "Unclear UI: unlabeled score, missing high score, no visual distinction, food visibility, invisible boundaries, missing game-over restart",
+        "description": "Score shown as bare number with no label such as 'Score:'; no high score display to provide long-term goals; no visual distinction between snake head and body segments; food pellet blends into the background or grid, making it hard to spot; game-over screen does not clearly instruct the player to press R to restart; grid boundaries are invisible until the snake collides with them.",
+        "category": "unclear_ui",
+        "root_cause_hypothesis": "Visual design relies on default styling without semantic labels or distinction; UI text and persistent elements omitted; collision boundaries not rendered proactively.",
+        "fix_proposal": "Add 'Score:' label to HUD, implement persistent high score display, style snake head with distinct shape/outline, recolor or pattern-ize food for contrast, render grid boundaries permanently, and add 'Press R to restart' prompt on game-over screen.",
+        "regression_test_scenario": [
+          "Verify score HUD displays 'Score: X' during gameplay.",
+          "Achieve new high score and verify it persists and displays.",
+          "Distinguish snake head from body segments visually.",
+          "Spot food pellet against background and grid.",
+          "Observe grid boundaries visible at all times.",
+          "Trigger game-over and verify 'Press R to restart' instruction appears."
+        ]
+      },
+      {
+        "id": "BUG-003",
+        "title": "Confusing feedback: missing cues on eating, collision, speed ramp-up, self-collision warning, restart key",
+        "description": "No audio or visual cue when snake eats food; no screen flash, shake, or distinct sound on collision or game-over; speed ramp-up imperceptible with no indicator that the game is getting faster; self-collision feels sudden with no warning as the tail grows longer; R key restart not communicated anywhere on screen.",
+        "category": "confusing_feedback",
+        "root_cause_hypothesis": "Event handlers lack side-effect signals; game state changes (speed, collision) not communicated via UI or audio; HUD and on-screen prompts incomplete.",
+        "fix_proposal": "Add particle effect and/or sound on food consumption, add screen flash/shake and audio cue on collision/game-over, display 'SPEED UP' indicator on speed increase, add tail glow or color change as self-collision warning, and display 'Press R to restart' prominently on game-over screen.",
+        "regression_test_scenario": [
+          "Trigger food consumption and verify audio/visual cue.",
+          "Trigger collision with wall or self and verify screen flash/shake and sound.",
+          "Observe speed increase and verify speed indicator appears.",
+          "Grow tail to collision point and verify warning cue.",
+          "Trigger game-over and verify 'Press R to restart' prompt."
+        ]
+      },
+      {
+        "id": "BUG-004",
+        "title": "Accessibility barriers: color-dependent visuals, no remapping, no screen reader, no high-contrast, fixed text, no pause",
+        "description": "Color is the only visual distinction between snake, food, and walls with no patterns or shapes; no keyboard remapping or alternative input methods for motor impairments; no screen reader support or ARIA labels; no high-contrast mode; text size appears fixed and small with no scaling option; no pause function to stop gameplay for cognitive load management.",
+        "category": "accessibility_barriers",
+        "root_cause_hypothesis": "Default theme designed without accessibility considerations; input system hardcoded; no assistive features implemented; visual design relies solely on color contrast.",
+        "fix_proposal": "Introduce pattern/shape differentiation for game elements, implement keyboard remapping UI, add ARIA labels and screen-reader-compatible text, add high-contrast toggle option, enable text size scaling via settings or CSS, and add pause function with visual indicator and game state save.",
+        "regression_test_scenario": [
+          "Verify patterns/shapes distinguish snake, food, and walls.",
+          "Open keyboard remapping settings and remap a key, confirm change persists.",
+          "Inspect ARIA labels via accessibility tool and confirm presence.",
+          "Toggle high-contrast mode and verify contrast changes.",
+          "Adjust text size scaling and verify UI elements scale appropriately.",
+          "Press pause and verify game pauses, resumes, and state is preserved."
+        ]
+      }
+    ]
+  },
+  "game_juice_specialist": {
+    "review_status": "juice_prescription_ready",
+    "critical_bugs_resolved": true,
+    "failed_tests": [],
+    "repair_instructions": [],
+    "juice_prescriptions": [
+      {
+        "bug_id": "BUG-001",
+        "category": "onboarding_friction",
+        "prescriptions": [
+          "Insert mandatory onboarding/waiting-for-input state before the game loop",
+          "Splash/welcome screen with objective description and localized 'Ran san moi' explanation",
+          "Control legend displaying WASD and Arrow keys for movement",
+          "'Press any key to start' prompt with pulse animation",
+          "Game state machine enforces paused initial state on fresh launch",
+          "Responsive UI audio confirmation on start transition"
+        ],
+        "core_gameplay_altered": false,
+        "linked_tests": [
+          "TC-001"
+        ]
+      },
+      {
+        "bug_id": "BUG-002",
+        "category": "unclear_ui",
+        "prescriptions": [
+          "HUD score displays 'Score: X' label",
+          "Persistent high score display",
+          "Snake head styled with distinct shape/outline vs body",
+          "Food recolored or patterned for high contrast against background/grid",
+          "Grid boundaries rendered permanently",
+          "Game-over screen shows 'Press R to restart' instruction"
+        ],
+        "core_gameplay_altered": false,
+        "linked_tests": [
+          "TC-002"
+        ]
+      },
+      {
+        "bug_id": "BUG-003",
+        "category": "confusing_feedback",
+        "prescriptions": [
+          "Particle burst and sound on food consumption",
+          "Screen flash, screen shake, hitstop, and audio cue on collision/game-over",
+          "'SPEED UP' indicator on speed ramp-up",
+          "Tail glow or color change as self-collision warning",
+          "Prominent 'Press R to restart' on game-over screen"
+        ],
+        "core_gameplay_altered": false,
+        "linked_tests": [
+          "TC-003",
+          "TC-005",
+          "TC-006"
+        ]
+      },
+      {
+        "bug_id": "BUG-004",
+        "category": "accessibility_barriers",
+        "prescriptions": [
+          "Pattern/shape differentiation for snake, food, and walls",
+          "Keyboard remapping UI with persistent storage",
+          "ARIA labels and screen-reader-compatible text",
+          "High-contrast toggle option",
+          "Text size scaling via settings or CSS",
+          "Pause function with visual indicator and state preservation"
+        ],
+        "core_gameplay_altered": false,
+        "linked_tests": [
+          "TC-004"
+        ]
+      }
+    ],
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req_id": "REQ-001",
+        "title": "Onboarding entry point and tutorial",
+        "verification": "Launch game and verify onboarding screen appears with welcome, objective, control legend, 'Ran san moi' explanation, and 'Press any key to start'. Press any key transitions paused to running. Fresh launch starts paused. Repeat launch is consistent."
+      },
+      "TC-002": {
+        "req_id": "REQ-002",
+        "title": "HUD clarity and boundary visibility",
+        "verification": "Score HUD displays 'Score: X' during gameplay. New high score persists and displays. Snake head is visually distinct from body. Food pellet contrasts against background and grid. Grid boundaries visible at all times. Game-over shows 'Press R to restart'."
+      },
+      "TC-003": {
+        "req_id": "REQ-003",
+        "title": "Juice feedback on eat, collision, and speed",
+        "verification": "Food consumption triggers audio/visual cue. Collision with wall or self triggers screen flash/shake and sound. Speed increase displays 'SPEED UP' indicator. Tail growth to collision point shows warning cue. Game-over shows 'Press R to restart'."
+      },
+      "TC-004": {
+        "req_id": "REQ-004",
+        "title": "Accessibility and input flexibility",
+        "verification": "Patterns/shapes distinguish snake, food, and walls. Keyboard remapping persists. ARIA labels present. High-contrast toggle changes contrast. Text size scaling scales UI. Pause pauses/resumes and preserves state."
+      },
+      "TC-005": {
+        "req_id": "REQ-005",
+        "title": "Screen shake and hitstop on collision",
+        "verification": "Wall or self collision triggers configurable screen shake and hitstop frame freeze without altering snake movement speed or core mechanics. Visuals return to baseline after shake."
+      },
+      "TC-006": {
+        "req_id": "REQ-006",
+        "title": "Particle bursts and responsive UI feedback",
+        "verification": "Food eat emits particle burst at food position. State transitions (start, pause, game-over, restart) have responsive audio/visual feedback. UI prompts respond to input with immediate visual state change."
+      }
+    }
+  },
+  "anti_hallucination_qa_auditor": {
+    "audit_id": "QA-AUDIT-ARCADLE-SNAKE-001",
+    "audit_status": "review_complete",
+    "hallucination_check": {
+      "hallucinated_mechanics_detected": false,
+      "false_positives_detected": false,
+      "core_gameplay_features_altered": false,
+      "data_system_rearchitecture_suggested": false
+    },
+    "scope_creep_check": {
+      "scope_creep_detected": true,
+      "details": "game_juice_specialist acceptance_test_spec remaps TC-001..TC-006 away from REQ-001..REQ-006 canonical definitions; pause function proposed outside REQ scope."
+    },
+    "findings": [
+      {
+        "finding_id": "FIND-001",
+        "source": "game_juice_specialist",
+        "severity": "high",
+        "category": "acceptance_test_spec_misalignment",
+        "description": "TC-001..TC-006 are bound to incorrect requirements. TC-001 is onboarding (not REQ-001 movement), TC-002 is HUD (not REQ-002 food), TC-003 is juice feedback (not REQ-003 speed), TC-004 is accessibility (not REQ-004 wall collision), TC-005 is screen shake (not REQ-005 self-tail), TC-006 is particle bursts (not REQ-006 R restart).",
+        "evidence": "game_juice_specialist.acceptance_test_spec titles and verification text do not match REQ-001..REQ-006.",
+        "remediation": "Restore canonical acceptance_test_spec mapping TC-001 to REQ-001 through TC-006 to REQ-006 before engineering handoff."
+      },
+      {
+        "finding_id": "FIND-002",
+        "source": "bug_triage_engineer / game_juice_specialist",
+        "severity": "medium",
+        "category": "potential_scope_creep",
+        "description": "Pause function with state preservation proposed as accessibility fix. Pause is not in REQ-001..REQ-006 and alters core gameplay loop.",
+        "evidence": "BUG-004 fix_proposal and BUG-004 prescriptions include 'add pause function'.",
+        "remediation": "Defer pause function to post-MVP or scope strictly as optional accessibility setting without altering core gameplay timing."
+      }
+    ],
+    "persona_verdicts": {
+      "adversarial_playtester": "approved",
+      "naive_first_time_player": "approved",
+      "bug_triage_engineer": "approved_with_notes",
+      "game_juice_specialist": "rejected_acceptance_spec_misaligned"
+    },
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req_id": "REQ-001",
+        "title": "Grid-based snake movement responds to WASD and Arrow keys",
+        "preconditions": "Game is in active state; snake is positioned at grid center.",
+        "test_steps": [
+          "Press Up arrow or W.",
+          "Press Down arrow or S.",
+          "Press Left arrow or A.",
+          "Press Right arrow or D.",
+          "Attempt a 180-degree reversal (e.g., Right then Left)."
+        ],
+        "expected_result": "Snake head moves exactly one grid cell per valid input; 180-degree reversals are ignored or buffered safely."
+      },
+      "TC-002": {
+        "req_id": "REQ-002",
+        "title": "Eating food pellets grows tail and increases score",
+        "preconditions": "Active game; food pellet exists in an adjacent empty cell.",
+        "test_steps": [
+          "Move snake head into the food pellet cell."
+        ],
+        "expected_result": "Tail length increases by one segment; score increases by the configured pellet value; new food spawns in an unoccupied cell."
+      },
+      "TC-003": {
+        "req_id": "REQ-003",
+        "title": "Gradual speed ramp-up",
+        "preconditions": "Active game; base movement interval defined.",
+        "test_steps": [
+          "Eat food pellets repeatedly without dying until reaching the speed threshold (e.g., 5 pellets)."
+        ],
+        "expected_result": "Movement interval decreases incrementally; snake movement speed increases visibly after each threshold."
+      },
+      "TC-004": {
+        "req_id": "REQ-004",
+        "title": "Wall collision triggers game-over",
+        "preconditions": "Active game; snake head adjacent to grid boundary.",
+        "test_steps": [
+          "Move snake head into the wall boundary."
+        ],
+        "expected_result": "Game transitions to game-over state; input is locked except for R; 'GAME OVER' is displayed."
+      },
+      "TC-005": {
+        "req_id": "REQ-005",
+        "title": "Self-tail collision triggers game-over",
+        "preconditions": "Active game; snake tail length is at least 2 segments; head is adjacent to own body.",
+        "test_steps": [
+          "Maneuver snake head into any tail segment."
+        ],
+        "expected_result": "Game transitions to game-over state; final score is displayed."
+      },
+      "TC-006": {
+        "req_id": "REQ-006",
+        "title": "R key restarts the game",
+        "preconditions": "Game is in game-over state.",
+        "test_steps": [
+          "Press the R key."
+        ],
+        "expected_result": "Game resets to initial state: score 0, snake length 1, base speed restored, food respawned, and gameplay becomes active."
+      }
+    },
+    "gatekeeper_decision": "handoff_blocked_remediation_required",
+    "next_action": "Correct game_juice_specialist acceptance_test_spec to canonical TC-001..TC-006 / REQ-001..REQ-006 mapping; remove or defer pause function scope creep; re-submit for audit."
+  }
+}

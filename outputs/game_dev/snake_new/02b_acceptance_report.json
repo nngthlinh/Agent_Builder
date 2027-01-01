@@ -1,0 +1,31 @@
+{
+  "verdict_source": "test_runner",
+  "status": "passed",
+  "passed": [
+    "snake.conformance.discrete_grid_geometry",
+    "snake.conformance.tick_driven_not_frame_dt",
+    "snake.start.active_on_space",
+    "snake.move.not_self_collide",
+    "snake.food.score_increases"
+  ],
+  "failed": [],
+  "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b",
+  "generation_failed": false,
+  "cycles_executed": 1,
+  "cycle_history": [
+    {
+      "cycle": 1,
+      "status": "passed",
+      "generation_failed": false,
+      "passed": [
+        "snake.conformance.discrete_grid_geometry",
+        "snake.conformance.tick_driven_not_frame_dt",
+        "snake.start.active_on_space",
+        "snake.move.not_self_collide",
+        "snake.food.score_increases"
+      ],
+      "failed": [],
+      "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b"
+    }
+  ]
+}

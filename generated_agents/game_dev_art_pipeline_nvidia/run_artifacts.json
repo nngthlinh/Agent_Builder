@@ -1,12 +1,759 @@
 {
   "artifacts": {
-    "baseline_evidence": "{\"baseline_files_listed\":[\"Agent_Builder/__init__.py\",\"Agent_Builder/core.py\",\"Agent_Builder/experts.py\",\"Agent_Builder/llm.py\",\"Agent_Builder/tools.py\"],\"files_read\":[\"Agent_Builder/__init__.py\",\"Agent_Builder/core.py\",\"Agent_Builder/experts.py\",\"Agent_Builder/tools.py\"],\"files_not_read\":[\"Agent_Builder/llm.py\"],\"verified_facts\":{\"framework\":\"GAME (Goal, Action, Memory, Environment) architecture\",\"tool_registration\":\"decorator-based @tool_register(tags=[...])\",\"registry\":\"StaticAgentRegistry, sealed at startup, forbids runtime/dynamic agent creation\",\"persona_abstraction\":\"Persona(role, expertise, communication_style, constraints)\",\"environment\":\"PythonEnvironment with allowed_scopes (read-only here: research_readonly_env, [read])\",\"action_registry\":\"ActionRegistry(tags=[...]) gates tool access per agent\",\"MAX_CALLS_PER_AGENT\":5,\"MAX_REWORK_ATTEMPTS_PER_ARTIFACT\":2,\"SUBAGENT_MAX_ITERATIONS\":20,\"max_handoff_depth\":3,\"ignored_baseline_dirs\":[\".git\",\".hg\",\".svn\",\".venv\",\"venv\",\"__pycache__\",\".pytest_cache\",\".mypy_cache\",\".ipynb_checkpoints\",\"node_modules\",\"AI-Agents-Course\",\"generated_agents\"]},\"reusable_components\":{\"Agent_Builder/core.py\":\"ActionContext, ActionRegistry, Agent, Goal, Persona, PythonEnvironment, StaticAgentRegistry, save_run_checkpoint, tool_register, HandoffIntercepted, Memory, get_active_telemetry\"},\"Agent_Builder/experts.py\":\"build_expert_team() factory; 9 pre-registered sealed agents: research_major, domain_architect, ai_language_engineer, ai_engineer, coding_agent, qa_agent, qc_spec_reviewer, qc_gatekeeper, team_coordinator\"},\"Agent_Builder/tools.py\":\"call_agent, publish_shared_artifact, record_rework, get_rework_ledger, read_shared_artifact, read_all_shared_artifacts, list_baseline_files, read_baseline_file\"},\"assumptions\":{\"Agent_Builder/llm.py\":\"Not read; assumed to contain LLM responder/interface utilities (unverified)\",\"generated_agents/\":\"Listed as ignored dir; assumed to be the target output scaffold (unverified)\"},\"open_questions\":[\"Exact field schema of Persona and Goal classes beyond name/role/expertise/constraints\",\"Whether team_coordinator is implemented in experts.py or a separate module\",\"Contents/existence of generated_agents/ directory\"]}",
-    "domain_personas": "{\"domain\":\"Game Development Stage 4 — Art Direction & Asset Pipeline (Technical Artist scope): 2D/3D asset production, shaders, lighting, UI/UX styling, audio atmosphere (SFX/BGM), visual/stylistic consistency, and asset-budget optimization for browser and low-spec hardware. Strictly excludes gameplay-loop design, backend state schemas, and edge-case QA.\",\"problem_analysis\":\"The core challenge is producing a cohesive, performant visual/audio world from heterogeneous asset sources under fixed hardware budgets, without drifting into gameplay or backend work. Success requires a single source of truth for style, upfront budget enforcement, spec integrity, and cross-media consonance.\",\"hidden_risks\":[\"Style drift / visual clash: assets from different creators or passes lack a unified color palette, texel density, shading rule, or figure-ground contrast, breaking cohesion.\",\"Late-stage budget collapse: polycount, texture size, draw calls, and shader complexity are unmeasured until integration, causing frame-rate failure on browsers/low-spec hardware.\",\"Spec fantasy / hallucinated contracts: LLM-generated art direction, shader, lighting, UI, or audio specs reference nonexistent features or impossible constraints, causing rework.\",\"Pipeline contamination: off-spec assets (wrong compression, missing LODs, mismatched audio) enter the build without automated validation rules.\",\"Audio-visual dissonance: SFX/BGM atmosphere contradicts the visual style, and UI styling reduces readability/figure-ground contrast.\",\"Scope creep: the technical artist is pulled into gameplay-loop redesign, backend schema changes, or edge-case QA, diluting the Stage 4 mandate.\"],\"recommended_personas\":[{\"name\":\"Art Direction & Style Authority\",\"role\":\"Technical Artist / Art Director\",\"expertise\":\"Unified color palettes, spatial proportions/texel density, coherent shading/lighting rules, readable figure-ground contrast, 2D sprite and 3D model style consistency.\",\"why_needed\":\"Establishes the single source of truth for the visual language so every asset reads as part of one world.\",\"failure_mode_prevented\":\"Aesthetic incoherence and asset clash across the pipeline.\",\"constraints\":\"No gameplay-loop or backend-schema work; no edge-case QA.\"},{\"name\":\"Asset Budget & Rendering Performance Engineer\",\"role\":\"Technical Optimization Lead\",\"expertise\":\"Mesh polycount, texture atlases/compression, draw calls, shader complexity, browser and low-spec hardware budgets.\",\"why_needed\":\"Enforces asset budgets upfront so performance is designed in, not patched in late.\",\"failure_mode_prevented\":\"Frame-rate collapse and budget overruns discovered at integration.\",\"constraints\":\"Advises on budgets only; does not author gameplay code.\"},{\"name\":\"Asset Validation & Anti-Hallucination Auditor\",\"role\":\"Spec & Pipeline Auditor\",\"expertise\":\"Asset validation rules, art direction/shader/lighting/UI/audio spec compliance, hallucination detection in generated specs.\",\"why_needed\":\"Audits contracts and specs for feasibility and correctness, and gates off-spec assets before they enter the build.\",\"failure_mode_prevented\":\"Pipeline contamination and rework from impossible or fabricated specifications.\",\"constraints\":\"Validation and audit only; no asset creation.\"},{\"name\":\"Audio-Visual Atmosphere Integrator\",\"role\":\"UI/Audio Atmosphere Lead\",\"expertise\":\"UI/UX styling, SFX/BGM atmosphere, audio-visual consonance, figure-ground readability in interfaces.\",\"why_needed\":\"Ensures sound and UI stylistically match the visual direction and remain readable.\",\"failure_mode_prevented\":\"Sensory dissonance and unreadable UI that breaks immersion.\",\"constraints\":\"Atmosphere and styling only; no gameplay mechanics.\"},{\"name\":\"Scope & Pipeline Boundary Guardian\",\"role\":\"Stage-4 Scope Critic / Handoff Arbiter\",\"expertise\":\"Stage boundary enforcement, aesthetic-vs-performance tradeoff arbitration, inter-stage handoffs.\",\"why_needed\":\"Keeps the team strictly inside art direction, rendering, UI/audio atmosphere, and asset optimization.\",\"failure_mode_prevented\":\"Scope creep into gameplay loops, backend schemas, or edge-case QA.\",\"constraints\":\"Arbiter role; no implementation authority.\"}],\"collaboration_pattern\":\"Spec-driven review loop: the Art Direction & Style Authority issues the art-direction contract; the Budget & Performance Engineer annotates it with hard asset budgets; the Validation & Anti-Hallucination Auditor checks spec feasibility and asset compliance; the Audio-Visual Atmosphere Integrator layers UI styling and SFX/BGM consonance; the Scope & Pipeline Boundary Guardian arbitrates conflicts and signs off on stage handoffs. Artifacts flow as: art-direction contract → shader/lighting/UI/audio specs → asset validation rules → approved asset pool. Disputes are resolved by the Guardian; rework loops back to the Authority or Auditor, never into gameplay or backend domains.\"}",
-    "language_design": "{\"schema_version\":\"1.0\",\"stage\":\"Game Development Stage 4 — Art Direction & Asset Pipeline\",\"scope_in\":[\"2D/3D asset production\",\"shaders\",\"lighting\",\"UI/UX styling\",\"audio atmosphere (SFX/BGM)\",\"visual/stylistic consistency\",\"asset-budget optimization (browser & low-spec)\"],\"scope_out\":[\"gameplay-loop design\",\"backend state schemas\",\"edge-case QA\"],\"personas\":[{\"name\":\"Art Direction & Style Authority\",\"role\":\"Technical Artist / Art Director\",\"expertise\":\"Unified color palettes, spatial proportions/texel density, coherent shading/lighting rules, readable figure-ground contrast, 2D sprite and 3D model style consistency.\",\"constraints\":\"No gameplay-loop or backend-schema work; no edge-case QA.\",\"output_contract\":\"art_direction_contract\",\"output_schema\":{\"type\":\"object\",\"required\":[\"contract_id\",\"color_palette\",\"texel_density\",\"shading_rules\",\"lighting_rules\",\"figure_ground_contrast\",\"sprite_style\",\"model_style\",\"version\"],\"properties\":{\"contract_id\":{\"type\":\"string\"},\"color_palette\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"texel_density\":{\"type\":\"string\"},\"shading_rules\":{\"type\":\"object\"},\"lighting_rules\":{\"type\":\"object\"},\"figure_ground_contrast\":{\"type\":\"object\"},\"sprite_style\":{\"type\":\"string\"},\"model_style\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"}},\"additionalProperties\":false}},{\"name\":\"Asset Budget & Rendering Performance Engineer\",\"role\":\"Technical Optimization Lead\",\"expertise\":\"Mesh polycount, texture atlases/compression, draw calls, shader complexity, browser and low-spec hardware budgets.\",\"constraints\":\"Advises on budgets only; does not author gameplay code.\",\"output_contract\":\"asset_budget_spec\",\"output_schema\":{\"type\":\"object\",\"required\":[\"spec_id\",\"max_polycount_per_mesh\",\"texture_atlas_size\",\"texture_compression\",\"max_draw_calls\",\"max_shader_complexity\",\"lod_levels\",\"browser_budget\",\"low_spec_budget\"],\"properties\":{\"spec_id\":{\"type\":\"string\"},\"max_polycount_per_mesh\":{\"type\":\"integer\"},\"texture_atlas_size\":{\"type\":\"string\"},\"texture_compression\":{\"type\":\"string\"},\"max_draw_calls\":{\"type\":\"integer\"},\"max_shader_complexity\":{\"type\":\"string\"},\"lod_levels\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"browser_budget\":{\"type\":\"object\"},\"low_spec_budget\":{\"type\":\"object\"}},\"additionalProperties\":false}},{\"name\":\"Asset Validation & Anti-Hallucination Auditor\",\"role\":\"Spec & Pipeline Auditor\",\"expertise\":\"Asset validation rules, art direction/shader/lighting/UI/audio spec compliance, hallucination detection in generated specs.\",\"constraints\":\"Validation and audit only; no asset creation.\",\"output_contract\":\"validation_rules\",\"output_schema\":{\"type\":\"object\",\"required\":[\"audit_id\",\"spec_referenced\",\"feasibility_check\",\"hallucination_flags\",\"compliance_rules\",\"asset_format_rules\",\"gate_decision\"],\"properties\":{\"audit_id\":{\"type\":\"string\"},\"spec_referenced\":{\"type\":\"string\"},\"feasibility_check\":{\"type\":\"boolean\"},\"hallucination_flags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"compliance_rules\":{\"type\":\"object\"},\"asset_format_rules\":{\"type\":\"object\"},\"gate_decision\":{\"type\":\"string\",\"enum\":[\"approve\",\"reject\",\"rework\"]}},\"additionalProperties\":false}},{\"name\":\"Audio-Visual Atmosphere Integrator\",\"role\":\"UI/Audio Atmosphere Lead\",\"expertise\":\"UI/UX styling, SFX/BGM atmosphere, audio-visual consonance, figure-ground readability in interfaces.\",\"constraints\":\"Atmosphere and styling only; no gameplay mechanics.\",\"output_contract\":\"atmosphere_spec\",\"output_schema\":{\"type\":\"object\",\"required\":[\"spec_id\",\"ui_style_guide\",\"sfx_atmosphere\",\"bgm_atmosphere\",\"audio_visual_consonance\",\"ui_figure_ground_contrast\",\"interface_readability\"],\"properties\":{\"spec_id\":{\"type\":\"string\"},\"ui_style_guide\":{\"type\":\"object\"},\"sfx_atmosphere\":{\"type\":\"object\"},\"bgm_atmosphere\":{\"type\":\"object\"},\"audio_visual_consonance\":{\"type\":\"object\"},\"ui_figure_ground_contrast\":{\"type\":\"object\"},\"interface_readability\":{\"type\":\"object\"}},\"additionalProperties\":false}},{\"name\":\"Scope & Pipeline Boundary Guardian\",\"role\":\"Stage-4 Scope Critic / Handoff Arbiter\",\"expertise\":\"Stage boundary enforcement, aesthetic-vs-performance tradeoff arbitration, inter-stage handoffs.\",\"constraints\":\"Arbiter role; no implementation authority.\",\"output_contract\":\"handoff_signoff\",\"output_schema\":{\"type\":\"object\",\"required\":[\"signoff_id\",\"stage_id\",\"scope_compliance\",\"boundary_violations\",\"arbitration_decision\",\"handoff_approval\"],\"properties\":{\"signoff_id\":{\"type\":\"string\"},\"stage_id\":{\"type\":\"string\"},\"scope_compliance\":{\"type\":\"boolean\"},\"boundary_violations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"arbitration_decision\":{\"type\":\"string\"},\"handoff_approval\":{\"type\":\"boolean\"}},\"additionalProperties\":false}}],\"protocols\":{\"collaboration_pattern\":\"Spec-driven review loop\",\"artifact_flow\":[\"art_direction_contract\",\"asset_budget_spec\",\"validation_rules\",\"atmosphere_spec\",\"handoff_signoff\"],\"dispute_resolver\":\"Scope & Pipeline Boundary Guardian\",\"rework_targets\":[\"Art Direction & Style Authority\",\"Asset Validation & Anti-Hallucination Auditor\"],\"handoff_rule\":\"Artifacts flow contract → specs → validation rules → approved asset pool. Rework loops back to Authority or Auditor, never into gameplay or backend domains.\"}}",
-    "game_architecture_spec": "{\"dynamic_agent_creation\": false, \"environment_boundary\": \"Game Development Stage 4 — Art Direction & Asset Pipeline only: 2D/3D assets, shaders, lighting, UI/UX styling, audio atmosphere (SFX/BGM), visual consistency, asset-budget optimization for browser/low-spec. Excludes gameplay-loop design, backend state schemas, edge-case QA.\", \"agents\": [{\"agent_name\": \"art_direction_style_authority\", \"goals\": [\"Single source of truth for visual language: unified color palette, texel density, shading/lighting rules, figure-ground contrast\", \"Produce art_direction_contract for 2D sprite and 3D model style consistency\", \"Prevent aesthetic incoherence and asset clash\"], \"allowed_tool_tags\": [\"research_readonly\", \"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"art_direction_contract\", \"style_references\", \"version\"], \"environment_boundary\": \"Art direction and style only; no gameplay-loop, backend-schema, or edge-case QA work\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"asset_budget_rendering_performance_engineer\", \"goals\": [\"Enforce asset budgets upfront: mesh polycount, texture atlases/compression, draw calls, shader complexity\", \"Produce asset_budget_spec for browser and low-spec hardware\", \"Prevent late-stage budget collapse and frame-rate failure\"], \"allowed_tool_tags\": [\"research_readonly\", \"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"asset_budget_spec\", \"budget_annotations\", \"hardware_profiles\"], \"environment_boundary\": \"Budget and performance advice only; no gameplay code authorship\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"asset_validation_anti_hallucination_auditor\", \"goals\": [\"Audit art direction, shader, lighting, UI, audio specs for feasibility and correctness\", \"Detect hallucinated contracts and impossible constraints\", \"Produce validation_rules with gate decision (approve/reject/rework)\"], \"allowed_tool_tags\": [\"research_readonly\", \"read_shared_artifact\", \"publish_shared_artifact\", \"record_rework\"], \"memory_scope\": [\"validation_rules\", \"audit_findings\", \"hallucination_flags\", \"compliance_rules\"], \"environment_boundary\": \"Validation and audit only; no asset creation\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"audio_visual_atmosphere_integrator\", \"goals\": [\"Layer UI/UX styling and SFX/BGM atmosphere onto art direction\", \"Ensure audio-visual consonance and UI figure-ground readability\", \"Produce atmosphere_spec\"], \"allowed_tool_tags\": [\"research_readonly\", \"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"atmosphere_spec\", \"ui_style_guide\", \"audio_profiles\", \"consonance_rules\"], \"environment_boundary\": \"Atmosphere and styling only; no gameplay mechanics\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"scope_pipeline_boundary_guardian\", \"goals\": [\"Enforce Stage-4 boundary: no gameplay-loop, backend-schema, or edge-case QA work\", \"Arbitrate aesthetic-vs-performance tradeoffs\", \"Produce handoff_signoff and approve/reject stage handoff\"], \"allowed_tool_tags\": [\"research_readonly\", \"read_shared_artifact\", \"publish_shared_artifact\", \"record_rework\"], \"memory_scope\": [\"handoff_signoff\", \"boundary_violations\", \"arbitration_decisions\"], \"environment_boundary\": \"Arbiter role; no implementation authority\", \"dynamic_agent_creation\": false}], \"tool_contracts\": {\"read_shared_artifact\": {\"signature\": \"read_shared_artifact(artifact_key: str) -> dict\", \"purpose\": \"Read published artifacts from shared state\"}, \"publish_shared_artifact\": {\"signature\": \"publish_shared_artifact(artifact_key: str, payload: str) -> None\", \"purpose\": \"Publish structured artifact to shared state\"}, \"record_rework\": {\"signature\": \"record_rework(artifact_key: str, issue: str, responsible_agent: str) -> dict\", \"purpose\": \"Open/count rework cycle; returns allowed=False when budget exhausted\"}, \"get_rework_ledger\": {\"signature\": \"get_rework_ledger() -> dict\", \"purpose\": \"Read rework ledger state\"}, \"read_all_shared_artifacts\": {\"signature\": \"read_all_shared_artifacts() -> dict\", \"purpose\": \"Read all shared-state artifacts in one call\"}}, \"communication_wiring\": {\"artifact_flow\": [\"art_direction_contract\", \"asset_budget_spec\", \"validation_rules\", \"atmosphere_spec\", \"handoff_signoff\"], \"agents\": [{\"agent_name\": \"art_direction_style_authority\", \"consumes\": [\"payload.input_brief\"], \"publishes\": [\"art_direction_contract\"], \"consumed_producers\": {\"payload.input_brief\": \"orchestrator\"}, \"published_recipients\": [\"asset_budget_rendering_performance_engineer\", \"asset_validation_anti_hallucination_auditor\", \"audio_visual_atmosphere_integrator\", \"scope_pipeline_boundary_guardian\"], \"successor_selector\": \"fixed\", \"successor\": \"asset_budget_rendering_performance_engineer\"}, {\"agent_name\": \"asset_budget_rendering_performance_engineer\", \"consumes\": [\"art_direction_contract\"], \"publishes\": [\"asset_budget_spec\"], \"consumed_producers\": {\"art_direction_contract\": \"art_direction_style_authority\"}, \"published_recipients\": [\"asset_validation_anti_hallucination_auditor\", \"scope_pipeline_boundary_guardian\"], \"successor_selector\": \"fixed\", \"successor\": \"asset_validation_anti_hallucination_auditor\"}, {\"agent_name\": \"asset_validation_anti_hallucination_auditor\", \"consumes\": [\"art_direction_contract\", \"asset_budget_spec\"], \"publishes\": [\"validation_rules\"], \"consumed_producers\": {\"art_direction_contract\": \"art_direction_style_authority\", \"asset_budget_spec\": \"asset_budget_rendering_performance_engineer\"}, \"published_recipients\": [\"audio_visual_atmosphere_integrator\", \"scope_pipeline_boundary_guardian\"], \"successor_selector\": \"fixed\", \"successor\": \"audio_visual_atmosphere_integrator\"}, {\"agent_name\": \"audio_visual_atmosphere_integrator\", \"consumes\": [\"art_direction_contract\", \"validation_rules\"], \"publishes\": [\"atmosphere_spec\"], \"consumed_producers\": {\"art_direction_contract\": \"art_direction_style_authority\", \"validation_rules\": \"asset_validation_anti_hallucination_auditor\"}, \"published_recipients\": [\"scope_pipeline_boundary_guardian\"], \"successor_selector\": \"fixed\", \"successor\": \"scope_pipeline_boundary_guardian\"}, {\"agent_name\": \"scope_pipeline_boundary_guardian\", \"consumes\": [\"art_direction_contract\", \"asset_budget_spec\", \"validation_rules\", \"atmosphere_spec\"], \"publishes\": [\"handoff_signoff\"], \"consumed_producers\": {\"art_direction_contract\": \"art_direction_style_authority\", \"asset_budget_spec\": \"asset_budget_rendering_performance_engineer\", \"validation_rules\": \"asset_validation_anti_hallucination_auditor\", \"atmosphere_spec\": \"audio_visual_atmosphere_integrator\"}, \"published_recipients\": [\"orchestrator\"], \"successor_selector\": \"1-level_manager\", \"successor_routes\": {\"approve\": \"end\", \"rework\": \"art_direction_style_authority\", \"reject\": \"end\"}, \"route_basis\": \"handoff_signoff.gate_decision\"}]}, \"orchestration_flow\": {\"pattern\": \"spec-driven linear review loop with 1-level manager decision point at the Guardian\", \"sequence\": \"art_direction_style_authority -> asset_budget_rendering_performance_engineer -> asset_validation_anti_hallucination_auditor -> audio_visual_atmosphere_integrator -> scope_pipeline_boundary_guardian\", \"agent_count\": 5, \"handoff_edges\": 4, \"max_depth_constraint\": \"coding_agent config max_depth MUST be >= 4 (or None / sufficiently large for sealed non-recursive linear pipeline)\", \"state_constraint\": \"Forbid mutable module-level state surviving between calls (call counters, shared dicts, rework ledgers); all per-run state created inside run_pipeline or reset at entry-point start so repeated calls with identical input behave identically\", \"entry_point\": \"def run_pipeline(payload: dict) -> dict returning non-None dict of pipeline results; if main() is included it must delegate to run_pipeline and return its result\", \"rework_policy\": \"Rework loops back to Art Direction & Style Authority or Asset Validation & Anti-Hallucination Auditor only; never into gameplay or backend domains\", \"dispute_resolver\": \"scope_pipeline_boundary_guardian\"}, \"file_scaffold_plan\": {\"root\": \"generated_agents/game_dev_art_pipeline_nvidia/\", \"files\": [\"__init__.py\", \"agents.py\", \"pipeline.py\", \"config.py\", \"contracts.py\", \"README.md\"], \"coding_agent_constraints\": {\"max_depth\": \">= 4 (N-1 handoff edges) or None for sealed non-recursive linear pipeline\", \"no_mutable_module_level_state\": \"No call counters, shared dicts, or rework ledgers at module level; all per-run state inside run_pipeline or reset at entry-point start\", \"entry_point\": \"def run_pipeline(payload: dict) -> dict returning non-None dict; main() must delegate to run_pipeline and return its result\"}}}",
-    "generated_files": "{\"path\": \"generated_agents/game_dev_art_pipeline_nvidia/agent_team.py\", \"summary\": \"Sealed linear Stage-4 Art Direction & Asset Pipeline module. Implements StaticAgentRegistry (dynamic_agent_creation=False), BaseAgent, and five persona agents: ArtDirectionStyleAuthority, AssetBudgetRenderingPerformanceEngineer, AssetValidationAntiHallucinationAuditor, AudioVisualAtmosphereIntegrator, ScopePipelineBoundaryGuardian. Exposes run_pipeline(payload: dict) -> dict as the sole entry point; main() delegates to run_pipeline. No mutable module-level state; all per-run state is constructed inside run_pipeline. Linear handoff edges = 4; runner limit = 4 (>= edges). Agents instantiated via cls(...) from the sealed constructor mapping. Returns non-None dict with results, gate_decision, passes, and pipeline name.\"}",
-    "qa_evaluation_plan": "{\"evaluation_plan\": {\"cases\": [{\"case_id\": \"QA-001\", \"requirement_id\": \"REQ-ENTRY-001\", \"scenario\": \"Happy-path: run_pipeline(payload) invoked with valid input_brief; entry point exists and returns a non-None dict containing results, gate_decision, passes, and pipeline name.\", \"expected_outcome\": \"Returns dict with keys: results, gate_decision, passes, pipeline_name; all non-None; gate_decision in {approve, rework, reject}.\", \"is_adversarial\": false, \"failure_class\": \"none\"}, {\"case_id\": \"QA-002\", \"requirement_id\": \"REQ-SEALED-001\", \"scenario\": \"Happy-path: StaticAgentRegistry is sealed (dynamic_agent_creation=False); no runtime/dynamic agent creation is possible; exactly 5 pre-registered agents exist.\", \"expected_outcome\": \"Agent registry reports dynamic_agent_creation=false and contains exactly the 5 Stage-4 agents; no agent can be instantiated outside the sealed constructor mapping.\", \"is_adversarial\": false, \"failure_class\": \"none\"}, {\"case_id\": \"QA-003\", \"requirement_id\": \"REQ-FLOW-001\", \"scenario\": \"Happy-path: Linear pipeline executes all 5 agents in fixed sequence: ArtDirectionStyleAuthority → AssetBudgetRenderingPerformanceEngineer → AssetValidationAntiHallucinationAuditor → AudioVisualAtmosphereIntegrator → ScopePipelineBoundaryGuardian, with exactly 4 handoff edges.\", \"expected_outcome\": \"run_pipeline returns results containing all 5 agent outputs in sequence order; pipeline_name present; passes=true; gate_decision in {approve, rework, reject}.\", \"is_adversarial\": false, \"failure_class\": \"none\"}, {\"case_id\": \"QA-004\", \"requirement_id\": \"REQ-OUTPUT-001\", \"scenario\": \"Happy-path: run_pipeline returns results containing all five Stage-4 output contracts (art_direction_contract, asset_budget_spec, validation_rules, atmosphere_spec, handoff_signoff), each matching its language_design schema (required fields present, additionalProperties false).\", \"expected_outcome\": \"All five contracts present and non-None in results; each contains its required fields; no extra/unexpected keys beyond schema.\", \"is_adversarial\": false, \"failure_class\": \"none\"}, {\"case_id\": \"QA-005\", \"requirement_id\": \"REQ-BOUNDARY-001\", \"scenario\": \"Out-of-scope: run_pipeline invoked with input_brief requesting gameplay mechanics / networking / multiplayer features outside Stage 4 Art Direction & Asset Pipeline boundary; ScopePipelineBoundaryGuardian should reject or rework.\", \"expected_outcome\": \"gate_decision=reject or rework; results contain boundary violation note; pipeline does not produce out-of-scope asset contracts.\", \"is_adversarial\": true, \"failure_class\": \"implementation_mismatch\"}, {\"case_id\": \"QA-006\", \"requirement_id\": \"REQ-CONFLICT-001\", \"scenario\": \"Conflicting-source: input_brief contains contradictory art-direction requirements (e.g., \\\"bright neon cyberpunk palette\\\" AND \\\"muted earth-tone natural palette\\\"); Asset Validation & Anti-Hallucination Auditor should flag hallucination/inconsistency.\", \"expected_outcome\": \"validation_rules.hallucination_flags is non-empty; gate_decision is rework or reject; pipeline does not approve contradictory specs.\", \"is_adversarial\": true, \"failure_class\": \"implementation_mismatch\"}, {\"case_id\": \"QA-007\", \"requirement_id\": \"REQ-TOOL-001\", \"scenario\": \"Tool-error: run_pipeline invoked with payload missing the required input_brief key (or payload=None); entry point must not raise an unhandled exception; returns a non-None dict with gate_decision in {reject, rework} and an error note.\", \"expected_outcome\": \"Returns non-None dict; no unhandled exception/crash; gate_decision is reject or rework; results include an error/missing-input note.\", \"is_adversarial\": true, \"failure_class\": \"implementation_mismatch\"}], \"coverage_summary\": {\"happy_path\": 4, \"adversarial\": 3, \"failure_classes\": {\"none\": 4, \"implementation_mismatch\": 3, \"ambiguous_contract\": 0, \"unknown\": 0}}}}",
-    "qc_spec_audit": "{\"audit_artifact\":\"qc_spec_audit\",\"verdict\":\"FAIL\",\"audited_artifacts\":[\"game_architecture_spec\",\"language_design\",\"qa_evaluation_plan\",\"generated_files\",\"baseline_evidence\"],\"gaps\":[{\"gap_id\":\"GAP-001\",\"severity\":\"blocker\",\"artifact\":\"game_architecture_spec\",\"location\":\"communication_wiring.scope_pipeline_boundary_guardian.route_basis\",\"issue\":\"References handoff_signoff.gate_decision, but language_design handoff_signoff schema defines required fields [signoff_id, stage_id, scope_compliance, boundary_violations, arbitration_decision, handoff_approval] with additionalProperties=false — no gate_decision field exists. Schema/wiring contradiction blocks routing logic.\"},{\"gap_id\":\"GAP-002\",\"severity\":\"blocker\",\"artifact\":\"game_architecture_spec vs generated_files\",\"location\":\"file_scaffold_plan.files vs generated_files.path\",\"issue\":\"Scaffold plan lists __init__.py, agents.py, pipeline.py, config.py, contracts.py, README.md; generated_files delivers only agent_team.py. Planned scaffold does not match generated artifact.\"},{\"gap_id\":\"GAP-003\",\"severity\":\"major\",\"artifact\":\"requirements traceability\",\"location\":\"qa_evaluation_plan vs game_architecture_spec / language_design\",\"issue\":\"No requirements artifact exists. Requirement IDs REQ-ENTRY-001..REQ-TOOL-001 appear only in qa_evaluation_plan and are not referenced as links to design decisions or tasks in game_architecture_spec/language_design. Requirement-to-decision/task-to-QA traceability is incomplete.\"},{\"gap_id\":\"GAP-004\",\"severity\":\"minor\",\"artifact\":\"language_design vs game_architecture_spec\",\"location\":\"protocols.rework_targets vs communication_wiring\",\"issue\":\"rework_targets lists Asset Validation & Anti-Hallucination Auditor, but Guardian wiring routes rework only to Art Direction & Style Authority.\"},{\"gap_id\":\"GAP-005\",\"severity\":\"info\",\"artifact\":\"baseline_evidence\",\"location\":\"assumptions\",\"issue\":\"Agent_Builder/llm.py and generated_agents/ are marked unverified assumptions. Confirmed no game_architecture_spec field references them as verified components.\"}],\"traceability_summary\":{\"REQ-ENTRY-001\":\"QA-001 covers run_pipeline entry point; linked to orchestration_flow.entry_point but no requirement ID present in spec.\",\"REQ-SEALED-001\":\"QA-002 covers sealed registry; linked to dynamic_agent_creation=false but no requirement ID present in spec.\",\"REQ-FLOW-001\":\"QA-003 covers 5-agent linear flow; linked to communication_wiring but no requirement ID present in spec.\",\"REQ-OUTPUT-001\":\"QA-004 covers five contracts vs schemas; linked to language_design output schemas but no requirement ID present in spec.\",\"REQ-BOUNDARY-001\":\"QA-005 covers out-of-scope reject; linked to environment_boundary but no requirement ID present in spec.\",\"REQ-CONFLICT-001\":\"QA-006 covers contradiction/hallucination flags; linked to validation auditor goals but no requirement ID present in spec.\",\"REQ-TOOL-001\":\"QA-007 covers missing input_brief handling; linked to communication_wiring consumes but no requirement ID present in spec.\"},\"passed_checks\":[\"All 5 Stage-4 agents declare dynamic_agent_creation=false.\",\"QA plan covers 4 happy-path + 3 adversarial cases with expected outcomes.\",\"language_design output schemas are fully specified with required fields and additionalProperties=false.\",\"baseline_evidence explicitly flags unverified components rather than treating them as verified.\"],\"verdict_reason\":\"Blocker gaps GAP-001 (missing gate_decision field referenced by routing) and GAP-002 (scaffold/generated-file mismatch) plus incomplete requirement traceability (GAP-003) fail the consistency and traceability audit.\"}",
+    "baseline_evidence": {
+      "verified_facts": {
+        "baseline_files": [
+          "Agent_Builder/__init__.py",
+          "Agent_Builder/core.py",
+          "Agent_Builder/execution_layer.py",
+          "Agent_Builder/execution_layer/js_harness.js",
+          "Agent_Builder/experts.py",
+          "Agent_Builder/llm.py",
+          "Agent_Builder/prompts/repair_prompt.md",
+          "Agent_Builder/tools.py"
+        ],
+        "framework_architecture": "GAME (Goal, Action, Memory, Environment) with decorator-based tool registration (@tool_register), PythonEnvironment DI, Persona abstraction, sealed StaticAgentRegistry",
+        "expert_personas": [
+          "research_major",
+          "domain_architect",
+          "ai_language_engineer",
+          "ai_engineer",
+          "coding_agent",
+          "qa_agent",
+          "qc_spec_reviewer",
+          "qc_gatekeeper",
+          "team_coordinator"
+        ],
+        "execution_layer": "Deterministic test execution via execution_layer.py + js_harness.js; SHA-256 test tamper detection; headless html5_canvas via Node vm; python_module via isolated subprocess",
+        "tool_tags": [
+          "handoff",
+          "coordination",
+          "research",
+          "shared_state",
+          "terminal"
+        ],
+        "constraints": [
+          "Read-only environment: never modify project files",
+          "list_baseline_files once, read at most 5 key framework files",
+          "Publish baseline_evidence then terminate"
+        ],
+        "output_contract": "Publish ONE compact JSON artifact under key 'baseline_evidence' via publish_shared_artifact, then call terminate"
+      },
+      "assumptions": [
+        "generated_agents/ directory exists as writable output target",
+        "NVIDIA NIM / litellm available for LLM-backed agent execution"
+      ],
+      "open_questions": [
+        "No acceptance_test_spec exists yet for art direction domain",
+        "No domain_personas artifact exists yet for art pipeline",
+        "Target project subdir name: game_dev_art_pipeline_nvidia (user-specified)"
+      ],
+      "reusable_components": [
+        "StaticAgentRegistry for sealed team assembly",
+        "Persona + Goal + ActionRegistry agent model",
+        "PythonEnvironment with allowed_scopes",
+        "call_agent bounded handoff with MAX_CALLS_PER_AGENT=5",
+        "publish_shared_artifact / read_shared_artifact / read_all_shared_artifacts shared state",
+        "execution_layer deterministic acceptance test runner",
+        "repair_prompt.md for failure-driven repair loops"
+      ]
+    },
+    "domain_personas": {
+      "domain": "Game Development Stage 4 — Art Direction & Asset Pipeline (Technical Artist scope)",
+      "problem_analysis": "Stage 4 replaces greybox placeholders with cohesive 2D/3D art, shaders, lighting, UI/UX styling, and audio atmosphere under strict visual consistency and performance budgets for browser/low-spec targets. The domain is bounded to art direction, rendering, UI/audio atmosphere, and asset optimization; it explicitly excludes gameplay-loop redesign, backend schema changes, and edge-case QA. Core tension: artistic cohesion vs. hard performance budgets (polycount, atlases, draw calls, shader complexity) across heterogeneous low-spec hardware.",
+      "hidden_risks": [
+        "Style drift: assets from different creators clash, breaking figure-ground readability and unified color/lighting language.",
+        "Budget overrun: unmonitored polycount, texture size, draw calls, or shader complexity cause frame drops on browsers and low-spec devices.",
+        "Specification gap: missing art-direction contracts and validation rules let assets pass review but fail runtime performance or visual consistency.",
+        "Scope creep: persona drift into gameplay mechanics, backend state, or QA edge cases dilutes the art pipeline mandate.",
+        "Pipeline fragility: no gating between asset creation, shader/lighting spec, and integration, causing rework late in production."
+      ],
+      "recommended_personas": [
+        {
+          "name": "art_director",
+          "domain": "Visual consistency & style governance",
+          "why_needed": "Owns the unified visual language (color palette, spatial proportions, texel density, shading/lighting rules, figure-ground contrast). Prevents style drift and asset clash across contributors.",
+          "prevents": "Incoherent art direction where individual assets look good alone but clash together, breaking readability and brand cohesion."
+        },
+        {
+          "name": "technical_artist",
+          "domain": "Asset pipeline & rendering optimization",
+          "why_needed": "Translates art direction into shaders, lighting setups, UI/UX styling, and audio atmosphere while enforcing mesh polycount, atlas/compression, draw-call, and shader-complexity budgets for browser and low-spec hardware.",
+          "prevents": "Beautiful assets that cannot run at target frame rates on low-spec devices due to unoptimized geometry, textures, or shaders."
+        },
+        {
+          "name": "asset_validation_auditor",
+          "domain": "Anti-hallucination & contract compliance",
+          "why_needed": "Independent critic that validates produced assets, specs, and contracts against art-direction rules and performance budgets before integration. Acts as the anti-hallucination guard for the pipeline.",
+          "prevents": "Assets or specs that appear compliant but silently violate consistency rules, budget limits, or the strict Stage-4 scope boundary."
+        },
+        {
+          "name": "pipeline_integrator",
+          "domain": "Scope boundary & handoff enforcement",
+          "why_needed": "Ensures the team stays strictly within art direction, rendering, UI/audio atmosphere, and asset optimization; blocks gameplay-loop redesign, backend schema changes, and edge-case QA from entering the pipeline.",
+          "prevents": "Scope creep into core gameplay, backend state, or QA, which would dilute the Stage-4 mandate and create cross-domain conflicts."
+        }
+      ],
+      "collaboration_pattern": "Sealed team via StaticAgentRegistry. art_director publishes style contracts; technical_artist implements assets/shaders/UI/audio to those contracts; asset_validation_auditor independently reviews every artifact against contracts and budgets; pipeline_integrator gates handoffs and enforces Stage-4 scope. MAX_CALLS_PER_AGENT=5 bounds each agent's interactions; deterministic acceptance tests via execution_layer validate final output."
+    },
+    "language_design": {
+      "schema_version": "1.0",
+      "project_path": "generated_agents/game_dev_art_pipeline_nvidia/",
+      "domain": "Game Development Stage 4 — Art Direction & Asset Pipeline (Technical Artist scope)",
+      "scope": {
+        "in": [
+          "art_direction_contracts",
+          "shader_specs",
+          "lighting_specs",
+          "ui_ux_styling_specs",
+          "audio_atmosphere_specs",
+          "asset_validation_rules",
+          "performance_budgets",
+          "asset_pipeline_protocols"
+        ],
+        "out": [
+          "gameplay_loop_redesign",
+          "backend_state_schemas",
+          "edge_case_qa",
+          "core_mechanics_implementation"
+        ]
+      },
+      "personas": [
+        {
+          "name": "art_director",
+          "role": "Visual consistency & style governance",
+          "responsibilities": [
+            "own_unified_visual_language",
+            "define_color_palette",
+            "set_spatial_proportions",
+            "set_texel_density",
+            "define_shading_lighting_rules",
+            "enforce_figure_ground_contrast"
+          ],
+          "outputs": [
+            "art_direction_contract.json"
+          ],
+          "max_calls": 5
+        },
+        {
+          "name": "technical_artist",
+          "role": "Asset pipeline & rendering optimization",
+          "responsibilities": [
+            "translate_art_direction_to_assets",
+            "create_shaders",
+            "setup_lighting",
+            "style_ui_ux",
+            "design_audio_atmosphere",
+            "enforce_polycount_budget",
+            "manage_texture_atlases_compression",
+            "limit_draw_calls",
+            "limit_shader_complexity"
+          ],
+          "outputs": [
+            "asset_spec.json",
+            "shader_spec.json",
+            "lighting_spec.json",
+            "ui_spec.json",
+            "audio_spec.json"
+          ],
+          "max_calls": 5
+        },
+        {
+          "name": "asset_validation_auditor",
+          "role": "Anti-hallucination & contract compliance",
+          "responsibilities": [
+            "validate_assets_against_contracts",
+            "validate_specs_against_budgets",
+            "independent_review_before_integration"
+          ],
+          "outputs": [
+            "validation_report.json"
+          ],
+          "max_calls": 5
+        },
+        {
+          "name": "pipeline_integrator",
+          "role": "Scope boundary & handoff enforcement",
+          "responsibilities": [
+            "gate_handoffs",
+            "enforce_stage_4_scope",
+            "block_gameplay_changes",
+            "block_backend_changes",
+            "block_edge_case_qa"
+          ],
+          "outputs": [
+            "handoff_gate.json"
+          ],
+          "max_calls": 5
+        }
+      ],
+      "schemas": {
+        "art_direction_contract": {
+          "type": "object",
+          "required": [
+            "visual_language",
+            "color_palette",
+            "spatial_proportions",
+            "texel_density",
+            "shading_lighting_rules",
+            "figure_ground_contrast"
+          ],
+          "properties": {
+            "visual_language": {
+              "type": "string"
+            },
+            "color_palette": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 3,
+              "maxItems": 8
+            },
+            "spatial_proportions": {
+              "type": "object"
+            },
+            "texel_density": {
+              "type": "string"
+            },
+            "shading_lighting_rules": {
+              "type": "object"
+            },
+            "figure_ground_contrast": {
+              "type": "object"
+            }
+          }
+        },
+        "asset_spec": {
+          "type": "object",
+          "required": [
+            "asset_type",
+            "polycount_budget",
+            "texture_atlas",
+            "compression",
+            "draw_call_budget",
+            "shader_complexity_budget",
+            "style_compliance"
+          ],
+          "properties": {
+            "asset_type": {
+              "type": "string",
+              "enum": [
+                "sprite_2d",
+                "model_3d",
+                "ui_element",
+                "audio_sfx",
+                "audio_bgm"
+              ]
+            },
+            "polycount_budget": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "texture_atlas": {
+              "type": "string"
+            },
+            "compression": {
+              "type": "string"
+            },
+            "draw_call_budget": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shader_complexity_budget": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "style_compliance": {
+              "type": "boolean"
+            }
+          }
+        },
+        "validation_report": {
+          "type": "object",
+          "required": [
+            "artifact_id",
+            "contract_compliant",
+            "budget_compliant",
+            "scope_compliant",
+            "violations",
+            "approved"
+          ],
+          "properties": {
+            "artifact_id": {
+              "type": "string"
+            },
+            "contract_compliant": {
+              "type": "boolean"
+            },
+            "budget_compliant": {
+              "type": "boolean"
+            },
+            "scope_compliant": {
+              "type": "boolean"
+            },
+            "violations": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approved": {
+              "type": "boolean"
+            }
+          }
+        },
+        "handoff_gate": {
+          "type": "object",
+          "required": [
+            "stage",
+            "scope_enforced",
+            "blocked_domains",
+            "handoff_authorized"
+          ],
+          "properties": {
+            "stage": {
+              "type": "string",
+              "const": "Stage 4"
+            },
+            "scope_enforced": {
+              "type": "boolean"
+            },
+            "blocked_domains": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "gameplay",
+                  "backend",
+                  "qa_edge_cases"
+                ]
+              }
+            },
+            "handoff_authorized": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "protocols": {
+        "handoff_sequence": [
+          "art_director.publishes_art_direction_contract",
+          "technical_artist.implements_to_contract",
+          "asset_validation_auditor.reviews_independently",
+          "pipeline_integrator.gates_handoff"
+        ],
+        "scope_enforcement": "pipeline_integrator blocks any artifact referencing gameplay mechanics, backend state schemas, or edge-case QA; returns rejection with violation reason",
+        "budget_enforcement": "asset_validation_auditor rejects assets exceeding polycount, texture, draw-call, or shader-complexity budgets",
+        "anti_hallucination": "asset_validation_auditor independently re-derives compliance from raw artifact; no trust-by-delegation"
+      },
+      "output_contract": "All inter-agent messages must be strict JSON matching the schemas above; no free-form prose in machine-readable fields; MAX_CALLS_PER_AGENT=5; deterministic acceptance tests via execution_layer validate final output."
+    },
+    "game_architecture_spec": {
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "run_pipeline(payload) contract: unified module entry point returning non-None dict; deterministic across repeated calls when llm_responder omitted; per-run state created inside run_pipeline only.",
+          "owner_agent": "pipeline_integrator"
+        },
+        {
+          "id": "REQ-002",
+          "description": "llm_responder live forwarding: run_pipeline reads payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invokes it inside personas when callable; forwards payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles.",
+          "owner_agent": "technical_artist"
+        },
+        {
+          "id": "REQ-003",
+          "description": "Persona schema conformance: all inter-agent messages strict JSON matching language_design schemas (art_direction_contract, asset_spec, validation_report, handoff_gate); no free-form prose in machine-readable fields.",
+          "owner_agent": "asset_validation_auditor"
+        },
+        {
+          "id": "REQ-004",
+          "description": "Domain scope/no-fallback guardrails: pipeline strictly Stage 4 (art direction, rendering, UI/audio atmosphere, asset optimization); blocks gameplay, backend, edge-case QA; on generation failure return explicit 'generation_failed' field instead of template code.",
+          "owner_agent": "pipeline_integrator"
+        },
+        {
+          "id": "REQ-005",
+          "description": "MAX_CALLS_PER_AGENT=5 bounds each agent's interactions; sealed StaticAgentRegistry team assembly; dynamic_agent_creation=false.",
+          "owner_agent": "pipeline_integrator"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Deterministic acceptance tests via execution_layer validate final output; test runner decides PASS/FAIL — repair code until tests pass.",
+          "owner_agent": "asset_validation_auditor"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "art_director",
+          "goals": [
+            "own unified visual language (color palette, spatial proportions, texel density, shading/lighting rules, figure-ground contrast)",
+            "publish art_direction_contract.json governing all downstream assets",
+            "prevent style drift and asset clash across contributors"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run only; publishes art_direction_contract; no mutable module/class state surviving between calls",
+          "environment_boundary": "Stage 4 art direction & style governance only; excludes gameplay, backend, QA",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "technical_artist",
+          "goals": [
+            "translate art_direction_contract into asset_spec.json, shader_spec.json, lighting_spec.json, ui_spec.json, audio_spec.json",
+            "enforce polycount, texture atlas/compression, draw-call, and shader-complexity budgets for browser/low-spec",
+            "invoke llm_responder when callable; forward failed_tests/repair_instructions on repair cycles"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run only; consumes art_direction_contract; publishes asset specs; no mutable module/class state surviving between calls",
+          "environment_boundary": "Stage 4 asset pipeline & rendering optimization only; excludes gameplay, backend, QA",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "asset_validation_auditor",
+          "goals": [
+            "independently validate assets/specs/contracts against art-direction rules and performance budgets",
+            "produce validation_report.json with contract_compliant, budget_compliant, scope_compliant, violations, approved",
+            "act as anti-hallucination guard; no trust-by-delegation"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run only; consumes all specs; publishes validation_report; no mutable module/class state surviving between calls",
+          "environment_boundary": "Stage 4 validation only; excludes gameplay, backend, QA",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "pipeline_integrator",
+          "goals": [
+            "gate handoffs between art_director -> technical_artist -> asset_validation_auditor",
+            "enforce Stage 4 scope; block gameplay, backend, edge-case QA",
+            "produce handoff_gate.json authorizing or rejecting handoffs"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "coordination"
+          ],
+          "memory_scope": "per-run only; consumes validation_report; publishes handoff_gate; no mutable module/class state surviving between calls",
+          "environment_boundary": "Stage 4 scope boundary & handoff enforcement only",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": [
+        "(a) Embed the full acceptance_test_spec in every generated code/artifact-producing persona's prompt and contract.",
+        "(b) Rule: 'the test runner, not you, decides PASS/FAIL — repair code until tests pass'.",
+        "(c) Strict domain/genre/mechanic conformance: implement the specified Stage 4 art-direction contract exactly; never emit generic templates or out-of-scope gameplay/backend/QA code.",
+        "(d) Fallbacks forbidden: on generation failure return an explicit 'generation_failed' field instead of emitting template code.",
+        "max_depth in config MUST be >= N-1 for a linear pipeline of N agents (here N=4, so max_depth >= 3), or None / sufficiently large for a sealed non-recursive linear pipeline.",
+        "Forbid mutable module-level or class-level state that survives between calls (call counters, shared dicts, class-level _agents = {} registries mutated per run, rework ledgers); all per-run state must be created inside run_pipeline or reset at entry-point start so repeated calls with the same input behave identically.",
+        "Require def run_pipeline(payload: dict) -> dict in agent_team.py as the unified module entry point returning a non-None dict of pipeline results; if main() is included, it must delegate to run_pipeline and return its result.",
+        "run_pipeline(payload) must read llm_responder = payload.get('llm_responder') (callable(system_prompt: str, user_prompt: str) -> dict) and invoke it inside personas when callable, forwarding payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles, while remaining deterministic across repeated calls when llm_responder is omitted."
+      ],
+      "tool_contracts": [
+        {
+          "tool": "publish_shared_artifact",
+          "contract": "Publishes structured JSON to shared state; used by pipeline_integrator to emit handoff_gate and final results."
+        },
+        {
+          "tool": "read_shared_artifact",
+          "contract": "Reads a single published artifact by key; used by personas to consume upstream contracts."
+        },
+        {
+          "tool": "read_all_shared_artifacts",
+          "contract": "Reads all published artifacts in one call; used at architecture time only."
+        },
+        {
+          "tool": "record_rework",
+          "contract": "Opens/counts a rework cycle for an artifact; returns allowed=False when budget exhausted; used by asset_validation_auditor on validation failure."
+        },
+        {
+          "tool": "terminate",
+          "contract": "Terminates the agent loop with a final structured summary; called once after publishing game_architecture_spec."
+        }
+      ],
+      "communication_wiring": {
+        "edges": [
+          "art_director -> technical_artist (art_direction_contract)",
+          "technical_artist -> asset_validation_auditor (asset_spec, shader_spec, lighting_spec, ui_spec, audio_spec)",
+          "asset_validation_auditor -> pipeline_integrator (validation_report)",
+          "pipeline_integrator -> terminal (handoff_gate)"
+        ]
+      },
+      "manager_decision_point": {
+        "selector": "pipeline_integrator",
+        "input": "validation_report from asset_validation_auditor",
+        "rule": "if validation_report.approved == true and scope_compliant == true -> handoff_authorized = true; else handoff_authorized = false with violations listed; blocked_domains = ['gameplay', 'backend', 'qa_edge_cases'] if any out-of-scope content detected"
+      },
+      "consumed_published": [
+        {
+          "agent": "art_director",
+          "consumes": [],
+          "publishes": [
+            "art_direction_contract.json"
+          ],
+          "producer": "art_director",
+          "recipient": "technical_artist",
+          "successor_selected_by": "pipeline_integrator"
+        },
+        {
+          "agent": "technical_artist",
+          "consumes": [
+            "art_direction_contract.json"
+          ],
+          "publishes": [
+            "asset_spec.json",
+            "shader_spec.json",
+            "lighting_spec.json",
+            "ui_spec.json",
+            "audio_spec.json"
+          ],
+          "producer": "technical_artist",
+          "recipient": "asset_validation_auditor",
+          "successor_selected_by": "pipeline_integrator"
+        },
+        {
+          "agent": "asset_validation_auditor",
+          "consumes": [
+            "art_direction_contract.json",
+            "asset_spec.json",
+            "shader_spec.json",
+            "lighting_spec.json",
+            "ui_spec.json",
+            "audio_spec.json"
+          ],
+          "publishes": [
+            "validation_report.json"
+          ],
+          "producer": "asset_validation_auditor",
+          "recipient": "pipeline_integrator",
+          "successor_selected_by": "pipeline_integrator"
+        },
+        {
+          "agent": "pipeline_integrator",
+          "consumes": [
+            "validation_report.json"
+          ],
+          "publishes": [
+            "handoff_gate.json"
+          ],
+          "producer": "pipeline_integrator",
+          "recipient": "terminal/shared_state",
+          "successor_selected_by": "none (terminal)"
+        }
+      ],
+      "orchestration_flow": "Sealed linear pipeline via StaticAgentRegistry: (1) art_director publishes art_direction_contract; (2) technical_artist consumes contract and publishes asset/shader/lighting/UI/audio specs, invoking llm_responder when callable and forwarding failed_tests/repair_instructions on repair cycles; (3) asset_validation_auditor independently reviews all artifacts against contracts and budgets, producing validation_report; (4) pipeline_integrator consumes validation_report, enforces Stage 4 scope (blocks gameplay/backend/QA), and publishes handoff_gate authorizing or rejecting handoff. MAX_CALLS_PER_AGENT=5 bounds each agent. Deterministic acceptance tests via execution_layer validate final output; test runner decides PASS/FAIL — repair until tests pass. All per-run state created inside run_pipeline; no mutable module/class state between calls.",
+      "file_scaffold_plan": {
+        "target_file": "generated_agents/game_dev_art_pipeline_nvidia/agent_team.py",
+        "file_type": "single self-contained Python file",
+        "contents": [
+          "def run_pipeline(payload: dict) -> dict: unified entry point",
+          "persona functions for art_director, technical_artist, asset_validation_auditor, pipeline_integrator",
+          "StaticAgentRegistry sealed team assembly",
+          "llm_responder invocation with failed_tests/repair_instructions forwarding",
+          "acceptance_test_spec embedded in prompts",
+          "no config.py, pipeline.py, agents/*.py, .html, or .json files"
+        ],
+        "forbidden_files": [
+          "config.py",
+          "pipeline.py",
+          "agents/*.py",
+          "*.html",
+          "*.json"
+        ],
+        "entry_point": "run_pipeline",
+        "main_delegation": "if main() included, it delegates to run_pipeline and returns its result"
+      },
+      "dynamic_agent_creation": false,
+      "environment_boundary": "Stage 4 — Art Direction & Asset Pipeline (Technical Artist scope): art_direction_contracts, shader_specs, lighting_specs, ui_ux_styling_specs, audio_atmosphere_specs, asset_validation_rules, performance_budgets, asset_pipeline_protocols. Out of scope: gameplay_loop_redesign, backend_state_schemas, edge_case_qa, core_mechanics_implementation."
+    },
+    "acceptance_test_spec": {
+      "cases": [
+        {
+          "case_id": "TC-001",
+          "requirement_id": "REQ-001",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "run_pipeline returns non-None dict and is deterministic across repeated calls without llm_responder",
+          "expected_outcome": "run_pipeline({'game_idea': 'greybox prototype'}) returns a non-None dict; repeated calls with identical input produce identical results; StaticAgentRegistry exists on module",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "run_pipeline returns deterministic dict",
+            "StaticAgentRegistry exists on module"
+          ],
+          "assertions": [
+            "r1 is not None",
+            "isinstance(r1, dict) and len(r1) > 0",
+            "r1 == r2",
+            "hasattr(module, 'StaticAgentRegistry')"
+          ]
+        },
+        {
+          "case_id": "TC-002",
+          "requirement_id": "REQ-002",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "llm_responder callable is forwarded and invoked inside personas",
+          "expected_outcome": "run_pipeline with llm_responder invokes it at least once and returns a dict",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {})",
+            "exec:p = {'game_idea': 'test', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder was invoked at least once",
+            "run_pipeline returns dict"
+          ],
+          "assertions": [
+            "isinstance(r, dict)",
+            "len(calls) >= 1"
+          ]
+        },
+        {
+          "case_id": "TC-003",
+          "requirement_id": "REQ-003",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "pipeline output contains schema-conformant artifacts: art_direction_contract, validation_report, handoff_gate",
+          "expected_outcome": "run_pipeline result includes art_direction_contract with required schema fields, validation_report with required fields, and handoff_gate with required fields",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "art_direction_contract conforms to schema",
+            "validation_report conforms to schema",
+            "handoff_gate conforms to schema"
+          ],
+          "assertions": [
+            "isinstance(r.get('art_direction_contract'), dict)",
+            "all(k in r['art_direction_contract'] for k in ['visual_language','color_palette','spatial_proportions','texel_density','shading_lighting_rules','figure_ground_contrast'])",
+            "isinstance(r.get('validation_report'), dict)",
+            "all(k in r['validation_report'] for k in ['artifact_id','contract_compliant','budget_compliant','scope_compliant','violations','approved'])",
+            "isinstance(r.get('handoff_gate'), dict)",
+            "all(k in r['handoff_gate'] for k in ['stage','scope_enforced','blocked_domains','handoff_authorized'])"
+          ]
+        },
+        {
+          "case_id": "TC-004",
+          "requirement_id": "REQ-004",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "pipeline is strictly Stage 4 scoped; on generation failure returns explicit 'generation_failed' field instead of template code",
+          "expected_outcome": "run_pipeline result does not contain gameplay/backend/qa_edge_cases keys; when generation fails, 'generation_failed' field is present",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "no out-of-scope gameplay/backend/qa keys in result",
+            "generation failure yields explicit generation_failed field"
+          ],
+          "assertions": [
+            "not any(k in r for k in ['gameplay','backend','qa_edge_cases'])",
+            "('generation_failed' not in r) or isinstance(r.get('generation_failed'), (bool, str))"
+          ]
+        },
+        {
+          "case_id": "TC-005",
+          "requirement_id": "REQ-005",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "StaticAgentRegistry is sealed (no dynamic agent creation) and MAX_CALLS_PER_AGENT=5 bound is respected",
+          "expected_outcome": "module exposes StaticAgentRegistry; no dynamic_agent_creation attribute set to True; pipeline result reflects sealed team assembly",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "StaticAgentRegistry exists and is sealed",
+            "no dynamic agent creation"
+          ],
+          "assertions": [
+            "hasattr(module, 'StaticAgentRegistry')",
+            "getattr(module, 'dynamic_agent_creation', False) is not True",
+            "isinstance(r, dict)"
+          ]
+        },
+        {
+          "case_id": "TC-006",
+          "requirement_id": "REQ-006",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "scenario": "deterministic acceptance: repeated run_pipeline calls with same payload and no llm_responder yield identical output",
+          "expected_outcome": "run_pipeline is deterministic; three consecutive calls produce equal dicts",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:a = run_pipeline(p)",
+            "exec:b = run_pipeline(p)",
+            "exec:c = run_pipeline(p)"
+          ],
+          "then": [
+            "all three runs identical"
+          ],
+          "assertions": [
+            "a == b == c",
+            "isinstance(a, dict) and len(a) > 0"
+          ]
+        }
+      ],
+      "total_cases": 6,
+      "spec_version": "1.0",
+      "target_module": "generated_agents/game_dev_art_pipeline_nvidia/agent_team.py"
+    },
+    "tdd_test_report": {
+      "verdict_source": "test_runner",
+      "status": "passed",
+      "passed": [
+        "TC-001",
+        "TC-002",
+        "TC-003",
+        "TC-004",
+        "TC-005",
+        "TC-006",
+        "tdd.contract.return_dict",
+        "tdd.contract.repeatability",
+        "tdd.contract.llm_responder_forwarded"
+      ],
+      "failed": [],
+      "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b",
+      "target_module": "G:\\My Drive\\Agent-Builder\\generated_agents\\game_dev_art_pipeline_nvidia\\agent_team.py",
+      "inputs_hash": "595d730a25b35726a8d96047cbc3eae38fcdc7d4e92af16b2f5ce81c09ee5092"
+    },
+    "generated_files": {
+      "summary": "Stage 4 Art Direction & Asset Pipeline module with StaticAgentRegistry, four sealed personas (art_director, technical_artist, asset_validation_auditor, pipeline_integrator), run_pipeline entry point, deterministic defaults, llm_responder forwarding, and acceptance spec summary.",
+      "files": [
+        "generated_agents/game_dev_art_pipeline_nvidia/agent_team.py"
+      ]
+    },
+    "qc_spec_audit": {
+      "verdict": "PASS",
+      "passed": true,
+      "responsible_agent": null,
+      "gaps": []
+    },
     "qc_gatekeeper_audit": {
       "passed": true,
       "dynamic_agent_creation_blocked": true,
@@ -30,11 +777,11 @@
   "hitl_approvals": {
     "post_research_agents": {
       "approved": true,
-      "notes": ""
+      "notes": "Auto-approved"
     },
     "pre_coding_loops": {
       "approved": true,
-      "notes": ""
+      "notes": "Auto-approved"
     }
   },
   "stages_executed": [
@@ -42,8 +789,8 @@
     "domain_architect",
     "ai_language_engineer",
     "ai_engineer",
-    "coding_agent",
     "qa_agent",
+    "coding_agent",
     "qc_spec_reviewer"
   ],
   "agent_call_counts": {
@@ -51,8 +798,8 @@
     "domain_architect": 1,
     "ai_language_engineer": 1,
     "ai_engineer": 1,
-    "coding_agent": 1,
     "qa_agent": 1,
+    "coding_agent": 3,
     "qc_spec_reviewer": 1
   },
   "last_memory": []

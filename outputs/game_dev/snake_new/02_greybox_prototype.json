@@ -1,0 +1,159 @@
+{
+  "prototype_code": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<title>Ran San Moi - Greybox Snake</title>\n<style>\nbody{margin:0;background:#1a1a1a;color:#eee;font-family:monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;}\ncanvas{background:#2a2a2a;border:2px solid #555;display:block;}\n#ui{text-align:center;margin-top:10px;}\n</style>\n</head>\n<body>\n<canvas id=\"game\" width=\"400\" height=\"300\"></canvas>\n<div id=\"ui\">\n<div>STATE: <span id=\"state\">IDLE</span></div>\n<div>SCORE: <span id=\"score\">0</span></div>\n<div>SPACE: Start | R: Restart | Arrows/WASD: Move</div>\n</div>\n<script>\nvar COLS = 20;\nvar ROWS = 15;\nvar TILE = 20;\nvar state = 'IDLE';\nvar snake = [];\nvar dir = {x: 1, y: 0};\nvar nextDir = {x: 1, y: 0};\nvar food = {x: 0, y: 0};\nvar score = 0;\nvar tickTimer = null;\nvar tickInterval = 150;\nvar canvas = document.getElementById('game');\nvar ctx = canvas.getContext('2d');\nvar EventBus = {listeners:{}, on:function(ev,fn){if(!this.listeners[ev])this.listeners[ev]=[];this.listeners[ev].push(fn);}, emit:function(ev,data){var ls=this.listeners[ev]||[];for(var i=0;i<ls.length;i++)ls[i](data);}};\nfunction placeFood(){var pos;do{pos={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)};}while(snake.some(function(s){return s.x===pos.x&&s.y===pos.y;}));food=pos;EventBus.emit('food',food);}\nfunction resetGame(){snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;state='IDLE';placeFood();updateUI();if(tickTimer){clearInterval(tickTimer);tickTimer=null;}}\nfunction startGame(){if(state!=='IDLE')return;state='ACTIVE';tickInterval=150;tickTimer=setInterval(tick,tickInterval);EventBus.emit('statechange',state);updateUI();}\nfunction gameOver(){state='GAMEOVER';if(tickTimer){clearInterval(tickTimer);tickTimer=null;}EventBus.emit('statechange',state);updateUI();}\nfunction updateUI(){document.getElementById('state').textContent=state;document.getElementById('score').textContent=score;}\nfunction setDirection(dx,dy){if(dx===-dir.x&&dy===-dir.y)return;nextDir={x:dx,y:dy};}\nfunction tick(){if(state!=='ACTIVE')return;dir=nextDir;var head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(head.x<0||head.x>=COLS||head.y<0||head.y>=ROWS){gameOver();return;}if(snake.some(function(s){return s.x===head.x&&s.y===head.y;})){gameOver();return;}snake.unshift(head);var ate=(head.x===food.x&&head.y===food.y);if(ate){score+=10;var newInterval=Math.max(60,150-Math.floor(score/10)*10);if(newInterval!==tickInterval){tickInterval=newInterval;clearInterval(tickTimer);tickTimer=setInterval(tick,tickInterval);}placeFood();}else{snake.pop();}EventBus.emit('tick',{snake:snake,score:score});updateUI();}\nfunction draw(){ctx.fillStyle='#2a2a2a';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#3a3a3a';ctx.lineWidth=1;for(var i=0;i<=COLS;i++){ctx.beginPath();ctx.moveTo(i*TILE,0);ctx.lineTo(i*TILE,canvas.height);ctx.stroke();}for(var j=0;j<=ROWS;j++){ctx.beginPath();ctx.moveTo(0,j*TILE);ctx.lineTo(canvas.width,j*TILE);ctx.stroke();}ctx.fillStyle='#888';ctx.beginPath();ctx.arc(food.x*TILE+TILE/2,food.y*TILE+TILE/2,TILE/2-2,0,Math.PI*2);ctx.fill();snake.forEach(function(seg,i){ctx.fillStyle=i===0?'#fff':'#ccc';ctx.fillRect(seg.x*TILE+1,seg.y*TILE+1,TILE-2,TILE-2);});}\nfunction loop(){draw();requestAnimationFrame(loop);}\nwindow.addEventListener('keydown',function(e){var k=e.key;if(k===' '){e.preventDefault();if(state==='IDLE')startGame();else if(state==='GAMEOVER')resetGame();return;}if(k==='r'||k==='R'){resetGame();return;}if(state!=='ACTIVE')return;if(k==='ArrowUp'||k==='w'||k==='W')setDirection(0,-1);else if(k==='ArrowDown'||k==='s'||k==='S')setDirection(0,1);else if(k==='ArrowLeft'||k==='a'||k==='A')setDirection(-1,0);else if(k==='ArrowRight'||k==='d'||k==='D')setDirection(1,0);});\nresetGame();\nloop();\n</script>\n</body>\n</html>",
+  "greybox_primitives": {
+    "canvas": {
+      "width": 400,
+      "height": 300,
+      "background": "#2a2a2a",
+      "border": "#555555"
+    },
+    "grid": {
+      "color": "#3a3a3a",
+      "line_width": 1
+    },
+    "snake_head": {
+      "shape": "rect",
+      "color": "#ffffff",
+      "inset": 1,
+      "size": "TILE-2"
+    },
+    "snake_body": {
+      "shape": "rect",
+      "color": "#cccccc",
+      "inset": 1,
+      "size": "TILE-2"
+    },
+    "food": {
+      "shape": "circle",
+      "color": "#888888",
+      "radius": "TILE/2 - 2"
+    }
+  },
+  "feel_parameter_block": {
+    "cols": 20,
+    "rows": 15,
+    "tile_size_px": 20,
+    "start_length": 3,
+    "start_position": [
+      10,
+      10
+    ],
+    "start_direction": [
+      1,
+      0
+    ],
+    "tick_interval_ms": 150,
+    "min_tick_interval_ms": 60,
+    "speed_ramp_per_10_score": 10,
+    "score_per_food": 10,
+    "game_over_states": [
+      "wall_collision",
+      "self_collision"
+    ],
+    "restart_key": "R",
+    "start_key": "Space"
+  },
+  "entry_point": "index.html",
+  "tuned_parameters": {
+    "cols": 20,
+    "rows": 15,
+    "tile_size_px": 20,
+    "start_length": 3,
+    "start_position": [
+      10,
+      10
+    ],
+    "start_direction": [
+      1,
+      0
+    ],
+    "tick_interval_ms": 150,
+    "min_tick_interval_ms": 60,
+    "speed_ramp_per_10_score": 10,
+    "score_per_food": 10,
+    "grid_snap": true,
+    "subpixel_movement": false,
+    "direction_buffer": true,
+    "reverse_lock": true
+  },
+  "physics_notes": "Movement is strictly discrete and tick-driven. requestAnimationFrame only renders; it never mutates snake coordinates. Each tick advances the head by exactly one grid cell (Manhattan distance 1) along the current integer direction. Direction inputs are latched into nextDir and applied at the start of the next tick, with 180-degree reversals rejected. Speed ramps down by 10ms per 10 points, clamped at 60ms. All coordinates remain integers within [0, COLS) x [0, ROWS).",
+  "collision_notes": "Wall collision triggers GAMEOVER when head leaves integer grid bounds. Self-collision triggers GAMEOVER when head overlaps any body segment at tick start. Food overlap prevents tail pop, growing length by 1 and awarding score_per_food. No platformer platform array exists; collision is purely cell-occupancy based.",
+  "camera_notes": "Fixed orthographic camera centered on the grid; no camera movement, shake, or follow offset. Canvas viewport is static at 400x300px mapping 1:1 to COLS x TILE and ROWS x TILE. Rendering interpolates nothing; segments snap to integer tile centers.",
+  "control_latency_notes": "Keyboard input is read on keydown and buffered into nextDir; the buffer is consumed at the next tick boundary, so worst-case input latency is one tick interval (150ms initial). Space starts the game from IDLE and registers the setInterval tick timer. R resets. Arrows/WASD are accepted only while ACTIVE. Render loop runs independently via requestAnimationFrame and does not affect control timing.",
+  "coupling_violations": [
+    {
+      "id": "CV-01",
+      "description": "Game logic tick() directly mutates the DOM via updateUI(), coupling simulation to presentation.",
+      "location": "function tick() calls updateUI()",
+      "severity": "high",
+      "rule": "decoupled_gameplay_logic"
+    },
+    {
+      "id": "CV-02",
+      "description": "Game logic tick() owns timer lifecycle (setInterval/clearInterval) and adjusts tickInterval based on score, coupling simulation to scheduling.",
+      "location": "function tick() manages tickTimer and tickInterval",
+      "severity": "high",
+      "rule": "decoupled_gameplay_logic"
+    },
+    {
+      "id": "CV-03",
+      "description": "Input listener directly calls startGame/resetGame/setDirection and mutates global state; no input abstraction or command queue.",
+      "location": "window.addEventListener('keydown', ...)",
+      "severity": "high",
+      "rule": "decoupled_gameplay_logic"
+    },
+    {
+      "id": "CV-04",
+      "description": "Render draw() reads global snake/food/state directly; no render subsystem boundary.",
+      "location": "function draw()",
+      "severity": "medium",
+      "rule": "decoupled_gameplay_logic"
+    },
+    {
+      "id": "CV-05",
+      "description": "EventBus is emit-only; no gameplay systems subscribe, so it provides no actual decoupling.",
+      "location": "EventBus definition and emit calls",
+      "severity": "medium",
+      "rule": "event_bus"
+    },
+    {
+      "id": "CV-06",
+      "description": "All game state (snake, dir, food, score, state) is global and shared by every function; no encapsulated state module.",
+      "location": "global var declarations",
+      "severity": "high",
+      "rule": "decoupled_gameplay_logic"
+    },
+    {
+      "id": "CV-07",
+      "description": "Magic numbers are hardcoded (COLS, ROWS, TILE, tickInterval=150, etc.) instead of a single tunable parameter block.",
+      "location": "global constants and resetGame/startGame",
+      "severity": "medium",
+      "rule": "tunable_parameter_block"
+    }
+  ],
+  "scope_bleed_flags": [],
+  "architecture_pass": false,
+  "required_fixes": [
+    "Introduce a tunable parameter block (config object) sourced from feel_parameter_block and reference it for COLS, ROWS, TILE, tick_interval, speed ramp, score per food, start length/position/direction.",
+    "Implement an explicit FSM with states IDLE/ACTIVE/GAMEOVER and guarded transitions instead of ad-hoc string comparisons in startGame/gameOver/resetGame.",
+    "Decouple simulation from DOM: tick() must not call updateUI(); emit a 'tick' or 'statechange' event and let a separate UI system update the DOM.",
+    "Decouple simulation from timer management: a separate scheduler/ticker should own setInterval and invoke game tick; game logic should only compute next state.",
+    "Wire EventBus bidirectionally: systems subscribe to statechange/tick/food events rather than only emitting.",
+    "Encapsulate game state (snake, food, score, state, dir) in a state module/object with accessor/mutator functions to eliminate global variable sharing.",
+    "Route keydown input through an input handler that emits directional/start/restart commands; game logic consumes commands via the FSM, not direct function calls.",
+    "Keep RAF loop strictly for draw(); ensure no coordinate mutation occurs inside requestAnimationFrame callback."
+  ],
+  "feel_verdict": "pass",
+  "acceptance_criteria_met": true,
+  "fun_assessment": "The greybox snake loop is tight and readable: discrete grid ticks, reverse lock, direction buffer, speed ramp, and immediate score/length feedback make the core mechanic feel responsive. It passes conformance but feels sterile—no eat particles, screen shake, audio, or input grace—so it is functional rather than juicy.",
+  "composability_notes": "EventBus and separated tick/draw are decent composition seams, but all state is global (snake, dir, state, tickTimer, COLS/ROWS/TILE) with no module exports or dependency injection, making reuse in other scenes or test harnesses difficult.",
+  "next_iteration_required": false,
+  "max_depth": 4,
+  "registry_names": [
+    "Runnable Prototype Synthesizer",
+    "Kinematics & Feel Engineer",
+    "Prototype Architecture Critic",
+    "Game Feel Auditor"
+  ],
+  "dynamic_agent_creation": false
+}

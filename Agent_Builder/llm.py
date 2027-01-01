@@ -200,10 +200,11 @@ def make_litellm_responder(
         }
         if max_tokens and max_tokens > 0:
             kwargs["max_tokens"] = int(max_tokens)
-        nemotron_coding = agent_name == "coding_agent" and model == _NEMOTRON_SUPER_VL
-        if nemotron_coding:
-            # NIM shares the completion budget between reasoning and the tool arguments.
-            # LiteLLM's nvidia_nim adapter accepts template settings via extra_body.
+        is_nemotron_super = model == _NEMOTRON_SUPER_VL
+        if is_nemotron_super:
+            # NIM shares the completion budget between reasoning (<think>) and tool arguments.
+            # Disable thinking across all pipeline agents on Nemotron Super so qa_agent,
+            # ai_engineer, and coding_agent never burn 8k+ tokens before emitting tool_calls.
             kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
             if max_tokens == DEFAULT_MAX_OUTPUT_TOKENS:
                 kwargs["max_tokens"] = 16384
@@ -249,16 +250,16 @@ def make_litellm_responder(
             finish_reason = getattr(choice0, "finish_reason", None)
             message = getattr(choice0, "message", None)
             tool_calls = getattr(message, "tool_calls", None)
-            if agent_name == "coding_agent":
+            if agent_name in ("coding_agent", "qa_agent"):
                 usage = getattr(response, "usage", None)
                 print(
-                    f"[coding_agent] {model} finish_reason={finish_reason!r} "
+                    f"[{agent_name}] {model} finish_reason={finish_reason!r} "
                     f"max_tokens={kwargs.get('max_tokens', 'default')} "
                     f"completion_tokens={getattr(usage, 'completion_tokens', None)} "
                     f"tool_calls={len(tool_calls or [])}",
                     flush=True,
                 )
-            if nemotron_coding and finish_reason == "length" and not tool_calls:
+            if is_nemotron_super and finish_reason == "length" and not tool_calls:
                 raise _CodingOutputLimit("Output token limit reached before a tool call (finish_reason='length')")
             if not tool_calls and not str(getattr(message, "content", None) or "").strip():
                 raise RuntimeError(f"Empty completion response (finish_reason={finish_reason!r})")
@@ -486,8 +487,8 @@ def make_fcc_litellm_responder(
                 if not is_retryable:
                     print(f"[{agent_name}] ERROR ({primary_model}): {short_err}", flush=True)
                     raise
-                # Spend one existing attempt on a full response before slow fallbacks.
-                if (agent_name == "coding_agent" and is_empty and attempt == 0
+                # Spend one existing attempt on a full non-streamed response before slow fallbacks.
+                if (is_empty and not output_limit and attempt == 0
                         and not _budget_exhausted(min_needed_s=20.0)):
                     retry_without_stream = True
                     print(f"[{agent_name}] {short_err}. Retrying {primary_model} without streaming.", flush=True)

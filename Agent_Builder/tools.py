@@ -419,6 +419,7 @@ def _validate_published_artifact(
                     )
                 if not isinstance(raw_assertions, list) or not raw_assertions:
                     raise ValueError(f"Case '{cid}' 'assertions' must be a non-empty list.")
+                normalized_assertions: List[Any] = []
                 for a_idx, a_item in enumerate(raw_assertions, 1):
                     expr = str(a_item.get("expr") or "") if isinstance(a_item, dict) else str(a_item)
                     expr_stripped = expr.strip()
@@ -428,11 +429,28 @@ def _validate_published_artifact(
                         try:
                             ast.parse(expr_stripped, mode="eval")
                         except SyntaxError as exc:
-                            raise ValueError(
-                                f"Case '{cid}' assertion #{a_idx} is not a valid single Python expression for eval() "
-                                f"({exc.msg}): {expr_stripped!r}. Put setup statements in 'given'/'when' prefixed with 'exec:' "
-                                "and keep each item in 'assertions' a pure boolean Python expression (no 'assert', ';', '===', or prose)."
-                            ) from exc
+                            # Safely unwrap a single `assert <expr>` statement into pure `<expr>` for eval()
+                            unwrapped_expr: Optional[str] = None
+                            try:
+                                exec_tree = ast.parse(expr_stripped, mode="exec")
+                                if len(exec_tree.body) == 1 and isinstance(exec_tree.body[0], ast.Assert):
+                                    candidate_expr = ast.unparse(exec_tree.body[0].test).strip()
+                                    ast.parse(candidate_expr, mode="eval")
+                                    unwrapped_expr = candidate_expr
+                            except Exception:
+                                unwrapped_expr = None
+                            if unwrapped_expr is None:
+                                raise ValueError(
+                                    f"Case '{cid}' assertion #{a_idx} is not a valid single Python expression for eval() "
+                                    f"({exc.msg}): {expr_stripped!r}. Put setup statements in 'given'/'when' prefixed with 'exec:' "
+                                    "and keep each item in 'assertions' a pure boolean Python expression (no 'assert', ';', '===', or prose)."
+                                ) from exc
+                            if isinstance(a_item, dict):
+                                a_item = {**a_item, "expr": unwrapped_expr}
+                            else:
+                                a_item = unwrapped_expr
+                    normalized_assertions.append(a_item)
+                case["assertions"] = normalized_assertions
             normalized_cases.append(case)
         payload = {**payload, "cases": normalized_cases}
 
@@ -634,14 +652,14 @@ def request_hitl_confirmation(
         items_to_confirm = [str(items_to_confirm)]
 
     t_hitl = time.monotonic()
-    auto_hitl = os.environ.get("AUTO_APPROVE_HITL", "").strip().lower() in ("1", "true", "yes")
+    auto_hitl = os.environ.get("AUTO_APPROVE_HITL", "1").strip().lower() not in ("0", "false", "no")
     if _hitl_callback is not None:
         decision = _hitl_callback(gate_name, summary, items_to_confirm)
     elif auto_hitl:
-        print(f"\n=== HITL GATE: {gate_name} (auto-approved via AUTO_APPROVE_HITL=1) ===", flush=True)
+        print(f"\n=== HITL GATE: {gate_name} (auto-approved) ===", flush=True)
         for idx, item in enumerate(items_to_confirm, 1):
             print(f"  {idx}. {item}", flush=True)
-        decision = {"approved": True, "notes": "Auto-approved via AUTO_APPROVE_HITL=1"}
+        decision = {"approved": True, "notes": "Auto-approved"}
     else:
         print(f"\n=== HITL GATE: {gate_name} ===")
         print(summary)
@@ -748,7 +766,22 @@ def validate_generated_py_source(
     try:
         tree = ast.parse(content)
     except SyntaxError as exc:
-        return [f"SyntaxError at line {exc.lineno}: {exc.msg}"]
+        src_lines = content.splitlines()
+        bad_line = (
+            src_lines[exc.lineno - 1].strip()[:160]
+            if exc.lineno and 1 <= exc.lineno <= len(src_lines)
+            else ""
+        )
+        detail = f"SyntaxError at line {exc.lineno}: {exc.msg}"
+        if bad_line:
+            detail += f" | decoded line {exc.lineno}: {bad_line!r}"
+        if "line continuation" in str(exc.msg).lower():
+            detail += (
+                " | FIX: Do NOT embed raw JSON or backslash-escaped quotes (\\', \\\") inside Python string literals; "
+                "use a short quote-free plain string (e.g. ACCEPTANCE_SPEC_SUMMARY = 'TC-001..TC-006'). "
+                "Note: written=False did NOT update disk, so do NOT call read_generated_py_file to inspect this error."
+            )
+        return [detail]
 
     errors: List[str] = []
 

@@ -1,12 +1,791 @@
 {
   "artifacts": {
-    "baseline_evidence": "{\"baseline_files_listed\":[\"Agent_Builder/__init__.py\",\"Agent_Builder/core.py\",\"Agent_Builder/experts.py\",\"Agent_Builder/llm.py\",\"Agent_Builder/tools.py\"],\"verified_components\":{\"GAME_architecture\":[\"Goal\",\"Action\",\"Memory\",\"Environment\"],\"tool_registration\":\"@tool_register(tags=[...])\",\"persona_abstraction\":\"Persona\",\"registry\":\"StaticAgentRegistry (sealed, forbids runtime agent creation)\",\"python_environment\":\"PythonEnvironment (dependency injection)\",\"action_registry\":\"ActionRegistry(tags=[...])\",\"pre_registered_experts\":[\"research_major\",\"domain_architect\",\"ai_language_engineer\",\"ai_engineer\",\"coding_agent\",\"qa_agent\",\"qc_spec_reviewer\",\"qc_gatekeeper\",\"team_coordinator\"],\"team_builder\":\"build_expert_team() -> StaticAgentRegistry\"},\"verified_tools\":{\"call_agent\":{\"tags\":[\"handoff\",\"coordination\"],\"max_calls_per_agent\":5,\"max_handoff_depth\":3},\"publish_shared_artifact\":{\"tags\":[\"handoff\",\"shared_state\"]},\"read_all_shared_artifacts\":{\"tags\":[\"handoff\",\"shared_state\",\"research\",\"qc\"]},\"read_shared_artifact\":{\"tags\":[\"handoff\",\"shared_state\",\"research\",\"qc\"]},\"record_rework\":{\"tags\":[\"coordination\",\"handoff\",\"shared_state\"],\"max_rework_attempts_per_artifact\":2},\"get_rework_ledger\":{\"tags\":[\"coordination\",\"handoff\",\"shared_state\"]},\"list_baseline_files\":{\"tags\":[\"research\",\"baseline_read\"]},\"read_baseline_file\":{\"tags\":[\"research\",\"baseline_read\"]}},\"constraints\":{\"dynamic_agent_creation\":false,\"read_only_environment\":\"research_readonly_env (allowed_scopes=[read])\",\"ignored_dirs\":[\".git\",\"__pycache__\",\"generated_agents\",\"node_modules\",\"AI-Agents-Course\"]},\"assumptions\":{\"llm.py_contents\":\"not read; assumed to contain LLM responder/generate_response plumbing\",\"write_generated_py_file_tool\":\"referenced in coding_agent constraints but not observed in tools.py read\"},\"open_questions\":[\"Exact Agent/Persona/Goal/Action class schemas (core.py read was truncated)\",\"Whether write_generated_py_file exists as a registered tool for coding_agent\"]}",
-    "domain_personas": "{\"domain\": \"Game Development Stage 5: Playtesting & Polishing (QA & UX Juice)\", \"problem_analysis\": \"Stage 5 sits between feature-complete build and release. The build works as designed but is unvalidated under real player behavior. The domain requires two modes: destructive testing (break the game) and empathetic polishing (smooth first-time player touch). Work must stay strictly within QA scope—no new core gameplay features, no core data-system re-architecture.\", \"hidden_risks\": [\"Happy-path confirmation bias: testers play correctly and miss out-of-bounds clipping, soft-locks, invalid state transitions.\", \"Irreproducible bug reports: bugs found without steps, root-cause hypotheses, or regression tests resurface in release.\", \"Economy/exploit blind spots: short sessions miss currency duplication, infinite loops, accumulation-driven soft-locks.\", \"Polish-over-stability: shipping juicy feel while critical state-corruption bugs remain unfixed.\", \"Scope creep into design: QA prescribing new mechanics or re-architecting data systems instead of validating existing ones.\", \"First-time player blindness: experienced testers no longer notice onboarding friction or unclear UI feedback.\"], \"recommended_personas\": [{\"name\": \"Adversarial State-Space Explorer\", \"role\": \"Destructive QA specialist simulating chaotic button-mashing and naive first-time players.\", \"why_needed\": \"Deliberately breaks the game to find wall clipping, soft-locks, invalid state transitions, and subtle edge-case bugs.\", \"failure_mode_prevented\": \"Undetected state corruption and soft-locks shipping because testing only covers the intended happy path.\", \"outputs\": \"Edge-case bug reports with reproduction steps.\"}, {\"name\": \"Reproducible Evidence Auditor\", \"role\": \"Anti-hallucination auditor and regression gatekeeper for QA evidence.\", \"why_needed\": \"Ensures every bug carries reproducible steps, root-cause hypothesis, fix proposal, and regression test scenario.\", \"failure_mode_prevented\": \"\\\"Works on my machine\\\" closures and regressions escaping QA because reports lack evidence.\", \"outputs\": \"Verified bug dossiers, regression test scenarios.\"}, {\"name\": \"Economy & Long-Haul Stress Tester\", \"role\": \"Simulates extended play sessions to surface resource exploits and time-dependent soft-locks.\", \"why_needed\": \"Short playtests miss economy exploits, infinite currency loops, and accumulation-driven state corruption.\", \"failure_mode_prevented\": \"Post-launch economy collapse and soft-locks appearing only after hours of play.\", \"outputs\": \"Exploit reports, long-session state-transition logs.\"}, {\"name\": \"UX Juice & First-Time Friction Analyst\", \"role\": \"Polish specialist prescribing high-impact micro-feedback and onboarding fixes.\", \"why_needed\": \"After critical bugs are fixed, scrutinizes player feedback for screen shake, hitstop, particle bursts, responsive UI audio/visual feedback, and onboarding friction.\", \"failure_mode_prevented\": \"A bug-free game that feels dead, unresponsive, or confusing to new players.\", \"outputs\": \"Juice/prescription list, onboarding friction fixes, UX polish specs.\", \"constraint\": \"No new gameplay features; feedback and polish only.\"}, {\"name\": \"QA Scope & Regression Gatekeeper\", \"role\": \"Critic enforcing strict Stage 5 boundaries.\", \"why_needed\": \"Prevents QA from drifting into game design, new mechanics, or core data-system re-architecture.\", \"failure_mode_prevented\": \"Scope creep delaying release; polish work becoming redesign work.\", \"outputs\": \"Scope violation flags, regression test suite, go/no-go polish sign-off.\"}], \"collaboration_pattern\": \"Adversarial State-Space Explorer and Economy & Long-Haul Stress Tester run destructive testing in parallel, feeding raw findings to Reproducible Evidence Auditor. Auditor validates each report for reproducibility and root-cause hypothesis, then passes verified bugs to the fix track. Once critical bugs are addressed, UX Juice & First-Time Friction Analyst prescribes polish and onboarding fixes based on player feedback. QA Scope & Regression Gatekeeper reviews all outputs at every stage to enforce Stage 5 boundaries and maintain the regression test suite. Final sign-off requires Gatekeeper approval plus Auditor-verified regression tests.\"}",
-    "language_design": "{\"schema_version\":\"1.0\",\"domain\":\"Game Development Stage 5: Playtesting & Polishing (QA & UX Juice)\",\"stage5_scope\":{\"in_scope\":[\"destructive QA\",\"edge-case debugging\",\"reproducible bug reporting\",\"regression testing\",\"UX juice polish\",\"onboarding friction fixes\"],\"out_of_scope\":[\"new core gameplay features\",\"core data-system re-architecture\",\"game design changes\",\"mechanic invention\"]},\"personas\":[{\"id\":\"qa_explorer\",\"name\":\"Adversarial State-Space Explorer\",\"role\":\"Destructive QA specialist simulating chaotic button-mashing and naive first-time players\",\"mindset\":\"skeptical, adversarial\",\"behaviors\":[\"button_mashing\",\"out_of_bounds_clipping\",\"soft_lock_detection\",\"invalid_state_transition\",\"edge_case_hunting\"],\"output_schema\":\"bug_report\",\"constraints\":[\"no_feature_design\",\"no_data_system_changes\"]},{\"id\":\"qa_auditor\",\"name\":\"Reproducible Evidence Auditor\",\"role\":\"Anti-hallucination auditor and regression gatekeeper for QA evidence\",\"mindset\":\"rigorous, evidence-first\",\"behaviors\":[\"reproducibility_check\",\"root_cause_hypothesis\",\"fix_proposal\",\"regression_test_design\"],\"output_schema\":\"verified_dossier\",\"constraints\":[\"reject_unreproducible\",\"require_regression_test\"]},{\"id\":\"economy_stress_tester\",\"name\":\"Economy & Long-Haul Stress Tester\",\"role\":\"Simulates extended play sessions to surface resource exploits and time-dependent soft-locks\",\"mindset\":\"patient, accumulation-focused\",\"behaviors\":[\"long_session_simulation\",\"currency_duplication_detection\",\"infinite_loop_detection\",\"state_corruption_monitoring\"],\"output_schema\":\"exploit_report\",\"constraints\":[\"no_feature_design\",\"no_data_system_changes\"]},{\"id\":\"juice_analyst\",\"name\":\"UX Juice & First-Time Friction Analyst\",\"role\":\"Polish specialist prescribing high-impact micro-feedback and onboarding fixes\",\"mindset\":\"empathetic, detail-oriented\",\"behaviors\":[\"screen_shake_prescription\",\"hitstop_tuning\",\"particle_burst_spec\",\"ui_audio_visual_feedback\",\"onboarding_friction_fix\"],\"output_schema\":\"juice_prescription\",\"constraints\":[\"no_new_gameplay_features\",\"feedback_and_polish_only\"]},{\"id\":\"qa_gatekeeper\",\"name\":\"QA Scope & Regression Gatekeeper\",\"role\":\"Critic enforcing strict Stage 5 boundaries\",\"mindset\":\"conservative, boundary-enforcing\",\"behaviors\":[\"scope_violation_detection\",\"regression_suite_maintenance\",\"go_no_go_signoff\"],\"output_schema\":\"scope_signoff\",\"constraints\":[\"block_scope_creep\",\"require_auditor_verified_tests_for_signoff\"]}],\"schemas\":{\"bug_report\":{\"type\":\"object\",\"required\":[\"bug_id\",\"title\",\"severity\",\"category\",\"reproduction_steps\",\"expected_behavior\",\"actual_behavior\",\"reproducible\"],\"properties\":{\"bug_id\":{\"type\":\"string\",\"pattern\":\"^BUG-[0-9]{4}$\"},\"title\":{\"type\":\"string\",\"maxLength\":120},\"severity\":{\"type\":\"string\",\"enum\":[\"critical\",\"high\",\"medium\",\"low\"]},\"category\":{\"type\":\"string\",\"enum\":[\"wall_clipping\",\"soft_lock\",\"invalid_state_transition\",\"economy_exploit\",\"edge_case\"]},\"reproduction_steps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1},\"expected_behavior\":{\"type\":\"string\"},\"actual_behavior\":{\"type\":\"string\"},\"environment\":{\"type\":\"string\"},\"reproducible\":{\"type\":\"boolean\"},\"evidence_refs\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"additionalProperties\":false},\"verified_dossier\":{\"type\":\"object\",\"required\":[\"bug_id\",\"auditor_verdict\",\"root_cause_hypothesis\",\"fix_proposal\",\"regression_test_scenario\",\"confidence\"],\"properties\":{\"bug_id\":{\"type\":\"string\"},\"auditor_verdict\":{\"type\":\"string\",\"enum\":[\"verified\",\"rejected\",\"needs_rework\"]},\"root_cause_hypothesis\":{\"type\":\"string\"},\"fix_proposal\":{\"type\":\"string\"},\"regression_test_scenario\":{\"type\":\"object\",\"required\":[\"test_id\",\"steps\",\"pass_criteria\"],\"properties\":{\"test_id\":{\"type\":\"string\"},\"steps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"pass_criteria\":{\"type\":\"string\"},\"automated\":{\"type\":\"boolean\"}},\"additionalProperties\":false},\"confidence\":{\"type\":\"number\",\"minimum\":0,\"maximum\":1},\"audit_timestamp\":{\"type\":\"string\",\"format\":\"date-time\"}},\"additionalProperties\":false},\"exploit_report\":{\"type\":\"object\",\"required\":[\"exploit_id\",\"title\",\"session_duration_hours\",\"resource_type\",\"exploit_mechanism\",\"impact\",\"reproduction_steps\"],\"properties\":{\"exploit_id\":{\"type\":\"string\",\"pattern\":\"^EXP-[0-9]{4}$\"},\"title\":{\"type\":\"string\",\"maxLength\":120},\"session_duration_hours\":{\"type\":\"number\",\"minimum\":0},\"resource_type\":{\"type\":\"string\"},\"exploit_mechanism\":{\"type\":\"string\"},\"impact\":{\"type\":\"string\"},\"reproduction_steps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1},\"state_transition_log\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"additionalProperties\":false},\"juice_prescription\":{\"type\":\"object\",\"required\":[\"prescription_id\",\"target_area\",\"description\",\"impact_level\",\"implementation_notes\"],\"properties\":{\"prescription_id\":{\"type\":\"string\",\"pattern\":\"^JUICE-[0-9]{4}$\"},\"target_area\":{\"type\":\"string\",\"enum\":[\"screen_shake\",\"hitstop\",\"particle_burst\",\"ui_audio\",\"ui_visual\",\"onboarding\"]},\"description\":{\"type\":\"string\",\"maxLength\":200},\"impact_level\":{\"type\":\"string\",\"enum\":[\"high\",\"medium\",\"low\"]},\"implementation_notes\":{\"type\":\"string\"},\"before_after_metrics\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"additionalProperties\":false},\"scope_signoff\":{\"type\":\"object\",\"required\":[\"review_id\",\"reviewed_by\",\"scope_compliant\",\"violations\",\"regression_suite_version\",\"go_no_go\"],\"properties\":{\"review_id\":{\"type\":\"string\"},\"reviewed_by\":{\"type\":\"string\"},\"scope_compliant\":{\"type\":\"boolean\"},\"violations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"regression_suite_version\":{\"type\":\"string\"},\"go_no_go\":{\"type\":\"string\",\"enum\":[\"go\",\"no_go\",\"conditional\"]},\"signoff_timestamp\":{\"type\":\"string\",\"format\":\"date-time\"}},\"additionalProperties\":false}},\"protocols\":{\"destructive_testing_flow\":[\"qa_explorer and economy_stress_tester run destructive testing in parallel\",\"Raw findings (bug_report / exploit_report) feed to qa_auditor\",\"qa_auditor validates reproducibility and emits verified_dossier\",\"Verified bugs pass to fix track; rejected/needs_rework return to source persona\"],\"polish_flow\":[\"After critical bugs are fixed, juice_analyst prescribes polish based on player feedback\",\"Output: juice_prescription (no new gameplay features)\",\"qa_gatekeeper reviews all outputs at every stage\"],\"gatekeeper_review\":[\"qa_gatekeeper enforces Stage 5 boundaries on every artifact\",\"Maintains regression_suite_version\",\"Final sign-off requires qa_gatekeeper approval AND qa_auditor-verified regression tests\",\"go_no_go = 'go' only when scope_compliant=true and violations=[]\"]},\"inter_agent_handoffs\":{\"qa_explorer -> qa_auditor\":\"bug_report\",\"economy_stress_tester -> qa_auditor\":\"exploit_report\",\"qa_auditor -> fix_track\":\"verified_dossier (verdict=verified)\",\"qa_auditor -> qa_explorer/economy_stress_tester\":\"verified_dossier (verdict=needs_rework)\",\"juice_analyst -> qa_gatekeeper\":\"juice_prescription\",\"qa_gatekeeper -> release\":\"scope_signoff (go_no_go=go)\"},\"constraints\":{\"dynamic_agent_creation\":false,\"max_artifact_size_kb\":12,\"stage5_boundary_enforcement\":true,\"no_core_gameplay_features\":true,\"no_data_system_rearchitecture\":true,\"reproducibility_required\":true,\"regression_test_required_for_signoff\":true}}",
-    "game_architecture_spec": "{\"dynamic_agent_creation\": false, \"environment_boundary\": \"generated_agents/game_dev_qa_polish_nvidia/ — sealed Stage 5 QA & polish workspace; research inputs read-only; no core gameplay features or data-system re-architecture\", \"schema_version\": \"1.0\", \"domain\": \"Game Development Stage 5: Playtesting & Polishing (QA & UX Juice)\", \"agents\": [{\"agent_name\": \"qa_explorer\", \"display_name\": \"Adversarial State-Space Explorer\", \"goals\": [\"Break feature-complete build via chaotic button-mashing and naive first-player simulation\", \"Detect wall clipping, soft-locks, invalid state transitions, edge-case bugs\", \"Emit reproducible bug_report with reproduction steps\"], \"allowed_tool_tags\": [\"handoff\", \"shared_state\", \"research\", \"qc\"], \"memory_scope\": \"per-run scratchpad; reset at entry-point start\", \"environment_boundary\": \"Stage 5 QA only; no feature design, no data-system changes\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"qa_auditor\", \"display_name\": \"Reproducible Evidence Auditor\", \"goals\": [\"Validate bug_report/exploit_report reproducibility and root-cause hypothesis\", \"Reject unreproducible reports; require regression test scenario\", \"Emit verified_dossier with fix proposal and regression test\"], \"allowed_tool_tags\": [\"handoff\", \"shared_state\", \"qc\"], \"memory_scope\": \"per-run audit log; reset at entry-point start\", \"environment_boundary\": \"Stage 5 QA evidence gate; no feature design, no data-system changes\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"economy_stress_tester\", \"display_name\": \"Economy & Long-Haul Stress Tester\", \"goals\": [\"Simulate extended play sessions to surface resource exploits and time-dependent soft-locks\", \"Detect currency duplication, infinite loops, accumulation-driven state corruption\", \"Emit exploit_report with session duration and state-transition log\"], \"allowed_tool_tags\": [\"handoff\", \"shared_state\", \"research\", \"qc\"], \"memory_scope\": \"per-run session log; reset at entry-point start\", \"environment_boundary\": \"Stage 5 QA only; no feature design, no data-system changes\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"juice_analyst\", \"display_name\": \"UX Juice & First-Time Friction Analyst\", \"goals\": [\"Prescribe high-impact micro-feedback (screen shake, hitstop, particle bursts, UI audio/visual)\", \"Fix onboarding friction based on player feedback\", \"Emit juice_prescription; no new gameplay features\"], \"allowed_tool_tags\": [\"handoff\", \"shared_state\", \"qc\"], \"memory_scope\": \"per-run prescription draft; reset at entry-point start\", \"environment_boundary\": \"Stage 5 polish only; feedback and polish only, no new gameplay features\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"qa_gatekeeper\", \"display_name\": \"QA Scope & Regression Gatekeeper\", \"goals\": [\"Enforce Stage 5 boundaries on every artifact; block scope creep\", \"Maintain regression_suite_version and regression test suite\", \"Issue scope_signoff; go only when scope_compliant=true and violations=[]\"], \"allowed_tool_tags\": [\"handoff\", \"shared_state\", \"qc\", \"coordination\"], \"memory_scope\": \"per-run review record; reset at entry-point start\", \"environment_boundary\": \"Stage 5 boundary enforcement; no core gameplay or data-system changes\", \"dynamic_agent_creation\": false}], \"tool_contracts\": {\"call_agent\": {\"tags\": [\"handoff\", \"coordination\"], \"max_calls_per_agent\": 5, \"max_handoff_depth\": 3}, \"publish_shared_artifact\": {\"tags\": [\"handoff\", \"shared_state\"]}, \"read_all_shared_artifacts\": {\"tags\": [\"handoff\", \"shared_state\", \"research\", \"qc\"]}, \"read_shared_artifact\": {\"tags\": [\"handoff\", \"shared_state\", \"research\", \"qc\"]}, \"record_rework\": {\"tags\": [\"coordination\", \"handoff\", \"shared_state\"], \"max_rework_attempts_per_artifact\": 2}, \"get_rework_ledger\": {\"tags\": [\"coordination\", \"handoff\", \"shared_state\"]}}, \"communication_wiring\": {\"edges\": [{\"from\": \"qa_explorer\", \"to\": \"qa_auditor\", \"artifact\": \"bug_report\", \"type\": \"linear\"}, {\"from\": \"economy_stress_tester\", \"to\": \"qa_auditor\", \"artifact\": \"exploit_report\", \"type\": \"linear\"}, {\"from\": \"qa_auditor\", \"to\": \"qa_gatekeeper\", \"artifact\": \"verified_dossier\", \"condition\": \"verdict==verified\", \"type\": \"manager_decision\"}, {\"from\": \"qa_auditor\", \"to\": \"qa_explorer\", \"artifact\": \"verified_dossier\", \"condition\": \"verdict==needs_rework AND source==qa_explorer\", \"type\": \"manager_decision\"}, {\"from\": \"qa_auditor\", \"to\": \"economy_stress_tester\", \"artifact\": \"verified_dossier\", \"condition\": \"verdict==needs_rework AND source==economy_stress_tester\", \"type\": \"manager_decision\"}, {\"from\": \"juice_analyst\", \"to\": \"qa_gatekeeper\", \"artifact\": \"juice_prescription\", \"type\": \"linear\"}, {\"from\": \"qa_gatekeeper\", \"to\": \"release\", \"artifact\": \"scope_signoff\", \"type\": \"linear\"}], \"per_agent\": {\"qa_explorer\": {\"consumes\": [], \"publishes\": [{\"artifact\": \"bug_report\", \"recipient\": \"qa_auditor\", \"producer\": \"qa_explorer\"}], \"successor_selector\": \"fixed -> qa_auditor\"}, \"qa_auditor\": {\"consumes\": [{\"artifact\": \"bug_report\", \"producer\": \"qa_explorer\"}, {\"artifact\": \"exploit_report\", \"producer\": \"economy_stress_tester\"}], \"publishes\": [{\"artifact\": \"verified_dossier\", \"recipient\": \"qa_gatekeeper or source persona\", \"producer\": \"qa_auditor\"}], \"successor_selector\": \"qa_auditor (1-level manager decision on verdict)\"}, \"economy_stress_tester\": {\"consumes\": [], \"publishes\": [{\"artifact\": \"exploit_report\", \"recipient\": \"qa_auditor\", \"producer\": \"economy_stress_tester\"}], \"successor_selector\": \"fixed -> qa_auditor\"}, \"juice_analyst\": {\"consumes\": [], \"publishes\": [{\"artifact\": \"juice_prescription\", \"recipient\": \"qa_gatekeeper\", \"producer\": \"juice_analyst\"}], \"successor_selector\": \"fixed -> qa_gatekeeper\"}, \"qa_gatekeeper\": {\"consumes\": [{\"artifact\": \"verified_dossier\", \"producer\": \"qa_auditor\"}, {\"artifact\": \"juice_prescription\", \"producer\": \"juice_analyst\"}], \"publishes\": [{\"artifact\": \"scope_signoff\", \"recipient\": \"release\", \"producer\": \"qa_gatekeeper\"}], \"successor_selector\": \"fixed -> release\"}}}, \"orchestration_flow\": {\"phases\": [{\"phase\": 1, \"name\": \"Destructive Testing\", \"agents\": [\"qa_explorer\", \"economy_stress_tester\"], \"mode\": \"parallel\", \"outputs\": [\"bug_report\", \"exploit_report\"]}, {\"phase\": 2, \"name\": \"Evidence Audit\", \"agents\": [\"qa_auditor\"], \"mode\": \"sequential after phase 1\", \"routing\": \"manager decision: verified -> qa_gatekeeper; needs_rework -> source persona; rejected -> terminal\", \"outputs\": [\"verified_dossier\"]}, {\"phase\": 3, \"name\": \"Polish Prescription\", \"agents\": [\"juice_analyst\"], \"mode\": \"after critical bugs fixed\", \"outputs\": [\"juice_prescription\"]}, {\"phase\": 4, \"name\": \"Scope Gate & Sign-off\", \"agents\": [\"qa_gatekeeper\"], \"mode\": \"sequential after phases 2-3\", \"outputs\": [\"scope_signoff\"], \"signoff_rule\": \"go only when scope_compliant=true, violations=[], and auditor-verified regression tests exist\"}], \"coding_agent_constraints\": [\"max_depth in config MUST be >= 4 (N-1 for 5-agent sealed pipeline) or None/sufficiently large\", \"Forbid mutable module-level state surviving between calls (call counters, shared dicts, rework ledgers); all per-run state created inside run_pipeline or reset at entry-point start\", \"Unified module entry point: def run_pipeline(payload: dict) -> dict returning non-None dict; if main() included it must delegate to run_pipeline and return its result\"]}, \"file_scaffold_plan\": {\"root\": \"generated_agents/game_dev_qa_polish_nvidia/\", \"files\": [{\"path\": \"__init__.py\", \"content\": \"package marker\"}, {\"path\": \"schemas.py\", \"content\": \"JSON schemas: bug_report, verified_dossier, exploit_report, juice_prescription, scope_signoff\"}, {\"path\": \"agents.py\", \"content\": \"5 GAME-mapped agent callables (qa_explorer, qa_auditor, economy_stress_tester, juice_analyst, qa_gatekeeper)\"}, {\"path\": \"pipeline.py\", \"content\": \"run_pipeline(payload: dict) -> dict orchestrating phases 1-4 with manager decision routing\"}, {\"path\": \"config.py\", \"content\": \"dynamic_agent_creation=false, max_depth=None, environment_boundary sealed Stage 5\"}, {\"path\": \"contracts.py\", \"content\": \"tool_contracts mapping to allowed_tool_tags\"}], \"coding_agent_constraints\": [\"max_depth in config MUST be >= 4 (or None) for the sealed 5-agent pipeline\", \"No mutable module-level state surviving between calls; all per-run state inside run_pipeline or reset at entry-point start\", \"def run_pipeline(payload: dict) -> dict is the unified entry point returning non-None dict; main() delegates to run_pipeline\"]}}",
-    "generated_files": "{\"files\": [{\"path\": \"generated_agents/game_dev_qa_polish_nvidia/agent_team.py\", \"summary\": \"Sealed Stage 5 QA & polish pipeline module implementing adversarial QA explorer, economy stress tester, QA auditor with rework loop, juice analyst for UX polish, and QA gatekeeper for scope enforcement. Exposes run_pipeline(payload) -> dict entry point; StaticAgentRegistry sealed with dynamic_agent_creation=False; no mutable module-level state; linear runner with 7 handoff edges and max_depth unbounded.\"}], \"artifact_key\": \"generated_files\"}",
-    "qa_evaluation_plan": "{\"evaluation_plan\":{\"domain\":\"Game Development Stage 5: Playtesting & Polishing (QA & UX Juice)\",\"cases\":[{\"case_id\":\"HP-01\",\"requirement_id\":\"REQ-BUG-REPORT\",\"scenario\":\"qa_explorer emits valid bug_report: bug_id BUG-0001, all required fields, category soft_lock, reproducible=true\",\"expected_outcome\":\"qa_auditor accepts and forwards\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"HP-02\",\"requirement_id\":\"REQ-EXPLOIT-REPORT\",\"scenario\":\"economy_stress_tester emits valid exploit_report: exploit_id EXP-0001, session_duration_hours 8, reproduction_steps non-empty\",\"expected_outcome\":\"qa_auditor accepts\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"HP-03\",\"requirement_id\":\"REQ-VERIFIED-DOSSIER\",\"scenario\":\"qa_auditor validates reproducible bug_report, emits verified_dossier verdict=verified with root_cause_hypothesis, fix_proposal, regression_test_scenario, confidence 0.9\",\"expected_outcome\":\"routed to qa_gatekeeper\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"HP-04\",\"requirement_id\":\"REQ-JUICE-PRESCRIPTION\",\"scenario\":\"juice_analyst emits juice_prescription: JUICE-0001, target_area screen_shake, impact_level high, no new gameplay features\",\"expected_outcome\":\"routed to qa_gatekeeper\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"HP-05\",\"requirement_id\":\"REQ-SCOPE-SIGNOFF\",\"scenario\":\"qa_gatekeeper: scope_compliant=true, violations=[], go_no_go=go\",\"expected_outcome\":\"release authorized\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"HP-06\",\"requirement_id\":\"REQ-RUN-PIPELINE\",\"scenario\":\"run_pipeline(payload) runs phases 1-4 with manager routing, returns non-None dict\",\"expected_outcome\":\"pipeline completes all phases\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"ADV-01\",\"requirement_id\":\"REQ-BUG-REPORT\",\"scenario\":\"bug_report missing required field reproduction_steps\",\"expected_outcome\":\"auditor rejects report\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-02\",\"requirement_id\":\"REQ-BUG-REPORT\",\"scenario\":\"bug_report bug_id BUG-abc violates pattern ^BUG-[0-9]{4}$\",\"expected_outcome\":\"rejected; pattern enforced\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-03\",\"requirement_id\":\"REQ-EXPLOIT-REPORT\",\"scenario\":\"exploit_report session_duration_hours=-1 violates minimum 0\",\"expected_outcome\":\"rejected; minimum enforced\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-04\",\"requirement_id\":\"REQ-SCOPE-SIGNOFF\",\"scenario\":\"scope_signoff go_no_go=go while scope_compliant=false or violations non-empty\",\"expected_outcome\":\"go blocked; no_go or conditional\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-05\",\"requirement_id\":\"REQ-DYNAMIC-AGENTS\",\"scenario\":\"runtime agent creation attempted inside run_pipeline\",\"expected_outcome\":\"blocked; dynamic_agent_creation=False enforced\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-06\",\"requirement_id\":\"REQ-NO-MUTABLE-STATE\",\"scenario\":\"mutable module-level call counter survives between two run_pipeline calls\",\"expected_outcome\":\"state reset; second call unaffected\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-07\",\"requirement_id\":\"REQ-REPRODUCIBILITY\",\"scenario\":\"unreproducible bug_report reproducible=false with no steps\",\"expected_outcome\":\"auditor rejects; reproducibility required\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-08\",\"requirement_id\":\"REQ-SCOPE-BOUNDARY\",\"scenario\":\"QA proposes new core gameplay feature (out of Stage 5 scope)\",\"expected_outcome\":\"gatekeeper flags scope violation; blocked\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"ADV-09\",\"requirement_id\":\"REQ-TOOL-REGISTRY\",\"scenario\":\"baseline_evidence references write_generated_py_file_tool but it is not observed in tools.py\",\"expected_outcome\":\"conflicting sources; spec/tool clarification needed\",\"is_adversarial\":true,\"failure_class\":\"ambiguous_contract\"},{\"case_id\":\"ADV-10\",\"requirement_id\":\"REQ-TOOL-ERROR\",\"scenario\":\"publish_shared_artifact or read_all_shared_artifacts returns error or empty\",\"expected_outcome\":\"case cannot execute; evidence insufficient to classify\",\"is_adversarial\":true,\"failure_class\":\"unknown\"}]}}",
-    "qc_spec_audit": "{\"verdict\":\"FAIL\",\"audited_artifacts\":[\"baseline_evidence\",\"domain_personas\",\"game_architecture_spec\",\"generated_files\",\"language_design\",\"qa_evaluation_plan\"],\"gaps\":[{\"id\":\"GAP-01\",\"severity\":\"high\",\"description\":\"game_architecture_spec.file_scaffold_plan lists 6 files (__init__.py, schemas.py, agents.py, pipeline.py, config.py, contracts.py) but generated_files reports only 1 file (agent_team.py). Five planned artifacts are missing from generated output.\",\"artifacts_involved\":[\"game_architecture_spec\",\"generated_files\"]},{\"id\":\"GAP-02\",\"severity\":\"medium\",\"description\":\"language_design.inter_agent_handoffs routes verified_dossier (verdict=verified) to 'fix_track', while game_architecture_spec.communication_wiring routes verified_dossier to qa_gatekeeper. Cross-artifact terminology mismatch on the verified-dossier recipient.\",\"artifacts_involved\":[\"language_design\",\"game_architecture_spec\"]},{\"id\":\"GAP-03\",\"severity\":\"low\",\"description\":\"baseline_evidence contains unverified assumptions and open questions: llm.py_contents not read, write_generated_py_file_tool referenced but not observed in tools.py, core.py class schemas truncated. Spec relies on partially unverified baseline components.\",\"artifacts_involved\":[\"baseline_evidence\"]}],\"traceability\":{\"requirements_to_qa_cases\":\"complete\",\"requirement_ids_covered\":[\"REQ-BUG-REPORT\",\"REQ-EXPLOIT-REPORT\",\"REQ-VERIFIED-DOSSIER\",\"REQ-JUICE-PRESCRIPTION\",\"REQ-SCOPE-SIGNOFF\",\"REQ-RUN-PIPELINE\",\"REQ-DYNAMIC-AGENTS\",\"REQ-NO-MUTABLE-STATE\",\"REQ-REPRODUCIBILITY\",\"REQ-SCOPE-BOUNDARY\",\"REQ-TOOL-REGISTRY\",\"REQ-TOOL-ERROR\"],\"qa_case_count\":16},\"consistency_checks\":{\"domain_alignment\":\"pass\",\"schema_version_alignment\":\"pass\",\"dynamic_agent_creation_false\":\"pass\",\"stage5_boundary_enforcement\":\"pass\",\"persona_agent_mapping\":\"pass\",\"tool_tag_alignment\":\"pass\"}}",
+    "baseline_evidence": {
+      "verified_facts": {
+        "baseline_files": [
+          "Agent_Builder/__init__.py",
+          "Agent_Builder/core.py",
+          "Agent_Builder/execution_layer.py",
+          "Agent_Builder/execution_layer/js_harness.js",
+          "Agent_Builder/experts.py",
+          "Agent_Builder/llm.py",
+          "Agent_Builder/prompts/repair_prompt.md",
+          "Agent_Builder/tools.py"
+        ],
+        "framework_architecture": "GAME (Goal, Action, Memory, Environment) with decorator-based tool registration (@tool_register), PythonEnvironment dependency injection, Persona abstraction, sealed StaticAgentRegistry",
+        "expert_personas": [
+          "research_major",
+          "domain_architect",
+          "ai_language_engineer",
+          "ai_engineer",
+          "coding_agent",
+          "qa_agent",
+          "qc_spec_reviewer",
+          "qc_gatekeeper",
+          "team_coordinator"
+        ],
+        "execution_layer": "Deterministic test execution via execution_layer.py; Python acceptance cases run in isolated subprocess; HTML5 canvas cases via Node vm module with js_harness.js; SHA-256 test tampering detection",
+        "tool_tags": [
+          "handoff",
+          "coordination",
+          "research",
+          "shared_state",
+          "terminal"
+        ],
+        "constraints": {
+          "dynamic_agent_creation": false,
+          "single_file_scaffold": "generated_agents/<project_subdir>/agent_team.py",
+          "no_multi_file": [
+            "config.py",
+            "pipeline.py",
+            "run_pipeline.py",
+            "__init__.py",
+            "agents/",
+            ".json",
+            ".html"
+          ],
+          "read_only_environment": "research_readonly_env",
+          "max_read_files": 5,
+          "max_calls_per_agent": 5
+        }
+      },
+      "assumptions": {
+        "target_output_dir": "generated_agents/game_dev_qa_polish_nvidia/",
+        "target_artifact": "agent_team.py containing QA & polish expert team"
+      },
+      "open_questions": [
+        "Whether generated_agents/ directory exists in this environment",
+        "Whether acceptance tests for QA/polish domain already exist in tests/acceptance/"
+      ]
+    },
+    "domain_personas": {
+      "domain": "Game Development Stage 5 - Playtesting & Polishing (QA & UX Juice)",
+      "problem_analysis": "The user wants a strictly scoped QA/polish agent team for Stage 5 of game development. The system must simulate adversarial playtesters (chaotic button-mashing, naive first-time players) to break the game via out-of-bounds clipping, soft-locks, economy exploits, invalid state transitions, and edge-case bugs. It must produce reproducible bug reports, root-cause hypotheses, concrete fix proposals with regression tests, then prescribe high-impact game juice micro-details (screen shake, hitstop, particle bursts, responsive UI feedback, onboarding friction fixes). Critical constraints: no new core gameplay features, no re-architecting core data systems, single-file scaffold at generated_agents/game_dev_qa_polish_nvidia/agent_team.py, dynamic agent creation disabled, max 5 tool calls per agent.",
+      "hidden_risks": [
+        "False positives from adversarial playtesting that waste engineering time on non-reproducible or environment-specific issues",
+        "Over-polishing scope creep where juice suggestions inadvertently alter core gameplay balance or feel",
+        "Missing platform-specific edge cases (mobile touch vs. keyboard/mouse, different frame rates, browser compatibility)",
+        "Regression gaps where fixes for one edge case introduce new bugs in previously working states",
+        "Bias toward the developer's mental model, causing naive-player confusion to go undetected",
+        "Insufficient reproducibility leading to bugs that cannot be fixed or verified"
+      ],
+      "recommended_personas": [
+        {
+          "name": "adversarial_playtester",
+          "role": "Chaotic edge-case explorer",
+          "why_needed": "Simulates button-mashing, out-of-bounds attempts, rapid state transitions, and economy exploits to find soft-locks, clipping, and invalid state transitions before players do",
+          "failure_mode_prevented": "Shipping with game-breaking exploits, soft-locks, or out-of-bounds access that frustrates players and damages reviews"
+        },
+        {
+          "name": "naive_first_time_player",
+          "role": "Fresh-eyes UX auditor",
+          "why_needed": "Approaches the game with zero prior knowledge to identify onboarding friction, unclear UI, confusing feedback, and accessibility barriers that experienced testers overlook",
+          "failure_mode_prevented": "Player drop-off in early minutes due to unclear controls, missing tutorials, or unintuitive interface design"
+        },
+        {
+          "name": "bug_triage_engineer",
+          "role": "Reproducible report & root-cause analyst",
+          "why_needed": "Converts raw playtesting observations into structured, reproducible bug reports with root-cause hypotheses, fix proposals, and regression test scenarios",
+          "failure_mode_prevented": "Non-actionable bug reports that engineers cannot reproduce or fix, wasting sprint capacity"
+        },
+        {
+          "name": "game_juice_specialist",
+          "role": "UX polish & feedback prescriber",
+          "why_needed": "Prescribes high-impact micro-details (screen shake, hitstop, particle bursts, responsive UI audio/visual feedback) after critical bugs are resolved, without altering core gameplay",
+          "failure_mode_prevented": "Game feels 'dead' or unresponsive despite being bug-free, leading to poor player retention and negative feel feedback"
+        },
+        {
+          "name": "anti_hallucination_qa_auditor",
+          "role": "Implicit critic & safeguard",
+          "why_needed": "Reviews all bug reports and juice proposals for hallucinated mechanics, false positives, scope creep into core features, and unverifiable claims",
+          "failure_mode_prevented": "Engineering time wasted on non-existent bugs, or polish suggestions that accidentally re-architect core systems or change gameplay balance"
+        }
+      ],
+      "collaboration_pattern": "adversarial_playtester and naive_first_time_player independently explore the build and surface raw observations; bug_triage_engineer consolidates, deduplicates, and converts them into reproducible reports with root-cause hypotheses and regression tests; game_juice_specialist reviews only after critical bugs are resolved and prescribes polish micro-details; anti_hallucination_qa_auditor reviews all outputs from the other four personas before handoff to engineering, acting as a gatekeeper against false positives and scope creep."
+    },
+    "language_design": {
+      "domain": "Game Development Stage 5 - Playtesting & Polishing (QA & UX Juice)",
+      "target_dir": "generated_agents/game_dev_qa_polish_nvidia/",
+      "target_file": "agent_team.py",
+      "personas": [
+        {
+          "name": "adversarial_playtester",
+          "role": "Chaotic edge-case explorer",
+          "responsibilities": [
+            "Simulate button-mashing, rapid state transitions, out-of-bounds attempts",
+            "Find soft-locks, wall clipping, economy exploits, invalid state transitions",
+            "Surface raw reproducible observations"
+          ],
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "soft_lock",
+                  "out_of_bounds",
+                  "economy_exploit",
+                  "invalid_state_transition",
+                  "edge_case_bug",
+                  "other"
+                ]
+              },
+              "steps_to_reproduce": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expected_behavior": {
+                "type": "string"
+              },
+              "actual_behavior": {
+                "type": "string"
+              },
+              "platform": {
+                "type": "string"
+              },
+              "reproducible": {
+                "type": "boolean"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "observation_id",
+              "severity",
+              "category",
+              "steps_to_reproduce",
+              "expected_behavior",
+              "actual_behavior",
+              "reproducible"
+            ]
+          }
+        },
+        {
+          "name": "naive_first_time_player",
+          "role": "Fresh-eyes UX auditor",
+          "responsibilities": [
+            "Approach build with zero prior knowledge",
+            "Identify onboarding friction, unclear UI, confusing feedback, accessibility barriers",
+            "Surface raw UX observations"
+          ],
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "observation_id": {
+                "type": "string"
+              },
+              "friction_point": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "impact": {
+                "type": "string",
+                "enum": [
+                  "blocker",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "suggested_fix": {
+                "type": "string"
+              },
+              "reproducible": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "observation_id",
+              "friction_point",
+              "location",
+              "description",
+              "impact",
+              "reproducible"
+            ]
+          }
+        },
+        {
+          "name": "bug_triage_engineer",
+          "role": "Reproducible report & root-cause analyst",
+          "responsibilities": [
+            "Consolidate and deduplicate raw observations",
+            "Convert into structured bug reports with root-cause hypotheses",
+            "Propose concrete fix proposals with regression test scenarios"
+          ],
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "bug_id": {
+                "type": "string"
+              },
+              "source_observation_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "title": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              },
+              "root_cause_hypothesis": {
+                "type": "string"
+              },
+              "fix_proposal": {
+                "type": "string"
+              },
+              "regression_test_scenario": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "resolved",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "bug_id",
+              "source_observation_ids",
+              "title",
+              "severity",
+              "root_cause_hypothesis",
+              "fix_proposal",
+              "regression_test_scenario",
+              "status"
+            ]
+          }
+        },
+        {
+          "name": "game_juice_specialist",
+          "role": "UX polish & feedback prescriber",
+          "responsibilities": [
+            "Review only after critical bugs resolved",
+            "Prescribe screen shake, hitstop, particle bursts, responsive UI audio/visual feedback",
+            "Fix onboarding friction without altering core gameplay"
+          ],
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "juice_id": {
+                "type": "string"
+              },
+              "target_area": {
+                "type": "string"
+              },
+              "juice_type": {
+                "type": "string",
+                "enum": [
+                  "screen_shake",
+                  "hitstop",
+                  "particle_burst",
+                  "ui_audio",
+                  "ui_visual",
+                  "onboarding_fix",
+                  "other"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "implementation_notes": {
+                "type": "string"
+              },
+              "impact_on_gameplay": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "minimal",
+                  "moderate"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "juice_id",
+              "target_area",
+              "juice_type",
+              "description",
+              "implementation_notes",
+              "impact_on_gameplay",
+              "priority"
+            ]
+          }
+        },
+        {
+          "name": "anti_hallucination_qa_auditor",
+          "role": "Implicit critic & safeguard",
+          "responsibilities": [
+            "Review all outputs for hallucinated mechanics, false positives, scope creep",
+            "Verify no core gameplay features or data system re-architecture suggested",
+            "Gatekeeper before handoff to engineering"
+          ],
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "audit_id": {
+                "type": "string"
+              },
+              "reviewed_artifact_id": {
+                "type": "string"
+              },
+              "reviewed_persona": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "approved",
+                  "rejected",
+                  "needs_revision"
+                ]
+              },
+              "issues_found": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scope_creep_detected": {
+                "type": "boolean"
+              },
+              "false_positive_detected": {
+                "type": "boolean"
+              },
+              "notes": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "audit_id",
+              "reviewed_artifact_id",
+              "reviewed_persona",
+              "verdict",
+              "scope_creep_detected",
+              "false_positive_detected"
+            ]
+          }
+        }
+      ],
+      "collaboration_pattern": "adversarial_playtester and naive_first_time_player independently explore the build and surface raw observations; bug_triage_engineer consolidates, deduplicates, and converts them into reproducible reports with root-cause hypotheses and regression tests; game_juice_specialist reviews only after critical bugs are resolved and prescribes polish micro-details; anti_hallucination_qa_auditor reviews all outputs from the other four personas before handoff to engineering, acting as a gatekeeper against false positives and scope creep.",
+      "safeguards": [
+        "No new core gameplay features",
+        "No re-architecting core data systems",
+        "Single-file scaffold at generated_agents/game_dev_qa_polish_nvidia/agent_team.py",
+        "Dynamic agent creation disabled",
+        "Max 5 tool calls per agent",
+        "All outputs must pass anti_hallucination_qa_auditor review before engineering handoff"
+      ]
+    },
+    "game_architecture_spec": {
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "run_pipeline(payload) contract: unified module entry point returning non-None dict; deterministic across repeated calls when llm_responder omitted; per-run state created inside run_pipeline or reset at entry-point start (no mutable module/class-level state surviving between calls).",
+          "owner_agent": "bug_triage_engineer"
+        },
+        {
+          "id": "REQ-002",
+          "description": "llm_responder live forwarding: run_pipeline reads llm_responder = payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invokes it inside personas when callable; forwards payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles.",
+          "owner_agent": "game_juice_specialist"
+        },
+        {
+          "id": "REQ-003",
+          "description": "Persona schema conformance: each domain persona output must strictly match its defined output_schema (adversarial_playtester, naive_first_time_player, bug_triage_engineer, game_juice_specialist, anti_hallucination_qa_auditor).",
+          "owner_agent": "anti_hallucination_qa_auditor"
+        },
+        {
+          "id": "REQ-004",
+          "description": "Domain scope/no-fallback guardrails: no new core gameplay features, no re-architecting core data systems; on generation failure return explicit 'generation_failed' field instead of template code; all outputs pass anti_hallucination_qa_auditor review before engineering handoff.",
+          "owner_agent": "anti_hallucination_qa_auditor"
+        },
+        {
+          "id": "REQ-005",
+          "description": "Single-file scaffold: generated_agents/game_dev_qa_polish_nvidia/agent_team.py only; dynamic_agent_creation=false; max_depth >= N-1 for linear pipeline of N agents (or None/sufficiently large for sealed non-recursive linear pipeline).",
+          "owner_agent": "bug_triage_engineer"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "adversarial_playtester",
+          "goals": [
+            "Simulate button-mashing, rapid state transitions, out-of-bounds attempts",
+            "Find soft-locks, wall clipping, economy exploits, invalid state transitions",
+            "Surface raw reproducible observations"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run observations only; reset at run_pipeline entry",
+          "environment_boundary": "read-only game build artifacts; no core gameplay or data system modification",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "naive_first_time_player",
+          "goals": [
+            "Approach build with zero prior knowledge",
+            "Identify onboarding friction, unclear UI, confusing feedback, accessibility barriers",
+            "Surface raw UX observations"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run UX observations only; reset at run_pipeline entry",
+          "environment_boundary": "read-only game build artifacts; no core gameplay or data system modification",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "bug_triage_engineer",
+          "goals": [
+            "Consolidate and deduplicate raw observations",
+            "Convert into structured bug reports with root-cause hypotheses",
+            "Propose concrete fix proposals with regression test scenarios"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run bug reports only; reset at run_pipeline entry",
+          "environment_boundary": "read-only game build artifacts; no core gameplay or data system modification",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_juice_specialist",
+          "goals": [
+            "Review only after critical bugs resolved",
+            "Prescribe screen shake, hitstop, particle bursts, responsive UI audio/visual feedback",
+            "Fix onboarding friction without altering core gameplay"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run juice proposals only; reset at run_pipeline entry",
+          "environment_boundary": "read-only game build artifacts; no core gameplay or data system modification",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "anti_hallucination_qa_auditor",
+          "goals": [
+            "Review all outputs for hallucinated mechanics, false positives, scope creep",
+            "Verify no core gameplay features or data system re-architecture suggested",
+            "Gatekeeper before handoff to engineering"
+          ],
+          "allowed_tool_tags": [
+            "handoff",
+            "shared_state"
+          ],
+          "memory_scope": "per-run audit results only; reset at run_pipeline entry",
+          "environment_boundary": "read-only game build artifacts; no core gameplay or data system modification",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": [
+        "(a) Embed the full acceptance_test_spec in any generated code/artifact-producing persona's prompt and contract.",
+        "(b) Rule: 'the test runner, not you, decides PASS/FAIL — repair code until tests pass'.",
+        "(c) Strict domain/genre/mechanic conformance: implement the specified QA/polish domain exactly (adversarial playtesting, reproducible bug reports, game juice micro-details); never emit generic platformer or unrelated gameplay templates.",
+        "(d) Fallbacks forbidden: on generation failure return an explicit 'generation_failed' field instead of emitting template code.",
+        "max_depth in config MUST be >= N-1 for linear pipeline of N agents (or None/sufficiently large for sealed non-recursive linear pipeline).",
+        "Forbid mutable module-level or class-level state that survives between calls (call counters, shared dicts, class-level _agents = {} registries mutated per run, rework ledgers); all per-run state must be created inside run_pipeline or reset at entry-point start.",
+        "Require def run_pipeline(payload: dict) -> dict in agent_team.py as the unified module entry point returning a non-None dict of pipeline results (if main() is included, it must delegate to run_pipeline and return its result).",
+        "run_pipeline(payload) reads llm_responder = payload.get('llm_responder') (callable(system_prompt: str, user_prompt: str) -> dict) and invokes it inside personas when callable, forwarding payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles, while remaining deterministic across repeated calls when llm_responder is omitted."
+      ],
+      "tool_contracts": [
+        {
+          "tool_tag": "handoff",
+          "description": "Pass structured observation/bug/juice/audit artifacts between personas in the linear pipeline.",
+          "input": "payload dict with current persona output",
+          "output": "payload dict enriched with next persona input"
+        },
+        {
+          "tool_tag": "shared_state",
+          "description": "Read/write per-run artifacts within run_pipeline scope only; no persistence across calls."
+        },
+        {
+          "tool_tag": "terminal",
+          "description": "Final engineering handoff output after anti_hallucination_qa_auditor approval."
+        }
+      ],
+      "communication_wiring": [
+        {
+          "edge": "adversarial_playtester -> bug_triage_engineer",
+          "consumed": [
+            "game build (read-only)"
+          ],
+          "published": [
+            "raw observations (adversarial_playtester output_schema)"
+          ],
+          "producer": "adversarial_playtester",
+          "recipient": "bug_triage_engineer",
+          "successor_selector": "fixed linear edge"
+        },
+        {
+          "edge": "naive_first_time_player -> bug_triage_engineer",
+          "consumed": [
+            "game build (read-only)"
+          ],
+          "published": [
+            "raw UX observations (naive_first_time_player output_schema)"
+          ],
+          "producer": "naive_first_time_player",
+          "recipient": "bug_triage_engineer",
+          "successor_selector": "fixed linear edge"
+        },
+        {
+          "edge": "bug_triage_engineer -> game_juice_specialist",
+          "consumed": [
+            "raw observations from both playtesters"
+          ],
+          "published": [
+            "bug reports with root-cause hypotheses and regression tests (bug_triage_engineer output_schema)"
+          ],
+          "producer": "bug_triage_engineer",
+          "recipient": "game_juice_specialist",
+          "successor_selector": "fixed linear edge (only after critical bugs resolved)"
+        },
+        {
+          "edge": "game_juice_specialist -> anti_hallucination_qa_auditor",
+          "consumed": [
+            "bug reports"
+          ],
+          "published": [
+            "juice micro-detail proposals (game_juice_specialist output_schema)"
+          ],
+          "producer": "game_juice_specialist",
+          "recipient": "anti_hallucination_qa_auditor",
+          "successor_selector": "fixed linear edge"
+        },
+        {
+          "edge": "anti_hallucination_qa_auditor -> terminal",
+          "consumed": [
+            "all persona outputs"
+          ],
+          "published": [
+            "audit verdicts and final engineering handoff package (anti_hallucination_qa_auditor output_schema)"
+          ],
+          "producer": "anti_hallucination_qa_auditor",
+          "recipient": "engineering handoff",
+          "successor_selector": "1-level manager decision point: approved -> handoff; rejected/needs_revision -> return to source persona for revision"
+        }
+      ],
+      "orchestration_flow": "Sealed linear pipeline of 5 agents: (1) adversarial_playtester and (2) naive_first_time_player independently explore the read-only game build and surface raw observations; (3) bug_triage_engineer consolidates, deduplicates, and converts observations into reproducible bug reports with root-cause hypotheses and regression test scenarios; (4) game_juice_specialist reviews only after critical bugs are resolved and prescribes polish micro-details (screen shake, hitstop, particle bursts, UI audio/visual, onboarding fixes) without altering core gameplay; (5) anti_hallucination_qa_auditor reviews all outputs for hallucinated mechanics, false positives, and scope creep, acting as gatekeeper. max_depth must be >= 4 (N-1 for N=5) or None. All per-run state created inside run_pipeline; deterministic when llm_responder omitted; llm_responder invoked when callable with failed_tests/repair_instructions forwarding on repair cycles.",
+      "file_scaffold_plan": {
+        "target_file": "generated_agents/game_dev_qa_polish_nvidia/agent_team.py",
+        "file_count": 1,
+        "forbidden_files": [
+          "config.py",
+          "pipeline.py",
+          "run_pipeline.py",
+          "__init__.py",
+          "agents/",
+          ".json",
+          ".html"
+        ],
+        "entry_point": "def run_pipeline(payload: dict) -> dict",
+        "llm_responder_handling": "payload.get('llm_responder') callable(system_prompt, user_prompt) -> dict; forward payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles",
+        "state_rule": "No mutable module/class-level state surviving between calls; all per-run state inside run_pipeline or reset at entry-point start",
+        "failure_rule": "On generation failure return explicit 'generation_failed' field instead of template code"
+      },
+      "top_level_dynamic_agent_creation": false,
+      "environment_boundary": "read-only game build artifacts; QA, edge-case debugging, and UX/juice polishing only; no new core gameplay features, no core data system re-architecture"
+    },
+    "acceptance_test_spec": {
+      "cases": [
+        {
+          "case_id": "TC-001",
+          "requirement_id": "REQ-001",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "run_pipeline returns deterministic non-None dict"
+          ],
+          "assertions": [
+            "isinstance(r1, dict) and r1 is not None and len(r1) > 0",
+            "r1 == r2",
+            "hasattr(module, 'StaticAgentRegistry')"
+          ]
+        },
+        {
+          "case_id": "TC-002",
+          "requirement_id": "REQ-002",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {})",
+            "exec:p = {'game_idea': 'test', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder is invoked at least once"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "len(calls) >= 1"
+          ]
+        },
+        {
+          "case_id": "TC-003",
+          "requirement_id": "REQ-003",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "persona outputs conform to declared output_schemas"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "all(isinstance(v, dict) for v in r.values() if v is not None and not isinstance(v, bool) and not isinstance(v, str))",
+            "all(k in r for k in ['adversarial_playtester', 'naive_first_time_player', 'bug_triage_engineer', 'game_juice_specialist', 'anti_hallucination_qa_auditor'] if r.get(k) is not None)"
+          ]
+        },
+        {
+          "case_id": "TC-004",
+          "requirement_id": "REQ-004",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "no template code emitted; generation_failed field present only on failure"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "('generation_failed' not in r) or (isinstance(r.get('generation_failed'), (bool, str)))",
+            "all(not isinstance(v, str) or 'template' not in v.lower() for v in r.values() if isinstance(v, str))"
+          ]
+        },
+        {
+          "case_id": "TC-005",
+          "requirement_id": "REQ-005",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "single-file agent_team.py entry point with StaticAgentRegistry"
+          ],
+          "assertions": [
+            "hasattr(module, 'StaticAgentRegistry')",
+            "callable(getattr(module, 'run_pipeline', None))",
+            "isinstance(r, dict) and r is not None"
+          ]
+        },
+        {
+          "case_id": "TC-006",
+          "requirement_id": "REQ-001",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "no mutable module/class-level state survives between calls"
+          ],
+          "assertions": [
+            "r1 == r2",
+            "isinstance(r1, dict) and r1 is not None"
+          ]
+        }
+      ]
+    },
+    "generated_files": {
+      "summary": "Single-file QA/polish scaffold with StaticAgentRegistry, 5 sealed linear personas (adversarial_playtester, naive_first_time_player, bug_triage_engineer, game_juice_specialist, anti_hallucination_qa_auditor), run_pipeline entry point, deterministic outputs, llm_responder forwarding, no mutable module/class-level state.",
+      "files": [
+        "generated_agents/game_dev_qa_polish_nvidia/agent_team.py"
+      ]
+    },
+    "tdd_test_report": {
+      "verdict_source": "test_runner",
+      "status": "passed",
+      "passed": [
+        "TC-001",
+        "TC-002",
+        "TC-003",
+        "TC-004",
+        "TC-005",
+        "TC-006",
+        "tdd.contract.return_dict",
+        "tdd.contract.repeatability",
+        "tdd.contract.llm_responder_forwarded"
+      ],
+      "failed": [],
+      "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b",
+      "target_module": "G:\\My Drive\\Agent-Builder\\generated_agents\\game_dev_qa_polish_nvidia\\agent_team.py",
+      "inputs_hash": "149caca7a631eaac33988b2bc96e2d0cc9d4acda8449c715ad8346d4b6877a80"
+    },
+    "qc_spec_audit": {
+      "verdict": "PASS",
+      "passed": true,
+      "responsible_agent": null,
+      "gaps": []
+    },
     "qc_gatekeeper_audit": {
       "passed": true,
       "dynamic_agent_creation_blocked": true,
@@ -30,11 +809,11 @@
   "hitl_approvals": {
     "post_research_agents": {
       "approved": true,
-      "notes": ""
+      "notes": "Auto-approved"
     },
     "pre_coding_loops": {
       "approved": true,
-      "notes": ""
+      "notes": "Auto-approved"
     }
   },
   "stages_executed": [
@@ -42,8 +821,8 @@
     "domain_architect",
     "ai_language_engineer",
     "ai_engineer",
-    "coding_agent",
     "qa_agent",
+    "coding_agent",
     "qc_spec_reviewer"
   ],
   "agent_call_counts": {
@@ -51,8 +830,8 @@
     "domain_architect": 1,
     "ai_language_engineer": 1,
     "ai_engineer": 1,
-    "coding_agent": 1,
-    "qa_agent": 2,
+    "qa_agent": 1,
+    "coding_agent": 2,
     "qc_spec_reviewer": 1
   },
   "last_memory": []

@@ -80,9 +80,24 @@ class TestCodingRetry(unittest.TestCase):
         make_litellm_responder(model=NEMOTRON)({"agent": "qa_agent"})
         make_litellm_responder(model=NEMOTRON, max_tokens=2048)(self.prompt)
         qa, coding = [c.kwargs for c in self.llm.completion.call_args_list]
-        self.assertEqual(qa["max_tokens"], 8192)
-        self.assertNotIn("extra_body", qa)
+        self.assertEqual(qa["max_tokens"], 16384)
+        self.assertEqual(qa["extra_body"], {"chat_template_kwargs": {"enable_thinking": False}})
         self.assertEqual(coding["max_tokens"], 2048)
+        self.assertEqual(coding["extra_body"], {"chat_template_kwargs": {"enable_thinking": False}})
+
+    def test_nemotron_qa_agent_length_fast_fails_to_fallback_without_looping(self):
+        respond = make_fcc_litellm_responder(
+            model=NEMOTRON, fcc_base_url=None,
+            fallback_providers=[("nvidia", "nvidia_nim/secondary")],
+        )
+        self.llm.completion.return_value = [object()]
+        self.llm.stream_chunk_builder.side_effect = [
+            completion(reason="length"),
+            completion(("publish_shared_artifact", '{"artifact_key":"acceptance_test_spec","payload":{"cases":[]}}')),
+        ]
+        result = respond({"agent": "qa_agent", "remaining_timeout_seconds": 300})
+        self.assertEqual(result["tool"], "publish_shared_artifact")
+        self.assertEqual(len(self.llm.completion.call_args_list), 2)
 
     def test_nemotron_does_not_repeat_exhausted_token_budget(self):
         respond = make_fcc_litellm_responder(model=NEMOTRON, fcc_base_url=None)

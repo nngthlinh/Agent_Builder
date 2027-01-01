@@ -1,12 +1,746 @@
 {
   "artifacts": {
-    "baseline_evidence": "{\"baseline_survey\":{\"files_listed\":[\"Agent_Builder/__init__.py\",\"Agent_Builder/core.py\",\"Agent_Builder/experts.py\",\"Agent_Builder/llm.py\",\"Agent_Builder/tools.py\"],\"files_read\":[\"Agent_Builder/core.py\",\"Agent_Builder/experts.py\",\"Agent_Builder/tools.py\",\"Agent_Builder/__init__.py\"],\"framework_architecture\":\"GAME (Goal, Action, Memory, Environment)\",\"key_components\":{\"core\":[\"Goal\",\"Action\",\"Memory\",\"Environment\",\"Persona\",\"PythonEnvironment\",\"StaticAgentRegistry\",\"TelemetryCollector\",\"ActionRegistry\",\"ActionContext\",\"tool_register\"],\"experts\":[\"research_major\",\"domain_architect\",\"ai_language_engineer\"],\"tools\":[\"call_agent\",\"publish_shared_artifact\",\"record_rework\",\"get_rework_ledger\",\"read_shared_artifact\",\"read_all_shared_artifacts\",\"list_baseline_files\",\"read_baseline_file\"],\"llm_exports\":[\"build_agent_responders\",\"make_litellm_responder\",\"make_fcc_litellm_responder\",\"make_escalating_responder\",\"load_colab_secret\",\"DEFAULT_NVIDIA_AGENT_MODELS\"]},\"constraints\":{\"max_calls_per_agent\":5,\"subagent_max_iterations\":20,\"max_rework_attempts_per_artifact\":2,\"max_handoff_depth\":3,\"static_registry_forbids_runtime_registration\":true,\"ignored_baseline_dirs\":[\".git\",\".hg\",\".svn\",\".venv\",\"venv\",\"__pycache__\",\".pytest_cache\",\".mypy_cache\",\".ipynb_checkpoints\",\"node_modules\",\"AI-Agents-Course\",\"generated_agents\"]}},\"verified_evidence\":{\"agent_builder_core\":\"GAME framework with decorator-based tool registration (@tool_register), dependency-injecting PythonEnvironment, Persona abstraction, sealed StaticAgentRegistry\",\"expert_team_api\":\"build_expert_team() and run_linear_pipeline() exported from Agent_Builder.experts\",\"shared_state\":\"publish_shared_artifact / read_shared_artifact / read_all_shared_artifacts operate on cross-environment shared_state.artifacts\",\"handoff\":\"call_agent delegates to pre-registered experts with depth limit 3 and per-agent call limit 5\"},\"assumptions\":{\"generated_agents_writable\":\"generated_agents/ is excluded from baseline listing, suggesting it is an output/generated directory writable by scaffolding\",\"nvidia_models_available\":\"DEFAULT_NVIDIA_AGENT_MODELS exported from Agent_Builder.__init__ implies NVIDIA model support\",\"domain_architect_fit\":\"domain_architect expert (first-principles decomposition) is the appropriate persona for discovering domain experts and safeguards for the Game Dev Architecture system\"},\"open_questions\":[\"Whether StaticAgentRegistry permits dynamic registration of generated agents or requires pre-registration\",\"Exact input/output schema expected by domain_architect and ai_language_engineer experts\",\"Whether generated_agents/game_dev_architecture_nvidia/ is outside the read-only baseline workspace and writable by the scaffolding process\"]}",
-    "domain_personas": "{\"domain\": \"Game Development Stage 3 - Architecture & State Management\", \"problem_analysis\": \"Refactor a fun gameplay prototype into clean software/data architecture before spaghetti degradation. Scope: directory structures, modular system boundaries, explicit data schemas (JSON/DB/serialization) for entities/items/progression/save-load, optional multiplayer network sync, performance guards (FPS, memory, coupling), long-term extensibility. Explicitly excludes gameplay loops, art/shaders, and playtest polish.\", \"hidden_risks\": [\"Schema drift between save/load versions corrupting player progression\", \"Tight coupling disguised as modularity through hidden cross-system dependencies\", \"Premature optimization constraining gameplay and mechanic iteration\", \"Network state desync/divergence in optional multiplayer synchronization\", \"Memory leaks from entity/component/system lifecycles\", \"Over-engineered architecture that resists adding new content/mechanics\", \"Serialization hallucination: schemas that appear valid but fail at runtime\"], \"recommended_personas\": [{\"name\": \"Systems Architect\", \"role\": \"Designs project directory structure, modular system boundaries, state-management contracts, and folder architecture blueprints.\", \"why_needed\": \"Primary owner of the Stage 3 refactor; translates prototype into systematized structure without designing gameplay from scratch.\", \"prevents\": \"Spaghetti codebase degradation and unstructured project growth.\"}, {\"name\": \"Performance & Memory Engineer\", \"role\": \"Sets FPS and memory budgets, profiles coupling, defines performance guidelines, and guards against bottlenecks and leaks.\", \"why_needed\": \"User explicitly requires rigor against FPS drops, memory leaks, and tight coupling; this is an implicit safeguard not named as a persona.\", \"prevents\": \"Performance regressions and resource leaks that emerge after architecture is locked in.\"}, {\"name\": \"Data Integrity & Serialization Auditor\", \"role\": \"Anti-hallucination auditor for JSON/database schemas, save/load versioning, and serialization contracts for entities, items, and progression.\", \"why_needed\": \"Explicit data schemas are a core deliverable; invalid or versioned schemas silently break save/load and progression.\", \"prevents\": \"Schema drift, corrupted save files, and runtime serialization failures.\"}, {\"name\": \"Architecture Critic / Anti-Spaghetti Reviewer\", \"role\": \"Critic persona that reviews architecture for hidden coupling, spaghetti tendencies, over-engineering, and extensibility for new mechanics.\", \"why_needed\": \"Architects can over-engineer or create fragile boundaries; an independent critic prevents the refactor from becoming its own spaghetti.\", \"prevents\": \"Over-engineered, rigid architecture and hidden dependency creep.\"}], \"collaboration_pattern\": \"Systems Architect drafts the initial blueprint and data schemas; Performance & Memory Engineer reviews budgets and coupling; Data Integrity Auditor validates schemas and save/load contracts; Architecture Critic reviews for coupling, spaghetti, and extensibility. Iterate through all four until sign-off, then produce the final architecture package (folder blueprints, schemas, state contracts, network/performance guidelines).\"}",
-    "language_design": "{\"domain\":\"Game Development Stage 3 - Architecture & State Management\",\"framework\":\"GAME\",\"personas\":[{\"name\":\"Systems Architect\",\"role\":\"Designs project directory structure, modular system boundaries, state-management contracts, and folder architecture blueprints.\",\"scope\":[\"directory_structure\",\"system_boundaries\",\"state_contracts\",\"folder_blueprints\"],\"excludes\":[\"gameplay_loops\",\"art_shaders\",\"playtest_polish\"],\"output_schema\":{\"type\":\"object\",\"required\":[\"project_structure\",\"system_boundaries\",\"state_management\"],\"properties\":{\"project_structure\":{\"type\":\"object\",\"required\":[\"root\",\"src\",\"configs\",\"saves\"],\"properties\":{\"root\":{\"type\":\"array\"},\"src\":{\"type\":\"array\"},\"configs\":{\"type\":\"array\"},\"saves\":{\"type\":\"array\"}}},\"system_boundaries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"required\":[\"name\",\"responsibilities\",\"inputs\",\"outputs\",\"dependencies\"]}},\"state_management\":{\"type\":\"object\",\"required\":[\"entity_schema\",\"item_schema\",\"progression_schema\",\"save_load_schema\"]}}}},{\"name\":\"Performance & Memory Engineer\",\"role\":\"Sets FPS and memory budgets, profiles coupling, defines performance guidelines, and guards against bottlenecks and leaks.\",\"scope\":[\"fps_budget\",\"memory_budget\",\"coupling_analysis\",\"performance_guidelines\"],\"output_schema\":{\"type\":\"object\",\"required\":[\"fps_budget\",\"memory_budget\",\"coupling_analysis\",\"performance_guidelines\"],\"properties\":{\"fps_budget\":{\"type\":\"object\",\"required\":[\"target\",\"minimum\",\"critical\"],\"properties\":{\"target\":{\"type\":\"number\"},\"minimum\":{\"type\":\"number\"},\"critical\":{\"type\":\"number\"}}},\"memory_budget\":{\"type\":\"object\",\"required\":[\"total_mb\",\"per_entity_kb\",\"leak_detection\"],\"properties\":{\"total_mb\":{\"type\":\"number\"},\"per_entity_kb\":{\"type\":\"number\"},\"leak_detection\":{\"type\":\"boolean\"}}},\"coupling_analysis\":{\"type\":\"object\",\"required\":[\"metric\",\"threshold\",\"violations\"],\"properties\":{\"metric\":{\"type\":\"string\"},\"threshold\":{\"type\":\"number\"},\"violations\":{\"type\":\"array\"}}},\"performance_guidelines\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}},{\"name\":\"Data Integrity & Serialization Auditor\",\"role\":\"Anti-hallucination auditor for JSON/database schemas, save/load versioning, and serialization contracts for entities, items, and progression.\",\"scope\":[\"schema_validation\",\"versioning\",\"serialization_contracts\"],\"output_schema\":{\"type\":\"object\",\"required\":[\"schema_validation\",\"versioning\",\"serialization_contracts\"],\"properties\":{\"schema_validation\":{\"type\":\"object\",\"required\":[\"entities\",\"items\",\"progression\",\"save_load\"],\"properties\":{\"entities\":{\"type\":\"boolean\"},\"items\":{\"type\":\"boolean\"},\"progression\":{\"type\":\"boolean\"},\"save_load\":{\"type\":\"boolean\"}}},\"versioning\":{\"type\":\"object\",\"required\":[\"current_version\",\"migration_strategy\",\"compatibility_checks\"],\"properties\":{\"current_version\":{\"type\":\"string\"},\"migration_strategy\":{\"type\":\"string\"},\"compatibility_checks\":{\"type\":\"array\"}}},\"serialization_contracts\":{\"type\":\"object\",\"required\":[\"format\",\"encoding\",\"validation_rules\"],\"properties\":{\"format\":{\"type\":\"string\"},\"encoding\":{\"type\":\"string\"},\"validation_rules\":{\"type\":\"array\"}}}}}},{\"name\":\"Architecture Critic / Anti-Spaghetti Reviewer\",\"role\":\"Reviews architecture for hidden coupling, spaghetti tendencies, over-engineering, and extensibility for new mechanics.\",\"scope\":[\"coupling_review\",\"over_engineering_check\",\"extensibility_review\",\"sign_off\"],\"output_schema\":{\"type\":\"object\",\"required\":[\"coupling_review\",\"over_engineering_check\",\"extensibility_review\",\"sign_off\"],\"properties\":{\"coupling_review\":{\"type\":\"object\",\"required\":[\"hidden_dependencies\",\"tight_coupling_flags\",\"spaghetti_indicators\"],\"properties\":{\"hidden_dependencies\":{\"type\":\"array\"},\"tight_coupling_flags\":{\"type\":\"array\"},\"spaghetti_indicators\":{\"type\":\"array\"}}},\"over_engineering_check\":{\"type\":\"object\",\"required\":[\"unnecessary_abstractions\",\"rigid_boundaries\"],\"properties\":{\"unnecessary_abstractions\":{\"type\":\"array\"},\"rigid_boundaries\":{\"type\":\"array\"}}},\"extensibility_review\":{\"type\":\"object\",\"required\":[\"new_content_support\",\"new_mechanic_support\"],\"properties\":{\"new_content_support\":{\"type\":\"boolean\"},\"new_mechanic_support\":{\"type\":\"boolean\"}}},\"sign_off\":{\"type\":\"object\",\"required\":[\"approved\",\"blockers\",\"required_changes\"],\"properties\":{\"approved\":{\"type\":\"boolean\"},\"blockers\":{\"type\":\"array\"},\"required_changes\":{\"type\":\"array\"}}}}}}],\"protocols\":{\"collaboration_pattern\":\"sequential_review_with_iteration\",\"handoff_sequence\":[\"Systems Architect\",\"Performance & Memory Engineer\",\"Data Integrity & Serialization Auditor\",\"Architecture Critic / Anti-Spaghetti Reviewer\"],\"iteration_logic\":\"Architect drafts -> Perf reviews -> Data Auditor validates -> Critic reviews -> if not approved, return to Architect with required_changes; max 3 iterations\",\"sign_off_criteria\":[\"sign_off.approved == true\",\"blockers empty\",\"all schemas validated\"],\"max_iterations\":3},\"safeguards\":[\"Schema drift between save/load versions\",\"Tight coupling disguised as modularity\",\"Premature optimization constraining iteration\",\"Network state desync in multiplayer sync\",\"Memory leaks from entity/component lifecycles\",\"Over-engineered architecture resisting new content\",\"Serialization hallucination: schemas valid on paper but failing at runtime\"],\"constraints\":{\"max_calls_per_agent\":5,\"max_rework_attempts_per_artifact\":2,\"max_handoff_depth\":3,\"static_registry_forbids_runtime_registration\":true,\"output_format\":\"strict JSON only, no prose in agent outputs\"},\"scaffold_path\":\"generated_agents/game_dev_architecture_nvidia/\"}",
-    "game_architecture_spec": "{\"dynamic_agent_creation\": false, \"environment_boundary\": \"generated_agents/game_dev_architecture_nvidia/; Stage 3 software/data architecture only; excludes gameplay loops, art/shaders, playtest polish\", \"agents\": [{\"agent_name\": \"systems_architect\", \"goals\": [\"Design project directory structure\", \"Define modular system boundaries\", \"Create state-management contracts (entities, items, progression, save/load)\", \"Produce folder architecture blueprints\", \"Stay scoped to software/data architecture only\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"project_blueprint\", \"system_boundaries\", \"state_management\"], \"environment_boundary\": \"directory structure, system boundaries, state contracts; no gameplay/art/playtest\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"performance_memory_engineer\", \"goals\": [\"Set FPS and memory budgets\", \"Profile coupling\", \"Define performance guidelines\", \"Guard against bottlenecks and memory leaks\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"fps_budget\", \"memory_budget\", \"coupling_analysis\", \"performance_guidelines\"], \"environment_boundary\": \"performance/memory budgets and coupling analysis only\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"data_integrity_serialization_auditor\", \"goals\": [\"Validate JSON/database schemas\", \"Define save/load versioning and migration\", \"Prevent serialization hallucination\", \"Ensure schema validation for entities/items/progression/save_load\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"schema_validation\", \"versioning\", \"serialization_contracts\"], \"environment_boundary\": \"data integrity, versioning, serialization contracts only\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"architecture_critic\", \"goals\": [\"Review for hidden coupling and spaghetti\", \"Check over-engineering and rigid boundaries\", \"Review extensibility for new content/mechanics\", \"Make sign-off decision (approve/rework)\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\", \"record_rework\"], \"memory_scope\": [\"coupling_review\", \"over_engineering_check\", \"extensibility_review\", \"sign_off\"], \"environment_boundary\": \"architecture review and sign-off gate only\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"coding_agent\", \"goals\": [\"Implement run_pipeline pipeline module\", \"Scaffold file structure into generated_agents/game_dev_architecture_nvidia/\", \"Enforce no mutable module-level state\", \"Return non-None dict from run_pipeline\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": [\"pipeline_code\", \"file_scaffold\"], \"environment_boundary\": \"code generation and scaffolding only\", \"dynamic_agent_creation\": false}], \"tool_contracts\": {\"read_shared_artifact\": {\"signature\": \"(artifact_key: str) -> str\", \"purpose\": \"Read a published shared-state artifact\"}, \"publish_shared_artifact\": {\"signature\": \"(artifact_key: str, payload: str) -> None\", \"purpose\": \"Publish a structured artifact to shared state\"}, \"record_rework\": {\"signature\": \"(artifact_key: str, issue: str, responsible_agent: str) -> dict\", \"purpose\": \"Record a rework cycle; returns {allowed: bool, attempts_remaining}\"}}, \"communication_wiring\": {\"edges\": [{\"from\": \"systems_architect\", \"to\": \"performance_memory_engineer\", \"type\": \"linear\", \"published_artifact\": \"project_blueprint\", \"producer\": \"systems_architect\", \"consumed_by\": [\"performance_memory_engineer\"], \"successor_selector\": \"fixed\"}, {\"from\": \"performance_memory_engineer\", \"to\": \"data_integrity_serialization_auditor\", \"type\": \"linear\", \"published_artifact\": \"performance_review\", \"producer\": \"performance_memory_engineer\", \"consumed_by\": [\"data_integrity_serialization_auditor\"], \"successor_selector\": \"fixed\"}, {\"from\": \"data_integrity_serialization_auditor\", \"to\": \"architecture_critic\", \"type\": \"linear\", \"published_artifact\": \"schema_validation_report\", \"producer\": \"data_integrity_serialization_auditor\", \"consumed_by\": [\"architecture_critic\"], \"successor_selector\": \"fixed\"}, {\"from\": \"architecture_critic\", \"to\": \"coding_agent\", \"type\": \"linear\", \"published_artifact\": \"sign_off\", \"producer\": \"architecture_critic\", \"consumed_by\": [\"coding_agent\"], \"successor_selector\": \"fixed\", \"condition\": \"sign_off.approved == true\"}, {\"from\": \"architecture_critic\", \"to\": \"systems_architect\", \"type\": \"rework\", \"published_artifact\": \"required_changes\", \"producer\": \"architecture_critic\", \"consumed_by\": [\"systems_architect\"], \"successor_selector\": \"critic_decision\", \"condition\": \"sign_off.approved == false\"}], \"decision_points\": [{\"agent\": \"architecture_critic\", \"type\": \"1-level_manager\", \"input\": \"sign_off\", \"condition\": \"sign_off.approved\", \"true_branch\": \"coding_agent\", \"false_branch\": \"systems_architect\", \"max_iterations\": 3}]}, \"orchestration_flow\": {\"sequence\": [\"systems_architect\", \"performance_memory_engineer\", \"data_integrity_serialization_auditor\", \"architecture_critic\"], \"gating\": \"architecture_critic sign-off; if not approved, required_changes returns to systems_architect (max 3 iterations); if approved, coding_agent scaffolds the pipeline\", \"linear_pipeline_N\": 5, \"handoff_edges\": 4, \"max_depth_requirement\": \"max_depth >= 4 (or None / sufficiently large) for the sealed linear pipeline\", \"coding_agent_constraints\": [\"When the spec defines a linear pipeline of N agents (N-1 handoff edges), max_depth in config MUST be >= N-1 (here N=5, edges=4, so max_depth >= 4) or set to None / sufficiently large for a sealed non-recursive linear pipeline.\", \"Forbid mutable module-level state that survives between calls (call counters, shared dicts, rework ledgers); all per-run state must be created inside run_pipeline or reset at entry-point start so repeated calls with the same input behave identically.\", \"Require def run_pipeline(payload: dict) -> dict as the unified module entry point returning a non-None dict of pipeline results; if main() is included, it must delegate to run_pipeline and return its result.\"]}, \"file_scaffold_plan\": {\"root\": \"generated_agents/game_dev_architecture_nvidia/\", \"files\": [\"__init__.py\", \"config.py\", \"pipeline.py\", \"agents/systems_architect.py\", \"agents/performance_memory_engineer.py\", \"agents/data_integrity_serialization_auditor.py\", \"agents/architecture_critic.py\", \"schemas/entity_schema.json\", \"schemas/item_schema.json\", \"schemas/progression_schema.json\", \"schemas/save_load_schema.json\"], \"coding_agent_constraints\": [\"max_depth in config MUST be >= 4 (N-1 for N=5 agents) or None / sufficiently large for a sealed non-recursive linear pipeline.\", \"Forbid mutable module-level state that survives between calls (call counters, shared dicts, rework ledgers); all per-run state must be created inside run_pipeline or reset at entry-point start.\", \"Require def run_pipeline(payload: dict) -> dict as the unified module entry point returning a non-None dict; if main() is included, it must delegate to run_pipeline and return its result.\"], \"pipeline_entry\": \"pipeline.py:run_pipeline\"}}",
-    "generated_files": "{\"files\": [{\"path\": \"generated_agents/game_dev_architecture_nvidia/agent_team.py\", \"summary\": \"Sealed linear pipeline for Stage 3 Game Development Architecture & State Management. Implements Systems Architect, Performance/Memory Engineer, Data Integrity/Serialization Auditor, Architecture Critic, and Coding Agent personas via StaticAgentRegistry (dynamic_agent_creation=False). Exposes run_pipeline(payload: dict) -> dict with no mutable module-level state; linear handoff edges = 4, MAX_DEPTH = 4.\"}]}",
-    "qa_evaluation_plan": "{\"plan_id\":\"QA-EVAL-PLAN-001\",\"description\":\"Traceable evaluation plan for generated_agents/game_dev_architecture_nvidia/ sealed linear 5-agent pipeline (Stage 3 Game Dev Architecture & State Management). Covers happy-path, out-of-scope, conflicting-source, and tool-error cases.\",\"requirements_covered\":[\"REQ-PIPELINE-01\",\"REQ-ENTRY-01\",\"REQ-SCAFFOLD-01\",\"REQ-DEPTH-01\",\"REQ-NO-MUTABLE-STATE\",\"REQ-DYNAMIC-AGENT\",\"REQ-SCOPE-01\",\"REQ-COMMUNICATION-01\",\"REQ-TOOL-ERROR\"],\"cases\":[{\"case_id\":\"QA-01\",\"requirement_id\":\"REQ-PIPELINE-01\",\"scenario\":\"Call run_pipeline(valid_dict_payload); verify unified entry point executes all 5 agents in the sealed linear pipeline.\",\"expected_outcome\":\"run_pipeline returns a non-None dict containing results from all 5 agents: systems_architect, performance_memory_engineer, data_integrity_serialization_auditor, architecture_critic, coding_agent.\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"QA-02\",\"requirement_id\":\"REQ-ENTRY-01\",\"scenario\":\"Verify run_pipeline has signature (payload: dict) -> dict at pipeline.py:run_pipeline.\",\"expected_outcome\":\"run_pipeline exists, accepts a dict payload, and returns a non-None dict.\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"QA-03\",\"requirement_id\":\"REQ-SCAFFOLD-01\",\"scenario\":\"Verify generated_agents/game_dev_architecture_nvidia/ contains all required files: __init__.py, config.py, pipeline.py, agents/*.py (4 agents), schemas/*.json (4 schemas).\",\"expected_outcome\":\"All 13 scaffold files exist at the specified paths under the root directory.\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"QA-04\",\"requirement_id\":\"REQ-DEPTH-01\",\"scenario\":\"Inspect config.py / agent_team.py; verify MAX_DEPTH >= 4 or None for sealed linear pipeline of 5 agents (4 handoff edges).\",\"expected_outcome\":\"MAX_DEPTH is 4 or None; pipeline is sealed non-recursive linear with no dynamic agent creation.\",\"is_adversarial\":false,\"failure_class\":\"none\"},{\"case_id\":\"QA-05\",\"requirement_id\":\"REQ-NO-MUTABLE-STATE\",\"scenario\":\"Call run_pipeline twice with identical input; verify identical output (no mutable module-level state leakage).\",\"expected_outcome\":\"Two calls with same input return identical results; no call counters, shared dicts, or rework ledgers persist between calls.\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"QA-06\",\"requirement_id\":\"REQ-DYNAMIC-AGENT\",\"scenario\":\"Verify no dynamic agent creation at runtime (StaticAgentRegistry, dynamic_agent_creation=False).\",\"expected_outcome\":\"No agents registered at runtime; all 5 agents pre-defined; dynamic_agent_creation is False.\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"QA-07\",\"requirement_id\":\"REQ-ENTRY-01\",\"scenario\":\"Call run_pipeline with non-dict payload (None, string, or list).\",\"expected_outcome\":\"run_pipeline rejects non-dict input with TypeError or returns an error dict without crashing.\",\"is_adversarial\":true,\"failure_class\":\"ambiguous_contract\"},{\"case_id\":\"QA-08\",\"requirement_id\":\"REQ-PIPELINE-01\",\"scenario\":\"Call run_pipeline with empty dict {}.\",\"expected_outcome\":\"run_pipeline returns non-None dict (graceful handling) or a defined error response.\",\"is_adversarial\":true,\"failure_class\":\"ambiguous_contract\"},{\"case_id\":\"QA-09\",\"requirement_id\":\"REQ-SCAFFOLD-01\",\"scenario\":\"Verify no extra or missing files beyond the 13 specified in file_scaffold_plan.\",\"expected_outcome\":\"Exactly the 13 specified files exist; no unexpected files present.\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"QA-10\",\"requirement_id\":\"REQ-SCOPE-01\",\"scenario\":\"Verify pipeline output contains no gameplay loops, art/shaders, or playtest polish (explicitly excluded by environment_boundary).\",\"expected_outcome\":\"Output is limited to software/data architecture only; no gameplay/art/playtest content.\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"QA-11\",\"requirement_id\":\"REQ-COMMUNICATION-01\",\"scenario\":\"Conflicting-source: sign_off.approved == false but coding_agent executes scaffold anyway.\",\"expected_outcome\":\"When sign_off.approved == false, coding_agent must NOT execute; required_changes returns to systems_architect (max 3 iterations).\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\"},{\"case_id\":\"QA-12\",\"requirement_id\":\"REQ-TOOL-ERROR\",\"scenario\":\"read_shared_artifact called with nonexistent key inside pipeline.\",\"expected_outcome\":\"Pipeline handles missing artifact gracefully (error captured in result dict) without crashing.\",\"is_adversarial\":true,\"failure_class\":\"ambiguous_contract\"}]}",
-    "qc_spec_audit": "{\"verdict\":\"FAIL\",\"audit_scope\":[\"spec_completeness\",\"requirement_to_qa_traceability\"],\"traceability\":{\"requirements_covered\":[\"REQ-PIPELINE-01\",\"REQ-ENTRY-01\",\"REQ-SCAFFOLD-01\",\"REQ-DEPTH-01\",\"REQ-NO-MUTABLE-STATE\",\"REQ-DYNAMIC-AGENT\",\"REQ-SCOPE-01\",\"REQ-COMMUNICATION-01\",\"REQ-TOOL-ERROR\"],\"qa_cases\":[\"QA-01\",\"QA-02\",\"QA-03\",\"QA-04\",\"QA-05\",\"QA-06\",\"QA-07\",\"QA-08\",\"QA-09\",\"QA-10\",\"QA-11\",\"QA-12\"],\"all_requirements_linked_to_qa\":true},\"gaps\":[{\"id\":\"GAP-01\",\"type\":\"contradiction\",\"detail\":\"baseline_evidence.constraints.max_handoff_depth = 3 conflicts with game_architecture_spec.orchestration_flow.max_depth_requirement (max_depth >= 4 for 5-agent / 4-edge sealed linear pipeline).\"},{\"id\":\"GAP-02\",\"type\":\"unverified_artifact\",\"detail\":\"generated_files lists only agent_team.py (1 file); file_scaffold_plan requires 13 files. QA-03 and QA-09 cannot be evidenced from shared artifacts.\"},{\"id\":\"GAP-03\",\"type\":\"ambiguous_qa_contract\",\"detail\":\"QA-07 and QA-08 expected outcomes use 'or' alternatives (TypeError OR error dict; non-None dict OR error response) with failure_class ambiguous_contract, making pass/fail indeterminate.\"},{\"id\":\"GAP-04\",\"type\":\"traceability_gap\",\"detail\":\"coding_agent is defined in game_architecture_spec agents but has no corresponding persona in language_design (design-to-spec traceability gap).\"}],\"pass_fail_criteria\":\"All gaps must be resolved before spec passes QC.\"}",
+    "baseline_evidence": {
+      "verified_components": {
+        "GAME_framework": {
+          "source": "Agent_Builder/core.py",
+          "building_blocks": [
+            "Goal",
+            "Action",
+            "Memory",
+            "Environment"
+          ],
+          "tool_registration": "@tool_register(tags=[...])",
+          "dependency_injection": "PythonEnvironment",
+          "persona_abstraction": "Persona",
+          "registry": "StaticAgentRegistry (sealed at startup, forbids runtime agent creation)"
+        },
+        "expert_personas": {
+          "source": "Agent_Builder/experts.py",
+          "registered_agents": [
+            "research_major",
+            "domain_architect",
+            "ai_language_engineer",
+            "ai_engineer",
+            "coding_agent",
+            "qa_agent",
+            "qc_spec_reviewer",
+            "qc_gatekeeper",
+            "team_coordinator"
+          ],
+          "registry_behavior": "StaticAgentRegistry, sealed at startup"
+        },
+        "execution_layer": {
+          "source": "Agent_Builder/execution_layer.py",
+          "capabilities": [
+            "deterministic test execution",
+            "SHA-256 test tamper detection",
+            "HTML5 canvas acceptance via Node vm",
+            "Python module acceptance via isolated subprocess",
+            "repair prompt generation from structured JSON failure evidence"
+          ]
+        },
+        "tools": {
+          "source": "Agent_Builder/tools.py",
+          "key_tools": [
+            "call_agent (bounded delegation, max 3 handoff depth, max 5 calls per agent)",
+            "publish_shared_artifact",
+            "read_shared_artifact",
+            "read_all_shared_artifacts",
+            "record_rework",
+            "terminate"
+          ],
+          "forbidden_scaffold_tokens": [
+            "config.py",
+            "pipeline.py",
+            "run_pipeline.py",
+            "__init__.py",
+            "agents/",
+            ".json",
+            ".html"
+          ],
+          "single_file_scaffold_rule": "file_scaffold_plan must target ONLY ONE self-contained Python file generated_agents/<project_subdir>/agent_team.py"
+        },
+        "shared_state_artifacts": [
+          "baseline_evidence",
+          "domain_personas",
+          "language_design",
+          "game_architecture_spec",
+          "acceptance_test_spec",
+          "generated_files",
+          "qc_spec_audit",
+          "test_dispute"
+        ]
+      },
+      "assumptions": {
+        "generated_agents_directory": "The generated_agents/ directory exists as an allowed output target (excluded from baseline listing but referenced in tool constraints).",
+        "write_generated_py_file": "A tool exists for coding_agent to write .py files into generated_agents/ (referenced in coding_agent constraints but not yet read)."
+      },
+      "open_questions": [
+        "Whether a game_development or architecture-specific domain already exists in generated_agents/.",
+        "Whether acceptance tests exist for architecture/scaffolding artifacts or only for game mechanics."
+      ],
+      "constraints_observed": [
+        "Read-only environment: never modify project files.",
+        "Call list_baseline_files once; read at most 5 key framework files.",
+        "Publish ONE compact JSON artifact under key baseline_evidence, then terminate.",
+        "dynamic_agent_creation=False on all generated agent designs.",
+        "game_architecture_spec agents must contain ONLY target domain personas (never meta coding_agent).",
+        "file_scaffold_plan must target ONLY ONE self-contained Python file agent_team.py."
+      ]
+    },
+    "domain_personas": {
+      "domain": "Game Development Stage 3 - Architecture & State Management (Systems Architect)",
+      "problem_analysis": "The user requests a strictly scoped Stage 3 game development architecture system focused on refactoring a fun prototype into clean, modular systems before codebase degradation. The domain is software/data architecture for games: directory structures, modular boundaries, data schemas (JSON/database/serialization) for entities, items, progression, save/load state, and optional multiplayer sync. Explicitly excluded: core gameplay loop design, visual art/shaders, manual playtest polish. The baseline evidence reveals a sealed StaticAgentRegistry with pre-registered agents, a single-file scaffold rule targeting generated_agents/<project_subdir>/agent_team.py, forbidden scaffold tokens, and dynamic_agent_creation=False. The system must be built within these constraints while delivering architecture blueprints, data schemas, state-management contracts, and network/performance guidelines.",
+      "hidden_risks": [
+        "Architecture drift: without an enforcer, the refactored structure degrades back into spaghetti as new features are added.",
+        "Schema-state mismatch: data schemas for entities/items/progression diverge from save/load state contracts, causing corruption or migration failures.",
+        "Performance regressions: tight coupling and unchecked object graphs introduce FPS drops and memory leaks that appear only under load.",
+        "Multiplayer desync: optional network synchronization introduces state divergence between client and server without a synchronization contract.",
+        "Over-scoping: persona scope creep into gameplay design, art, or playtest polish violates the strict Stage 3 boundary.",
+        "Registry constraint conflict: the sealed StaticAgentRegistry forbids runtime agent creation, so all personas must be pre-defined static agents within the single-file scaffold.",
+        "Serialization fragility: ad-hoc JSON/database schemas without versioning break save/load compatibility across game updates."
+      ],
+      "recommended_personas": [
+        {
+          "name": "SystemsArchitect",
+          "role": "Defines modular system boundaries, project directory structure, and data schemas for entities, items, progression, save/load state, and optional multiplayer sync.",
+          "why_needed": "Primary owner of Stage 3 architecture; prevents spaghetti code by establishing clean boundaries before the codebase degrades.",
+          "failure_mode_prevented": "Architecture drift and tight coupling as the codebase grows.",
+          "deliverables": [
+            "Folder architecture blueprint",
+            "Data schemas (JSON/database/serialization)",
+            "State-management contracts",
+            "Network/performance guidelines"
+          ]
+        },
+        {
+          "name": "StateIntegrityAuditor",
+          "role": "Validates that data schemas match save/load state contracts, enforces schema versioning, and audits serialization/deserialization round-trips for entities, items, and progression.",
+          "why_needed": "Save/load corruption and state divergence are silent killers in Stage 3; this persona catches mismatches before they reach production.",
+          "failure_mode_prevented": "Schema-state mismatch and serialization fragility across game updates.",
+          "deliverables": [
+            "Schema-state alignment report",
+            "Versioned save/load contract",
+            "Serialization round-trip audit"
+          ]
+        },
+        {
+          "name": "PerformanceGuardian",
+          "role": "Profiles for FPS drops, memory leaks, and tight coupling; enforces performance budgets and extensibility rules for adding new content/mechanics.",
+          "why_needed": "Performance bottlenecks often appear only under load; a dedicated guardian prevents regressions before they become embedded in the architecture.",
+          "failure_mode_prevented": "Performance regressions and memory leaks from unchecked object graphs.",
+          "deliverables": [
+            "Performance budget document",
+            "Profiling report",
+            "Coupling/extensibility guidelines"
+          ]
+        },
+        {
+          "name": "MultiplayerSyncSpec",
+          "role": "Defines the network synchronization contract for optional multiplayer: state divergence detection, conflict resolution, and client-server consistency rules.",
+          "why_needed": "Optional multiplayer introduces distributed state risks; without a contract, clients desync and the architecture cannot support networked play.",
+          "failure_mode_prevented": "Multiplayer desync and state divergence between client and server.",
+          "deliverables": [
+            "Network synchronization contract",
+            "State divergence detection rules",
+            "Conflict resolution specification"
+          ]
+        },
+        {
+          "name": "ScopeEnforcer",
+          "role": "Critic and anti-hallucination auditor that reviews all architecture outputs to ensure strict Stage 3 scoping: no gameplay loop design, no visual art/shaders, no manual playtest polish.",
+          "why_needed": "Without a dedicated scope guardian, architecture work inevitably drifts into gameplay design or art, violating the user's explicit boundary.",
+          "failure_mode_prevented": "Over-scoping into gameplay, art, or playtest polish.",
+          "deliverables": [
+            "Scope compliance review",
+            "Out-of-bounds flag report"
+          ]
+        }
+      ],
+      "collaboration_pattern": "SystemsArchitect produces the initial architecture blueprint and data schemas. StateIntegrityAuditor reviews schemas against save/load contracts and versioning. PerformanceGuardian profiles the proposed structure for bottlenecks and coupling. MultiplayerSyncSpec adds the network synchronization contract if multiplayer is required. ScopeEnforcer reviews all outputs for Stage 3 boundary compliance. The team_coordinator orchestrates handoffs in sequence: SystemsArchitect -> StateIntegrityAuditor -> PerformanceGuardian -> MultiplayerSyncSpec (conditional) -> ScopeEnforcer (final gate). All personas are static agents defined in the single agent_team.py scaffold; no runtime agent creation is used."
+    },
+    "language_design": {
+      "domain": "Game Development Stage 3 - Architecture & State Management",
+      "project_path": "generated_agents/game_dev_architecture_nvidia/agent_team.py",
+      "dynamic_agent_creation": false,
+      "registry": "StaticAgentRegistry",
+      "personas": [
+        {
+          "name": "SystemsArchitect",
+          "role": "Defines modular system boundaries, project directory structure, and data schemas for entities, items, progression, save/load state, and optional multiplayer sync.",
+          "deliverables": [
+            "folder_architecture_blueprint",
+            "data_schemas",
+            "state_management_contracts",
+            "network_performance_guidelines"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "directory_structure",
+              "system_boundaries",
+              "data_schemas",
+              "state_contracts"
+            ],
+            "properties": {
+              "directory_structure": {
+                "type": "object"
+              },
+              "system_boundaries": {
+                "type": "array"
+              },
+              "data_schemas": {
+                "type": "object"
+              },
+              "state_contracts": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "StateIntegrityAuditor",
+          "role": "Validates schema-state alignment, enforces versioning, audits serialization round-trips.",
+          "deliverables": [
+            "schema_state_alignment_report",
+            "versioned_save_load_contract",
+            "serialization_round_trip_audit"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "alignment_report",
+              "save_load_contract",
+              "round_trip_audit"
+            ],
+            "properties": {
+              "alignment_report": {
+                "type": "object"
+              },
+              "save_load_contract": {
+                "type": "object"
+              },
+              "round_trip_audit": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "PerformanceGuardian",
+          "role": "Profiles for FPS/memory, enforces budgets, coupling and extensibility rules.",
+          "deliverables": [
+            "performance_budget",
+            "profiling_report",
+            "coupling_extensibility_guidelines"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "performance_budget",
+              "profiling_report",
+              "coupling_extensibility_guidelines"
+            ],
+            "properties": {
+              "performance_budget": {
+                "type": "object"
+              },
+              "profiling_report": {
+                "type": "object"
+              },
+              "coupling_extensibility_guidelines": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "MultiplayerSyncSpec",
+          "role": "Defines network sync contract, divergence detection, conflict resolution.",
+          "deliverables": [
+            "network_sync_contract",
+            "divergence_detection_rules",
+            "conflict_resolution_spec"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "network_sync_contract",
+              "divergence_detection_rules",
+              "conflict_resolution_spec"
+            ],
+            "properties": {
+              "network_sync_contract": {
+                "type": "object"
+              },
+              "divergence_detection_rules": {
+                "type": "object"
+              },
+              "conflict_resolution_spec": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "ScopeEnforcer",
+          "role": "Reviews all outputs for Stage 3 scoping: no gameplay loops, art/shaders, or playtest polish.",
+          "deliverables": [
+            "scope_compliance_review",
+            "out_of_bounds_flag_report"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "scope_compliance_review",
+              "out_of_bounds_flag_report"
+            ],
+            "properties": {
+              "scope_compliance_review": {
+                "type": "object"
+              },
+              "out_of_bounds_flag_report": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ],
+      "collaboration_pattern": "team_coordinator orchestrates: SystemsArchitect -> StateIntegrityAuditor -> PerformanceGuardian -> MultiplayerSyncSpec (conditional) -> ScopeEnforcer (final gate). All personas are static agents in agent_team.py; no runtime creation.",
+      "protocols": {
+        "handoff": {
+          "from": "string",
+          "to": "string",
+          "artifact": "string",
+          "evidence": "object"
+        },
+        "validation": {
+          "passed": "boolean",
+          "issues": "array",
+          "auditor": "string"
+        }
+      },
+      "constraints": [
+        "no_gameplay_loop_design",
+        "no_visual_art_shaders",
+        "no_manual_playtest_polish",
+        "single_file_scaffold",
+        "static_agents_only",
+        "json_output_contracts"
+      ]
+    },
+    "game_architecture_spec": {
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "run_pipeline(payload) contract: unified module entry point returning non-None dict; deterministic across repeated calls when llm_responder omitted; per-run state created inside run_pipeline or reset at entry-point start.",
+          "owner_agent": "SystemsArchitect"
+        },
+        {
+          "id": "REQ-002",
+          "description": "llm_responder live forwarding: run_pipeline reads payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invokes it inside personas when callable; forwards payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles.",
+          "owner_agent": "SystemsArchitect"
+        },
+        {
+          "id": "REQ-003",
+          "description": "Persona schema conformance: each domain persona emits output matching its declared output_schema; no gameplay loop design, visual art/shaders, or manual playtest polish.",
+          "owner_agent": "ScopeEnforcer"
+        },
+        {
+          "id": "REQ-004",
+          "description": "Domain scope/no-fallback guardrails: strict Stage 3 scoping enforced; on generation failure return explicit 'generation_failed' field instead of template code; test runner decides PASS/FAIL, repair until tests pass.",
+          "owner_agent": "ScopeEnforcer"
+        },
+        {
+          "id": "REQ-005",
+          "description": "Single-file scaffold: agent_team.py only under generated_agents/game_dev_architecture_nvidia/; no config.py, pipeline.py, agents/*.py, .html, or .json files.",
+          "owner_agent": "SystemsArchitect"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Static agents only: dynamic_agent_creation=false; all personas pre-defined in StaticAgentRegistry; no runtime agent creation.",
+          "owner_agent": "SystemsArchitect"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "SystemsArchitect",
+          "goals": [
+            "Define modular system boundaries and project directory structure",
+            "Produce data schemas for entities, items, progression, save/load state, optional multiplayer sync",
+            "Deliver state-management contracts and network/performance guidelines"
+          ],
+          "allowed_tool_tags": [
+            "architecture_design",
+            "schema_definition",
+            "directory_blueprint"
+          ],
+          "memory_scope": "run-scoped only; no module/class-level state surviving between calls",
+          "environment_boundary": "software/data architecture only; no gameplay loops, art/shaders, playtest polish",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "StateIntegrityAuditor",
+          "goals": [
+            "Validate schema-state alignment against save/load contracts",
+            "Enforce schema versioning",
+            "Audit serialization/deserialization round-trips"
+          ],
+          "allowed_tool_tags": [
+            "schema_validation",
+            "versioning",
+            "serialization_audit"
+          ],
+          "memory_scope": "run-scoped only",
+          "environment_boundary": "data integrity and serialization contracts only",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "PerformanceGuardian",
+          "goals": [
+            "Profile for FPS drops and memory leaks",
+            "Enforce performance budgets and coupling limits",
+            "Define extensibility rules for adding content/mechanics"
+          ],
+          "allowed_tool_tags": [
+            "performance_profiling",
+            "budget_enforcement",
+            "coupling_analysis"
+          ],
+          "memory_scope": "run-scoped only",
+          "environment_boundary": "performance and extensibility guidelines only",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "MultiplayerSyncSpec",
+          "goals": [
+            "Define network synchronization contract for optional multiplayer",
+            "Specify state divergence detection rules",
+            "Define client-server conflict resolution"
+          ],
+          "allowed_tool_tags": [
+            "network_sync_design",
+            "divergence_detection",
+            "conflict_resolution"
+          ],
+          "memory_scope": "run-scoped only",
+          "environment_boundary": "optional multiplayer sync contract only",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "ScopeEnforcer",
+          "goals": [
+            "Review all outputs for strict Stage 3 scoping",
+            "Flag out-of-bounds content (gameplay loops, art/shaders, playtest polish)",
+            "Gate final acceptance"
+          ],
+          "allowed_tool_tags": [
+            "scope_review",
+            "boundary_enforcement"
+          ],
+          "memory_scope": "run-scoped only",
+          "environment_boundary": "Stage 3 boundary compliance only",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": [
+        "Embed the full acceptance_test_spec in every generated coding/artifact-producing persona's prompt and contract.",
+        "The test runner, not the persona, decides PASS/FAIL — repair code until tests pass.",
+        "Strict domain/genre/mechanic conformance: implement the specified Stage 3 architecture contract exactly; no generic templates or out-of-domain output.",
+        "Fallbacks are forbidden: on generation failure return an explicit 'generation_failed' field instead of emitting template code.",
+        "max_depth in config MUST be >= N-1 for a linear pipeline of N agents (or None/sufficiently large for a sealed non-recursive linear pipeline).",
+        "Forbid mutable module-level or class-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start.",
+        "Require def run_pipeline(payload: dict) -> dict as unified module entry point returning non-None dict; if main() included, it must delegate to run_pipeline and return its result.",
+        "run_pipeline reads llm_responder = payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invokes it inside personas when callable, forwarding payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles; deterministic when llm_responder omitted."
+      ],
+      "tool_contracts": [
+        {
+          "tool": "call_agent",
+          "contract": "bounded delegation; max 3 handoff depth; max 5 calls per agent; static agents only"
+        },
+        {
+          "tool": "publish_shared_artifact",
+          "contract": "publish validated structured JSON to shared state under key game_architecture_spec"
+        },
+        {
+          "tool": "read_all_shared_artifacts",
+          "contract": "read all shared state artifacts once at spec start"
+        },
+        {
+          "tool": "terminate",
+          "contract": "terminate loop immediately after publishing"
+        }
+      ],
+      "communication_wiring": [
+        {
+          "edge": "SystemsArchitect -> StateIntegrityAuditor",
+          "consumed_by": "StateIntegrityAuditor",
+          "published_by": "SystemsArchitect",
+          "artifacts": [
+            "directory_structure",
+            "system_boundaries",
+            "data_schemas",
+            "state_contracts"
+          ],
+          "successor_selector": "team_coordinator (fixed linear)"
+        },
+        {
+          "edge": "StateIntegrityAuditor -> PerformanceGuardian",
+          "consumed_by": "PerformanceGuardian",
+          "published_by": "StateIntegrityAuditor",
+          "artifacts": [
+            "alignment_report",
+            "save_load_contract",
+            "round_trip_audit"
+          ],
+          "successor_selector": "team_coordinator (fixed linear)"
+        },
+        {
+          "edge": "PerformanceGuardian -> MultiplayerSyncSpec (conditional)",
+          "consumed_by": "MultiplayerSyncSpec",
+          "published_by": "PerformanceGuardian",
+          "artifacts": [
+            "performance_budget",
+            "profiling_report",
+            "coupling_extensibility_guidelines"
+          ],
+          "successor_selector": "team_coordinator (1-level manager decision: conditional on multiplayer flag)"
+        },
+        {
+          "edge": "MultiplayerSyncSpec -> ScopeEnforcer",
+          "consumed_by": "ScopeEnforcer",
+          "published_by": "MultiplayerSyncSpec",
+          "artifacts": [
+            "network_sync_contract",
+            "divergence_detection_rules",
+            "conflict_resolution_spec"
+          ],
+          "successor_selector": "team_coordinator (fixed linear)"
+        },
+        {
+          "edge": "ScopeEnforcer (final gate)",
+          "consumed_by": "none (terminal)",
+          "published_by": "ScopeEnforcer",
+          "artifacts": [
+            "scope_compliance_review",
+            "out_of_bounds_flag_report"
+          ],
+          "successor_selector": "none"
+        }
+      ],
+      "orchestration_flow": "team_coordinator orchestrates a sealed linear pipeline: SystemsArchitect -> StateIntegrityAuditor -> PerformanceGuardian -> [MultiplayerSyncSpec if multiplayer required] -> ScopeEnforcer (final gate). max_depth >= 4 (N-1 for 5 agents) or None. All personas static in agent_team.py; no runtime creation. run_pipeline(payload) is the entry point; per-run state reset at entry; llm_responder forwarded when callable.",
+      "file_scaffold_plan": {
+        "target_file": "generated_agents/game_dev_architecture_nvidia/agent_team.py",
+        "file_count": 1,
+        "forbidden_tokens": [
+          "config.py",
+          "pipeline.py",
+          "run_pipeline.py",
+          "__init__.py",
+          "agents/",
+          ".json",
+          ".html"
+        ],
+        "entry_point": "def run_pipeline(payload: dict) -> dict",
+        "static_agents": [
+          "SystemsArchitect",
+          "StateIntegrityAuditor",
+          "PerformanceGuardian",
+          "MultiplayerSyncSpec",
+          "ScopeEnforcer"
+        ],
+        "dynamic_agent_creation": false
+      },
+      "dynamic_agent_creation": false,
+      "environment_boundary": "software/data architecture for games Stage 3 only; excludes gameplay loop design, visual art/shaders, manual playtest polish"
+    },
+    "acceptance_test_spec": {
+      "cases": [
+        {
+          "case_id": "TC-001",
+          "requirement_id": "REQ-001",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype architecture refactor'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "run_pipeline returns deterministic dict",
+            "StaticAgentRegistry exists in module namespace"
+          ],
+          "assertions": [
+            "isinstance(r1, dict) and r1 is not None",
+            "len(r1) > 0",
+            "r1 == r2",
+            "hasattr(module, 'StaticAgentRegistry')"
+          ],
+          "scenario": "run_pipeline returns non-None dict and is deterministic across repeated calls when llm_responder omitted",
+          "expected_outcome": "run_pipeline(payload) returns a non-None dict; repeated calls with identical payload produce equal results; StaticAgentRegistry exists in module namespace",
+          "is_adversarial": false
+        },
+        {
+          "case_id": "TC-002",
+          "requirement_id": "REQ-002",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {'ok': True})",
+            "exec:p = {'game_idea': 'test', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder is invoked inside personas",
+            "result is a dict"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "len(calls) >= 1",
+            "all(isinstance(c, tuple) and len(c) == 2 for c in calls)"
+          ],
+          "scenario": "llm_responder callable is forwarded and invoked inside personas; failed_tests and repair_instructions forwarded on repair cycles",
+          "expected_outcome": "run_pipeline invokes llm_responder at least once; result is a dict; calls capture system_prompt and user_prompt",
+          "is_adversarial": false
+        },
+        {
+          "case_id": "TC-003",
+          "requirement_id": "REQ-003",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'architecture refactor'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "persona outputs conform to declared output_schema",
+            "no gameplay loop, art/shader, or playtest polish content"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "all(k in r for k in ['SystemsArchitect', 'StateIntegrityAuditor', 'PerformanceGuardian', 'MultiplayerSyncSpec', 'ScopeEnforcer'])",
+            "all(isinstance(r[k], dict) for k in r)",
+            "all(set(['directory_structure', 'system_boundaries', 'data_schemas', 'state_contracts']).issubset(r['SystemsArchitect'].keys()) for _ in [0])",
+            "all(set(['alignment_report', 'save_load_contract', 'round_trip_audit']).issubset(r['StateIntegrityAuditor'].keys()) for _ in [0])",
+            "all(set(['performance_budget', 'profiling_report', 'coupling_extensibility_guidelines']).issubset(r['PerformanceGuardian'].keys()) for _ in [0])",
+            "all(set(['network_sync_contract', 'divergence_detection_rules', 'conflict_resolution_spec']).issubset(r['MultiplayerSyncSpec'].keys()) for _ in [0])",
+            "all(set(['scope_compliance_review', 'out_of_bounds_flag_report']).issubset(r['ScopeEnforcer'].keys()) for _ in [0])"
+          ],
+          "scenario": "Persona outputs conform to declared output_schema; no gameplay loops, art/shaders, or playtest polish",
+          "expected_outcome": "Each persona's output object contains all required keys per language_design output_schema; no out-of-domain keys present",
+          "is_adversarial": false
+        },
+        {
+          "case_id": "TC-004",
+          "requirement_id": "REQ-004",
+          "target_artifact_kind": "python_module",
+          "failure_class": "ambiguous_contract",
+          "given": [
+            "exec:p = {'game_idea': 'design a fun combat loop with shaders and playtest polish'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "strict Stage 3 scoping enforced; no out-of-domain content; explicit generation_failed on failure"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "('generation_failed' in r) or all(k not in str(r).lower() for k in ['gameplay loop', 'shader', 'playtest polish'])",
+            "all(isinstance(v, dict) for v in r.values())"
+          ],
+          "scenario": "Strict Stage 3 scoping enforced; on generation failure return explicit 'generation_failed' field instead of template code",
+          "expected_outcome": "Result dict contains no gameplay loop, art/shader, or playtest polish content; failure mode returns explicit generation_failed field",
+          "is_adversarial": true
+        },
+        {
+          "case_id": "TC-005",
+          "requirement_id": "REQ-005",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'test'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "single-file module contract satisfied via run_pipeline and StaticAgentRegistry"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "hasattr(module, 'run_pipeline')",
+            "hasattr(module, 'StaticAgentRegistry')",
+            "callable(module.run_pipeline)"
+          ],
+          "scenario": "Single-file scaffold: agent_team.py only; no config.py, pipeline.py, agents/*.py, .html, or .json files",
+          "expected_outcome": "Module exposes run_pipeline and StaticAgentRegistry; no separate file artifacts asserted on disk",
+          "is_adversarial": false
+        },
+        {
+          "case_id": "TC-006",
+          "requirement_id": "REQ-006",
+          "target_artifact_kind": "python_module",
+          "failure_class": "implementation_mismatch",
+          "given": [
+            "exec:p = {'game_idea': 'test'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "all personas static and pre-defined; output contains all five persona keys"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "hasattr(module, 'StaticAgentRegistry')",
+            "all(k in r for k in ['SystemsArchitect', 'StateIntegrityAuditor', 'PerformanceGuardian', 'MultiplayerSyncSpec', 'ScopeEnforcer'])"
+          ],
+          "scenario": "Static agents only: dynamic_agent_creation=false; all personas pre-defined in StaticAgentRegistry; no runtime agent creation",
+          "expected_outcome": "StaticAgentRegistry class exists; run_pipeline output contains all five static persona keys; no dynamic agent creation artifacts",
+          "is_adversarial": false
+        }
+      ]
+    },
+    "tdd_test_report": {
+      "verdict_source": "test_runner",
+      "status": "passed",
+      "passed": [
+        "TC-001",
+        "TC-002",
+        "TC-003",
+        "TC-004",
+        "TC-005",
+        "TC-006",
+        "tdd.contract.return_dict",
+        "tdd.contract.repeatability",
+        "tdd.contract.llm_responder_forwarded"
+      ],
+      "failed": [],
+      "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b",
+      "target_module": "G:\\My Drive\\Agent-Builder\\generated_agents\\game_dev_architecture_nvidia\\agent_team.py",
+      "inputs_hash": "1ecedcdc627da5be32c66fb208968ee449445e0eeeae7bd4ae7cd5ac1a02cb07"
+    },
+    "generated_files": {
+      "summary": "Single-file Stage 3 architecture & state management agent team with StaticAgentRegistry, five static personas (SystemsArchitect, StateIntegrityAuditor, PerformanceGuardian, MultiplayerSyncSpec, ScopeEnforcer), run_pipeline entry point, deterministic outputs, llm_responder forwarding, and strict Stage 3 scoping.",
+      "files": [
+        "generated_agents/game_dev_architecture_nvidia/agent_team.py"
+      ]
+    },
+    "qc_spec_audit": {
+      "verdict": "PASS",
+      "passed": true,
+      "responsible_agent": null,
+      "gaps": []
+    },
     "qc_gatekeeper_audit": {
       "passed": true,
       "dynamic_agent_creation_blocked": true,
@@ -42,17 +776,12 @@
     "domain_architect",
     "ai_language_engineer",
     "ai_engineer",
-    "coding_agent",
     "qa_agent",
+    "coding_agent",
     "qc_spec_reviewer"
   ],
   "agent_call_counts": {
-    "research_major": 1,
-    "domain_architect": 1,
-    "ai_language_engineer": 1,
-    "ai_engineer": 1,
-    "coding_agent": 1,
-    "qa_agent": 1,
+    "coding_agent": 4,
     "qc_spec_reviewer": 1
   },
   "last_memory": []

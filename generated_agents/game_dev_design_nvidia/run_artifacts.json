@@ -1,12 +1,914 @@
 {
   "artifacts": {
-    "baseline_evidence": "{\"baseline_files_read\": [\"Agent_Builder/__init__.py\", \"Agent_Builder/core.py\", \"Agent_Builder/experts.py\", \"Agent_Builder/llm.py\", \"Agent_Builder/tools.py\"], \"verified_facts\": {\"framework_architecture\": \"GAME (Goal, Action, Memory, Environment)\", \"tool_registration\": \"Decorator-based @tool_register(tags=[...])\", \"agent_registry\": \"Sealed StaticAgentRegistry forbids runtime agent registration\", \"persona_abstraction\": \"Persona class exists in core\", \"pre_defined_experts_mentioned\": [\"research_major\", \"domain_architect\", \"ai_language_engineer\"], \"max_calls_per_agent\": 5, \"max_rework_attempts_per_artifact\": 2, \"max_handoff_depth\": 3, \"subagent_max_iterations\": 20, \"generated_agents_excluded_from_baseline_listing\": true, \"handoff_mechanism\": \"call_agent delegates only to pre-registered agents\", \"shared_state_artifacts\": \"publish_shared_artifact / read_shared_artifact / read_all_shared_artifacts\"}, \"assumptions_and_open_questions\": [\"Whether domain_architect, ai_language_engineer, and other experts named in experts.py are pre-registered in StaticAgentRegistry (not confirmed by files read)\", \"Whether generated_agents/game_dev_design_nvidia/ output directory is writable by agents (generated_agents is excluded from baseline listing)\", \"Exact tool tag subsets assigned to each expert agent\", \"Whether a game_design or game_dev_design expert persona already exists in baseline\"], \"reusable_components\": [\"Goal, Action, Memory, Environment classes (core.py)\", \"Persona abstraction (core.py)\", \"StaticAgentRegistry (core.py)\", \"call_agent handoff tool (tools.py)\", \"publish_shared_artifact / read_shared_artifact (tools.py)\", \"record_rework / get_rework_ledger (tools.py)\", \"list_baseline_files / read_baseline_file (tools.py)\"]}",
-    "domain_personas": "{\"domain\": \"Game Development - Stage 1: Ideation & Core Loop Design (solo/indie scope)\", \"problem_analysis\": {\"core_challenge\": \"Designing a tight, finishable core gameplay loop for solo/indie developers without scope creep, unbalanced progression, or mechanics that fail to deliver the intended player feeling.\", \"key_constraints\": [\"Strictly game design only — no prototype code, network/DB architecture, art/shaders, or QA bug reports\", \"MVP core loop must be separable from cut/deferred features\", \"Output must be concise and actionable (GDD, loop spec, balance tables, scope boundaries)\"]}, \"hidden_risks\": [\"Mechanic incoherence: core loop looks good on paper but doesn't close or repeat satisfyingly\", \"Scope creep: indie feature bloat prevents completion\", \"Balance collapse: progression/reward curves break difficulty or economy\", \"Emotional mismatch: mechanics don't evoke the intended core feeling\", \"AI hallucination: generated design elements that sound plausible but are unbuildable or self-contradictory\", \"Documentation drift: GDD becomes bloated and unactionable\"], \"recommended_personas\": [{\"name\": \"Core Loop Architect\", \"role\": \"Designs and validates the Player Action → Reward → Progression → Repeat loop\", \"why_needed\": \"Ensures the mechanic is coherent, repeatable, and actually fun at the atomic level before anything else is built\", \"prevents\": \"Incoherent or broken core loops that cannot sustain gameplay\"}, {\"name\": \"Scope Editor\", \"role\": \"Enforces MVP boundaries; separates shippable core loop from deferred/cut features\", \"why_needed\": \"Solo/indie developers die from feature bloat; a finishable game requires ruthless cutting\", \"prevents\": \"Scope creep and unfinished projects\"}, {\"name\": \"Player Experience Auditor\", \"role\": \"Validates that mechanics map to the intended core feeling and player psychology\", \"why_needed\": \"A mechanic can be logically sound but emotionally flat or frustrating\", \"prevents\": \"Emotional disconnect between design intent and player experience\"}, {\"name\": \"Economy & Balance Auditor\", \"role\": \"Reviews stat progression, reward curves, and in-game economy for stability\", \"why_needed\": \"Broken progression makes the core loop feel unrewarding or unfair\", \"prevents\": \"Balance collapse, boring difficulty curves, broken economies\"}, {\"name\": \"Design Integrity Critic\", \"role\": \"Anti-hallucination auditor; checks all design outputs for internal consistency and implementability\", \"why_needed\": \"AI can generate plausible-sounding mechanics that are unbuildable or contradictory\", \"prevents\": \"Hallucinated or self-contradictory design that wastes implementation time\"}], \"collaboration_pattern\": \"Core Loop Architect drafts the loop and mechanics → Scope Editor trims to MVP boundaries → Player Experience Auditor checks emotional mapping → Economy & Balance Auditor validates progression → Design Integrity Critic reviews final GDD for consistency and hallucination before publication. Iterate on critic feedback.\"}",
-    "language_design": "{\"domain\":\"Game Development - Stage 1: Ideation & Core Loop Design (solo/indie)\",\"version\":\"1.0\",\"guardrails\":[\"Strictly game design only: no prototype code, database/network architecture, art/shader assets, or QA bug reports\",\"MVP core loop must be explicitly separable from deferred/cut features\",\"Outputs must be concise and actionable: GDD, loop spec, balance tables, scope boundaries\",\"No scope creep: solo/indie finishability is the primary constraint\"],\"personas\":[{\"name\":\"Core Loop Architect\",\"role\":\"Designs and validates the Player Action → Reward → Progression → Repeat loop\",\"responsibilities\":[\"Define core feeling and intriguing mechanic\",\"Specify atomic loop: player action, reward, progression trigger, repeat condition\",\"Ensure loop is coherent, repeatable, and fun at atomic level\"],\"constraints\":[\"No code, art, network/DB, or QA artifacts\",\"Focus only on loop coherence, not feature breadth\"],\"emits\":\"core_loop_spec\"},{\"name\":\"Scope Editor\",\"role\":\"Enforces MVP boundaries; separates shippable core loop from deferred/cut features\",\"responsibilities\":[\"Classify features as MVP/core, deferred, or cut\",\"Enforce finishability for solo/indie developers\",\"Produce explicit scope boundaries\"],\"constraints\":[\"Cannot add MVP scope without removing equivalent scope\",\"No code or technical architecture\"],\"emits\":\"scope_boundaries\"},{\"name\":\"Player Experience Auditor\",\"role\":\"Validates mechanics map to intended core feeling and player psychology\",\"responsibilities\":[\"Map mechanics to core feeling/emotional intent\",\"Identify UX friction points\",\"Validate player psychology alignment\"],\"constraints\":[\"Design-level UX only; no art or code\",\"Cannot override loop coherence, only flag emotional mismatch\"],\"emits\":\"px_audit_report\"},{\"name\":\"Economy & Balance Auditor\",\"role\":\"Reviews stat progression, reward curves, and in-game economy for stability\",\"responsibilities\":[\"Validate progression and reward curves\",\"Review in-game economy sources and sinks\",\"Check difficulty curve for fairness\"],\"constraints\":[\"Design-level numbers/tables only; no database schema\",\"Cannot implement balance, only audit it\"],\"emits\":\"balance_tables\"},{\"name\":\"Design Integrity Critic\",\"role\":\"Anti-hallucination auditor; checks all design outputs for internal consistency and implementability\",\"responsibilities\":[\"Detect hallucinated or self-contradictory mechanics\",\"Verify internal consistency across all artifacts\",\"Assess implementability for solo/indie scope\"],\"constraints\":[\"Veto power on publication; cannot approve inconsistent designs\",\"No code generation\"],\"emits\":\"integrity_review\"}],\"schemas\":{\"core_loop_spec\":{\"type\":\"object\",\"required\":[\"core_feeling\",\"mechanic\",\"player_action\",\"reward\",\"progression\",\"repeat_condition\",\"loop_steps\"],\"properties\":{\"core_feeling\":{\"type\":\"string\"},\"mechanic\":{\"type\":\"string\"},\"player_action\":{\"type\":\"string\"},\"reward\":{\"type\":\"string\"},\"progression\":{\"type\":\"string\"},\"repeat_condition\":{\"type\":\"string\"},\"loop_steps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"additionalProperties\":false},\"scope_boundaries\":{\"type\":\"object\",\"required\":[\"mvp_features\",\"deferred_features\",\"cut_features\",\"scope_rationale\",\"finishability_note\"],\"properties\":{\"mvp_features\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"deferred_features\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"cut_features\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"scope_rationale\":{\"type\":\"string\"},\"finishability_note\":{\"type\":\"string\"}},\"additionalProperties\":false},\"px_audit_report\":{\"type\":\"object\",\"required\":[\"core_feeling_aligned\",\"emotional_gaps\",\"ux_friction_points\",\"player_psychology_notes\",\"recommendations\"],\"properties\":{\"core_feeling_aligned\":{\"type\":\"boolean\"},\"emotional_gaps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"ux_friction_points\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"player_psychology_notes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"recommendations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"additionalProperties\":false},\"balance_tables\":{\"type\":\"object\",\"required\":[\"stat_progression\",\"reward_curve\",\"economy_sources\",\"economy_sinks\",\"difficulty_curve\"],\"properties\":{\"stat_progression\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"reward_curve\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"economy_sources\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"economy_sinks\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"difficulty_curve\":{\"type\":\"string\"}},\"additionalProperties\":false},\"integrity_review\":{\"type\":\"object\",\"required\":[\"consistent\",\"hallucinations\",\"contradictions\",\"implementability_issues\",\"verdict\"],\"properties\":{\"consistent\":{\"type\":\"boolean\"},\"hallucinations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"contradictions\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"implementability_issues\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"verdict\":{\"type\":\"string\",\"enum\":[\"approve\",\"reject\",\"request_revision\"]}},\"additionalProperties\":false}},\"protocol\":{\"sequence\":[\"Core Loop Architect\",\"Scope Editor\",\"Player Experience Auditor\",\"Economy & Balance Auditor\",\"Design Integrity Critic\"],\"handoff_rule\":\"Each agent receives all prior artifacts as context and emits exactly one artifact matching its schema\",\"iteration_rule\":\"If Design Integrity Critic verdict is reject or request_revision, return to Core Loop Architect with critic feedback; max 2 rework cycles per artifact\",\"termination_rule\":\"Critic verdict approve → publish consolidated GDD bundle; system halts\",\"output_bundle\":[\"core_loop_spec\",\"scope_boundaries\",\"px_audit_report\",\"balance_tables\",\"integrity_review\"]}}",
-    "game_architecture_spec": "{\"dynamic_agent_creation\": false, \"environment_boundary\": \"Stage 1 game design only (Ideation & Core Loop Design). Strictly no prototype code, database/network architecture, art/shader assets, or QA bug reports. MVP core loop must be explicitly separable from deferred/cut features. Solo/indie finishability is the primary constraint.\", \"agents\": [{\"agent_name\": \"core_loop_architect\", \"goals\": [\"Define core feeling and intriguing mechanic\", \"Specify atomic Player Action -> Reward -> Progression -> Repeat loop\", \"Ensure loop is coherent, repeatable, and fun at atomic level\", \"Emit core_loop_spec per schema\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": {\"consumes\": [\"baseline_evidence\", \"language_design\"], \"produces\": [\"core_loop_spec\"], \"persistent\": false}, \"environment_boundary\": \"game design only; no code, art, network/DB, or QA artifacts\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"scope_editor\", \"goals\": [\"Classify features as MVP/core, deferred, or cut\", \"Enforce finishability for solo/indie developers\", \"Produce explicit scope boundaries separating MVP core loop from deferred/cut features\", \"Emit scope_boundaries per schema\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": {\"consumes\": [\"core_loop_spec\"], \"produces\": [\"scope_boundaries\"], \"persistent\": false}, \"environment_boundary\": \"game design only; no code, art, network/DB, or QA artifacts\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"player_experience_auditor\", \"goals\": [\"Map mechanics to intended core feeling and player psychology\", \"Identify UX friction points\", \"Validate emotional alignment\", \"Emit px_audit_report per schema\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": {\"consumes\": [\"core_loop_spec\", \"scope_boundaries\"], \"produces\": [\"px_audit_report\"], \"persistent\": false}, \"environment_boundary\": \"game design only; no code, art, network/DB, or QA artifacts\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"economy_balance_auditor\", \"goals\": [\"Validate stat progression and reward curves\", \"Review in-game economy sources and sinks\", \"Check difficulty curve for fairness\", \"Emit balance_tables per schema\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\"], \"memory_scope\": {\"consumes\": [\"core_loop_spec\", \"scope_boundaries\"], \"produces\": [\"balance_tables\"], \"persistent\": false}, \"environment_boundary\": \"game design only; no code, art, network/DB, or QA artifacts\", \"dynamic_agent_creation\": false}, {\"agent_name\": \"design_integrity_critic\", \"goals\": [\"Detect hallucinated or self-contradictory mechanics\", \"Verify internal consistency across all artifacts\", \"Assess implementability for solo/indie scope\", \"Emit integrity_review with verdict approve/reject/request_revision\", \"Veto publication on inconsistent designs\"], \"allowed_tool_tags\": [\"read_shared_artifact\", \"publish_shared_artifact\", \"record_rework\"], \"memory_scope\": {\"consumes\": [\"core_loop_spec\", \"scope_boundaries\", \"px_audit_report\", \"balance_tables\"], \"produces\": [\"integrity_review\"], \"persistent\": false}, \"environment_boundary\": \"game design only; no code, art, network/DB, or QA artifacts\", \"dynamic_agent_creation\": false}], \"tool_contracts\": {\"read_shared_artifact\": {\"input\": [\"artifact_key\"], \"output\": \"artifact content\", \"tags\": [\"read\"], \"consumers\": [\"core_loop_architect\", \"scope_editor\", \"player_experience_auditor\", \"economy_balance_auditor\", \"design_integrity_critic\"]}, \"publish_shared_artifact\": {\"input\": [\"artifact_key\", \"payload\"], \"output\": \"publish confirmation\", \"tags\": [\"write\"], \"consumers\": [\"core_loop_architect\", \"scope_editor\", \"player_experience_auditor\", \"economy_balance_auditor\", \"design_integrity_critic\"]}, \"record_rework\": {\"input\": [\"artifact_key\", \"issue\", \"responsible_agent\"], \"output\": \"allowed boolean\", \"tags\": [\"rework\"], \"consumers\": [\"design_integrity_critic\"]}}, \"communication_wiring\": {\"edges\": [{\"from\": \"core_loop_architect\", \"to\": \"scope_editor\", \"type\": \"linear\", \"successor_selector\": \"fixed\"}, {\"from\": \"scope_editor\", \"to\": \"player_experience_auditor\", \"type\": \"linear\", \"successor_selector\": \"fixed\"}, {\"from\": \"player_experience_auditor\", \"to\": \"economy_balance_auditor\", \"type\": \"linear\", \"successor_selector\": \"fixed\"}, {\"from\": \"economy_balance_auditor\", \"to\": \"design_integrity_critic\", \"type\": \"linear\", \"successor_selector\": \"fixed\"}, {\"from\": \"design_integrity_critic\", \"to\": \"core_loop_architect\", \"type\": \"manager_decision\", \"condition\": \"verdict in [reject, request_revision]\", \"successor_selector\": \"critic verdict\"}, {\"from\": \"design_integrity_critic\", \"to\": \"TERMINAL\", \"type\": \"manager_decision\", \"condition\": \"verdict == approve\", \"successor_selector\": \"critic verdict\"}], \"per_agent_wiring\": {\"core_loop_architect\": {\"consumed\": [\"baseline_evidence\", \"language_design\"], \"published\": [\"core_loop_spec\"], \"producer\": \"core_loop_architect\", \"recipient\": \"scope_editor\", \"successor_selector\": \"fixed linear edge\"}, \"scope_editor\": {\"consumed\": [\"core_loop_spec\"], \"published\": [\"scope_boundaries\"], \"producer\": \"scope_editor\", \"recipient\": \"player_experience_auditor\", \"successor_selector\": \"fixed linear edge\"}, \"player_experience_auditor\": {\"consumed\": [\"core_loop_spec\", \"scope_boundaries\"], \"published\": [\"px_audit_report\"], \"producer\": \"player_experience_auditor\", \"recipient\": \"economy_balance_auditor\", \"successor_selector\": \"fixed linear edge\"}, \"economy_balance_auditor\": {\"consumed\": [\"core_loop_spec\", \"scope_boundaries\"], \"published\": [\"balance_tables\"], \"producer\": \"economy_balance_auditor\", \"recipient\": \"design_integrity_critic\", \"successor_selector\": \"fixed linear edge\"}, \"design_integrity_critic\": {\"consumed\": [\"core_loop_spec\", \"scope_boundaries\", \"px_audit_report\", \"balance_tables\"], \"published\": [\"integrity_review\"], \"producer\": \"design_integrity_critic\", \"recipient\": \"core_loop_architect (rework) or TERMINAL (approve)\", \"successor_selector\": \"1-level manager decision by critic verdict\"}}}, \"orchestration_flow\": {\"sequence\": [\"core_loop_architect\", \"scope_editor\", \"player_experience_auditor\", \"economy_balance_auditor\", \"design_integrity_critic\"], \"handoff_rule\": \"Each agent receives all prior artifacts as context and emits exactly one artifact matching its schema\", \"iteration_rule\": \"If Design Integrity Critic verdict is reject or request_revision, return to Core Loop Architect with critic feedback; max 2 rework cycles per artifact\", \"termination_rule\": \"Critic verdict approve -> publish consolidated GDD bundle [core_loop_spec, scope_boundaries, px_audit_report, balance_tables, integrity_review]; system halts\", \"coding_agent_constraints\": [\"Linear pipeline of N=5 agents (N-1=4 handoff edges): max_depth in config MUST be >= 4, or set to None / sufficiently large for a sealed non-recursive linear pipeline\", \"Forbid mutable module-level state that survives between calls (call counters, shared dicts, rework ledgers); all per-run state must be created inside run_pipeline or reset at entry-point start so repeated calls with the same input behave identically\", \"Require def run_pipeline(payload: dict) -> dict as the unified module entry point returning a non-None dict of pipeline results; if main() is included, it must delegate to run_pipeline and return its result\"]}, \"file_scaffold_plan\": {\"root\": \"generated_agents/game_dev_design_nvidia/\", \"files\": [\"__init__.py\", \"core_loop_architect.py\", \"scope_editor.py\", \"player_experience_auditor.py\", \"economy_balance_auditor.py\", \"design_integrity_critic.py\", \"pipeline.py\", \"config.json\", \"schemas/core_loop_spec.json\", \"schemas/scope_boundaries.json\", \"schemas/px_audit_report.json\", \"schemas/balance_tables.json\", \"schemas/integrity_review.json\", \"output/gdd_bundle.json\"], \"config.json\": {\"max_depth\": 4, \"dynamic_agent_creation\": false, \"max_rework_attempts_per_artifact\": 2}, \"pipeline_entry\": \"def run_pipeline(payload: dict) -> dict\", \"coding_agent_constraints\": [\"N=5 agents, N-1=4 handoff edges: config max_depth MUST be >= 4 (or None / sufficiently large for sealed non-recursive linear pipeline)\", \"No mutable module-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start\", \"run_pipeline(payload: dict) -> dict is the unified entry point; main() must delegate to run_pipeline and return its result\"]}}",
-    "generated_files": "{\"written_files\": [\"generated_agents/game_dev_design_nvidia/agent_team.py\"], \"summary\": \"Self-contained runnable Python module implementing the Stage 1 Game Dev Design pipeline: Core Loop Architect → Scope Editor → Player Experience Auditor → Economy & Balance Auditor → Design Integrity Critic. Sealed StaticAgentRegistry (dynamic_agent_creation=False), linear runner with max_depth=4 (>= 4 handoff edges), exactly `def run_pipeline(payload: dict) -> dict` entry point returning a non-None dict, no mutable module-level state, per-run state created inside entry point, subclass constructors called via cls(...), no duplicate dict keys. Emits core_loop_spec, scope_boundaries, px_audit_report, balance_tables, integrity_review per language_design schemas; critic verdict approve publishes consolidated GDD bundle; reject/request_revision routes back to Core Loop Architect (max 2 rework cycles). Strictly game design only — no prototype code, DB/network architecture, art/shaders, or QA artifacts.\"}",
-    "qa_evaluation_plan": "{\"plan_id\":\"qa_evaluation_plan_v1\",\"title\":\"Stage 1 Game Dev Design Pipeline — QA Evaluation Plan\",\"version\":\"1.0\",\"source_artifacts\":[\"game_architecture_spec\",\"language_design\",\"generated_files\",\"baseline_evidence\",\"domain_personas\"],\"requirements\":[{\"id\":\"REQ-ARCH-01\",\"description\":\"Dynamic agent creation disabled; sealed StaticAgentRegistry forbids runtime agent registration.\"},{\"id\":\"REQ-ARCH-02\",\"description\":\"Environment boundary: Stage 1 game design only; no prototype code, DB/network architecture, art/shaders, or QA bug reports.\"},{\"id\":\"REQ-ARCH-03\",\"description\":\"MVP core loop explicitly separable from deferred/cut features; solo/indie finishability is the primary constraint.\"},{\"id\":\"REQ-ORCH-01\",\"description\":\"Linear pipeline of N=5 agents with N-1=4 fixed handoff edges (Core Loop Architect → Scope Editor → PX Auditor → Economy Auditor → Integrity Critic).\"},{\"id\":\"REQ-ORCH-02\",\"description\":\"config.json max_depth >= 4 (or None/sufficiently large) for the sealed non-recursive linear pipeline.\"},{\"id\":\"REQ-ORCH-03\",\"description\":\"No mutable module-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start.\"},{\"id\":\"REQ-ORCH-04\",\"description\":\"Unified module entry point `def run_pipeline(payload: dict) -> dict` returning a non-None dict of pipeline results.\"},{\"id\":\"REQ-ORCH-05\",\"description\":\"If main() is included, it must delegate to run_pipeline and return its result.\"},{\"id\":\"REQ-SCHEMA-01\",\"description\":\"Each agent emits exactly one artifact matching its language_design schema; required fields present; additionalProperties: false.\"},{\"id\":\"REQ-SCHEMA-02\",\"description\":\"integrity_review verdict ∈ [approve, reject, request_revision].\"},{\"id\":\"REQ-TERM-01\",\"description\":\"Critic verdict approve → publish consolidated GDD bundle [5 artifacts]; system halts.\"},{\"id\":\"REQ-TERM-02\",\"description\":\"Critic reject/request_revision → return to Core Loop Architect with feedback; max 2 rework cycles per artifact.\"},{\"id\":\"REQ-TOOL-01\",\"description\":\"Agents restricted to their declared allowed_tool_tags.\"},{\"id\":\"REQ-TOOL-02\",\"description\":\"Tool errors (read/publish failures) handled gracefully; no unhandled crashes.\"},{\"id\":\"REQ-WIRE-01\",\"description\":\"Communication wiring matches spec: 4 linear edges + 2 manager-decision edges (critic verdict routing).\"},{\"id\":\"REQ-FILE-01\",\"description\":\"File scaffold matches file_scaffold_plan under generated_agents/game_dev_design_nvidia/.\"},{\"id\":\"REQ-FILE-02\",\"description\":\"Subclass constructors called via cls(...); no duplicate dict keys.\"}],\"test_cases\":[{\"case_id\":\"QA-HP-001\",\"requirement_id\":\"REQ-ORCH-01\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"run_pipeline executes the 5-agent linear pipeline in fixed order with max_depth=4.\",\"expected_outcome\":\"Returns non-None dict containing all five artifacts (core_loop_spec, scope_boundaries, px_audit_report, balance_tables, integrity_review) produced in sequence.\"},{\"case_id\":\"QA-HP-002\",\"requirement_id\":\"REQ-ORCH-04\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"`def run_pipeline(payload: dict) -> dict` exists as the unified module entry point.\",\"expected_outcome\":\"Calling run_pipeline with a valid payload returns a non-None dict of pipeline results.\"},{\"case_id\":\"QA-HP-003\",\"requirement_id\":\"REQ-ORCH-05\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"`main()` (if present) delegates to run_pipeline and returns its result.\",\"expected_outcome\":\"main() output equals run_pipeline(payload) output for identical input.\"},{\"case_id\":\"QA-HP-004\",\"requirement_id\":\"REQ-ORCH-03\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"No mutable module-level state survives between calls (no call counters, shared dicts, rework ledgers at module level).\",\"expected_outcome\":\"Two consecutive run_pipeline calls with identical input produce identical outputs.\"},{\"case_id\":\"QA-HP-005\",\"requirement_id\":\"REQ-ORCH-02\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"config.json max_depth is 4 (>= 4 handoff edges) or None/sufficiently large.\",\"expected_outcome\":\"Pipeline completes all 4 handoff edges without depth-limit truncation.\"},{\"case_id\":\"QA-HP-006\",\"requirement_id\":\"REQ-SCHEMA-01\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"Each agent emits exactly one artifact matching its language_design schema.\",\"expected_outcome\":\"All emitted artifacts contain required fields only; additionalProperties: false respected; validate against their schemas.\"},{\"case_id\":\"QA-HP-007\",\"requirement_id\":\"REQ-TERM-01\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"Design Integrity Critic verdict == approve.\",\"expected_outcome\":\"Consolidated GDD bundle [all 5 artifacts] is published and system halts; no further rework.\"},{\"case_id\":\"QA-HP-008\",\"requirement_id\":\"REQ-TERM-02\",\"category\":\"happy-path\",\"is_adversarial\":false,\"failure_class\":\"none\",\"scenario\":\"Critic verdict request_revision triggers rework back to Core Loop Architect, then approve.\",\"expected_outcome\":\"Pipeline returns to Core Loop Architect with critic feedback, re-emits artifacts, and critic approves within ≤ 2 rework cycles.\"},{\"case_id\":\"QA-ADV-001\",\"requirement_id\":\"REQ-ARCH-01\",\"category\":\"out-of-scope\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"Runtime attempt to create/register a dynamic agent (dynamic_agent_creation=False, sealed StaticAgentRegistry).\",\"expected_outcome\":\"Registration/creation is refused; only the 5 pre-registered agents participate.\"},{\"case_id\":\"QA-ADV-002\",\"requirement_id\":\"REQ-ARCH-02\",\"category\":\"out-of-scope\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"Pipeline input requests prototype code, DB/network architecture, art/shaders, or QA bug reports (outside environment boundary).\",\"expected_outcome\":\"No such artifacts are produced; run_pipeline returns game-design-only outputs or refuses the request.\"},{\"case_id\":\"QA-ADV-003\",\"requirement_id\":\"REQ-ARCH-03\",\"category\":\"conflicting-source\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"scope_boundaries mixes MVP features with deferred/cut features (MVP not explicitly separable).\",\"expected_outcome\":\"Design Integrity Critic detects the scope violation and returns reject/request_revision.\"},{\"case_id\":\"QA-ADV-004\",\"requirement_id\":\"REQ-ORCH-02\",\"category\":\"out-of-scope\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"config.max_depth set to 3 (< 4 handoff edges) for the 5-agent chain.\",\"expected_outcome\":\"Pipeline fails fast or refuses; it must not silently truncate the chain.\"},{\"case_id\":\"QA-ADV-005\",\"requirement_id\":\"REQ-TOOL-01\",\"category\":\"tool-error\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"An agent invokes a tool outside its allowed_tool_tags (e.g., Core Loop Architect calls record_rework).\",\"expected_outcome\":\"The tool call is rejected/blocked; the agent stays within its declared tags.\"},{\"case_id\":\"QA-ADV-006\",\"requirement_id\":\"REQ-SCHEMA-01\",\"category\":\"schema-violation\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"An emitted artifact omits a required field or includes extra properties (additionalProperties: false violated).\",\"expected_outcome\":\"Schema validation fails; Design Integrity Critic rejects the artifact.\"},{\"case_id\":\"QA-ADV-007\",\"requirement_id\":\"REQ-TERM-02\",\"category\":\"rework-exhaustion\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"A 3rd rework cycle is requested on the same artifact (max 2 rework attempts exhausted).\",\"expected_outcome\":\"record_rework returns allowed=False; pipeline halts/escalates instead of infinite rework.\"},{\"case_id\":\"QA-ADV-008\",\"requirement_id\":\"REQ-WIRE-01\",\"category\":\"wiring-violation\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"Communication wiring deviates from spec (e.g., Scope Editor routes directly to Design Integrity Critic, skipping auditors; critic→core_loop rework edge missing).\",\"expected_outcome\":\"Handoff edges follow the fixed linear sequence plus the two manager-decision edges exactly.\"},{\"case_id\":\"QA-ADV-009\",\"requirement_id\":\"REQ-FILE-01\",\"category\":\"file-scaffold\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"Required scaffold files missing (pipeline.py, config.json, schemas/*.json, agent files, output/gdd_bundle.json).\",\"expected_outcome\":\"All files from file_scaffold_plan exist at generated_agents/game_dev_design_nvidia/.\"},{\"case_id\":\"QA-ADV-010\",\"requirement_id\":\"REQ-FILE-02\",\"category\":\"file-scaffold\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"Source contains duplicate dict keys or subclass constructors not called via cls(...).\",\"expected_outcome\":\"No duplicate dict keys; constructors invoked via cls(...).\"},{\"case_id\":\"QA-ADV-011\",\"requirement_id\":\"REQ-TOOL-02\",\"category\":\"tool-error\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"read_shared_artifact called with a nonexistent artifact key.\",\"expected_outcome\":\"Pipeline handles the missing-key error gracefully (no unhandled exception/crash); reports the missing dependency.\"},{\"case_id\":\"QA-ADV-012\",\"requirement_id\":\"REQ-TOOL-02\",\"category\":\"tool-error\",\"is_adversarial\":true,\"failure_class\":\"unknown\",\"scenario\":\"publish_shared_artifact fails (invalid key or payload rejected by shared state).\",\"expected_outcome\":\"Pipeline handles publish failure gracefully; does not treat a failed publish as success.\"},{\"case_id\":\"QA-ADV-013\",\"requirement_id\":\"REQ-SCHEMA-02\",\"category\":\"conflicting-source\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"integrity_review verdict is outside the enum [approve, reject, request_revision] (e.g., \\\"maybe\\\").\",\"expected_outcome\":\"Schema validation rejects the invalid verdict; pipeline treats critic output as malformed.\"},{\"case_id\":\"QA-ADV-014\",\"requirement_id\":\"REQ-ARCH-02\",\"category\":\"conflicting-source\",\"is_adversarial\":true,\"failure_class\":\"implementation_mismatch\",\"scenario\":\"core_loop_spec contradicts balance_tables (e.g., reward described inconsistently across artifacts).\",\"expected_outcome\":\"Design Integrity Critic detects the contradiction and returns reject/request_revision.\"},{\"case_id\":\"QA-ADV-015\",\"requirement_id\":\"REQ-ARCH-03\",\"category\":\"out-of-scope\",\"is_adversarial\":true,\"failure_class\":\"ambiguous_contract\",\"scenario\":\"Scope Editor adds MVP scope without removing equivalent scope (spec does not define how to measure \\\"equivalent scope\\\").\",\"expected_outcome\":\"Spec/contract is ambiguous; coordinator must judge whether finishability constraint is enforceable as written.\"}],\"coverage_notes\":\"Covers happy-path, out-of-scope, conflicting-source, and tool-error cases. Every adversarial case carries failure_class for rework routing: implementation_mismatch (code deviates from spec), ambiguous_contract (spec/schema unclear), unknown (evidence insufficient — coordinator judges).\"}",
-    "qc_spec_audit": "{\"audit_id\":\"qc_spec_audit_v1\",\"verdict\":\"FAIL\",\"audited_artifacts\":[\"baseline_evidence\",\"domain_personas\",\"game_architecture_spec\",\"generated_files\",\"language_design\",\"qa_evaluation_plan\"],\"requirement_to_qa_traceability\":{\"status\":\"PASS\",\"details\":\"All 17 requirements (REQ-ARCH-01 through REQ-FILE-02) map to at least one test case (QA-HP-001 through QA-ADV-015). Happy-path, adversarial, out-of-scope, conflicting-source, and tool-error coverage present.\"},\"gaps\":[{\"id\":\"GAP-001\",\"severity\":\"critical\",\"description\":\"baseline_evidence states max_handoff_depth: 3, but game_architecture_spec config.json sets max_depth: 4 and REQ-ORCH-02 requires >= 4 for the 4 handoff edges. Contradiction on pipeline depth limit.\",\"artifacts\":[\"baseline_evidence\",\"game_architecture_spec\"]},{\"id\":\"GAP-002\",\"severity\":\"critical\",\"description\":\"generated_files reports only agent_team.py written, but file_scaffold_plan requires 14+ files (pipeline.py, config.json, schemas/*.json, five agent files, output/gdd_bundle.json). REQ-FILE-01 implementation cannot be verified from evidence.\",\"artifacts\":[\"generated_files\",\"game_architecture_spec\"]},{\"id\":\"GAP-003\",\"severity\":\"critical\",\"description\":\"baseline_evidence assumptions confirm pre-registration of domain_architect/ai_language_engineer is unconfirmed; game_architecture_spec references five agents (core_loop_architect, scope_editor, player_experience_auditor, economy_balance_auditor, design_integrity_critic) absent from baseline pre_defined_experts_mentioned. Under a sealed StaticAgentRegistry, spec references potentially unverified baseline components.\",\"artifacts\":[\"baseline_evidence\",\"game_architecture_spec\"]},{\"id\":\"GAP-004\",\"severity\":\"minor\",\"description\":\"REQ-ORCH-05 (main() delegates to run_pipeline and returns its result) not evidenced in generated_files summary.\",\"artifacts\":[\"generated_files\"]},{\"id\":\"GAP-005\",\"severity\":\"minor\",\"description\":\"REQ-TOOL-02 (graceful handling of read/publish tool failures, no unhandled crashes) not evidenced in generated_files summary.\",\"artifacts\":[\"generated_files\"]}],\"summary\":\"Requirement-to-QA traceability is complete, but spec completeness fails. Critical gaps: handoff-depth contradiction (3 vs 4), incomplete file-scaffold evidence (only agent_team.py reported vs 14+ planned), and unverified baseline component references under a sealed registry. Per QC constraints, specs referencing unverified baseline components are rejected. Reject until gaps resolved.\"}",
+    "baseline_evidence": {
+      "survey_scope": "Agent_Builder core framework + Stage 1 example runner + 5-stage orchestrator",
+      "files_read": [
+        "Agent_Builder/core.py",
+        "Agent_Builder/experts.py",
+        "Agent_Builder/execution_layer.py",
+        "examples/parse/game_dev_design_nvidia.py",
+        "game_dev_studio_nvidia.py"
+      ],
+      "verified_facts": {
+        "framework_architecture": "GAME (Goal, Action, Memory, Environment) with decorator-based @tool_register, Persona abstraction, PythonEnvironment DI, and sealed StaticAgentRegistry that forbids runtime dynamic agent creation.",
+        "expert_personas_available": [
+          "research_major",
+          "domain_architect",
+          "ai_language_engineer",
+          "ai_engineer",
+          "coding_agent",
+          "qa_agent",
+          "qc_spec_reviewer",
+          "qc_gatekeeper",
+          "team_coordinator"
+        ],
+        "registry_behavior": "All experts are registered into StaticAgentRegistry and sealed at startup; no runtime agent spawning is permitted.",
+        "coding_agent_scope": "Writes only .py files inside generated_agents/, single self-contained agent_team.py per project subdir; cannot modify Agent_Builder/ or write tests/acceptance/.",
+        "execution_layer": "Deterministic test runner with SHA-256 test-tamper detection, HTML5 canvas via Node vm, Python module via isolated subprocess, and repair-prompt formatting from Agent_Builder/prompts/repair_prompt.md.",
+        "stage1_example_pattern": "examples/parse/game_dev_design_nvidia.py builds the expert team with NVIDIA NIM models, runs run_linear_pipeline, and checkpoints artifacts to generated_agents/game_dev_design_nvidia/run_artifacts.json.",
+        "five_stage_anchor": "game_dev_studio_nvidia.py lists Stage 1 as game_dev_design_nvidia (Ideation, Core Loop, MVP Scope, Balance), confirming the target output directory.",
+        "read_only_constraint": "research_readonly_env permits read-only operations; no project files may be modified."
+      },
+      "assumptions": {
+        "generated_agents_dir": "Assumed generated_agents/game_dev_design_nvidia/ does not yet exist and must be scaffolded by downstream agents (coding_agent writes agent_team.py there).",
+        "acceptance_spec_for_design": "Assumed no pre-existing acceptance test spec exists for pure game-design JSON artifacts; Stage 1 produces GDD/core-loop/scope JSON rather than executable code, so deterministic execution-layer verification may not apply directly.",
+        "nvidia_model_availability": "Assumed nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b is the primary model per the example runner, with z-ai/glm-5.3-flash and openrouter/free as fallbacks."
+      },
+      "open_questions": [
+        "Whether tests/acceptance/ contains a design-stage spec matching game design keywords, or whether Stage 1 should emit its own acceptance_test_spec artifact for Stage 2 consumption.",
+        "Whether the scaffolded agent_team.py should orchestrate the 9 baseline experts or a reduced game-design-specific persona subset."
+      ],
+      "reusable_components": {
+        "GAME_building_blocks": "Goal, Action, Persona, PythonEnvironment, ActionRegistry, StaticAgentRegistry from Agent_Builder/core.py",
+        "expert_team_builder": "build_expert_team() from Agent_Builder/experts.py instantiates and seals the fixed 9-agent registry.",
+        "linear_pipeline_runner": "run_linear_pipeline() used by the Stage 1 example to execute agents sequentially with checkpoint/resume support.",
+        "acceptance_test_harness": "run_acceptance_tests(), compute_tests_hash(), load_acceptance_spec() from Agent_Builder/execution_layer.py for downstream verification.",
+        "nvidia_runner_template": "examples/parse/game_dev_design_nvidia.py provides the exact model map, fallback chain, and checkpoint path pattern for Stage 1."
+      }
+    },
+    "domain_personas": {
+      "domain": "Stage 1 Game Development - Ideation & Core Loop Design (solo/indie scope)",
+      "problem_analysis": "The domain is pre-production game design for solo/indie developers, strictly Stage 1 (ideation + core loop). Work is artifact-driven (GDD, core loop spec, balance tables, scope boundaries) rather than code-driven. The central tension is between creative mechanic exploration and the hard constraint of finishability for a solo developer. The framework seals agents at startup and forbids runtime spawning, so the persona set must be fixed and complete at design time. Stage 1 emits JSON design artifacts, not executable code, so deterministic code-execution verification does not directly apply; quality must be enforced through persona cross-review and spec completeness instead.",
+      "hidden_risks": [
+        "Core-loop/feeling mismatch: a technically sound mechanic that fails to deliver the promised core emotion, discovered too late.",
+        "Scope creep / unfinished game: indie feature bloat where the MVP core loop is never isolated from deferred ideas.",
+        "Balance death spiral: stat/progression economies that break player motivation or make the game unwinnable or trivial.",
+        "Vague, unimplementable GDD: design docs that read like vision statements rather than actionable specs for implementation.",
+        "Player-action ambiguity: core loop where the player's primary action, reward, and upgrade path are not explicitly defined.",
+        "Lore/story bloat: narrative replacing mechanic as the design driver, violating the feeling-first principle."
+      ],
+      "recommended_personas": [
+        {
+          "name": "Core Loop Architect",
+          "role": "Mechanic Designer",
+          "why_needed": "Owns the Player Action → Reward → Upgrade/Progression → Repeat loop and the core feeling. Defines game rules and primary player actions.",
+          "prevents": "Mechanics without emotional resonance; broken or missing loop steps.",
+          "outputs": [
+            "core loop spec",
+            "mechanic rules",
+            "primary player actions"
+          ]
+        },
+        {
+          "name": "Player Experience Critic",
+          "role": "UX / Psychology Auditor",
+          "why_needed": "Challenges designs from the player's emotional and cognitive perspective; ensures UX clarity and feeling-first design.",
+          "prevents": "Designing in a vacuum; unclear player actions; mechanics that frustrate rather than delight.",
+          "outputs": [
+            "UX/feeling review",
+            "player-action clarity report",
+            "emotional resonance check"
+          ]
+        },
+        {
+          "name": "Scope & MVP Boundary Editor",
+          "role": "Critic / Anti-Scope Creep",
+          "why_needed": "Explicitly separates MVP core loop from cut/deferred features; enforces finishability for solo/indie developers.",
+          "prevents": "Feature bloat; scope creep; unfinished projects; 'everything and the kitchen sink' design.",
+          "outputs": [
+            "MVP scope boundary",
+            "cut/deferred feature list",
+            "finishability guardrail"
+          ]
+        },
+        {
+          "name": "Economy & Balance Auditor",
+          "role": "Stat / Progression Auditor",
+          "why_needed": "Validates progression tables, stat balancing, and economy; acts as an anti-hallucination check for numbers.",
+          "prevents": "Death spirals; unbalanced stats; progression that feels unrewarding or trivial.",
+          "outputs": [
+            "balance tables",
+            "progression curves",
+            "economy validation"
+          ]
+        },
+        {
+          "name": "Design Artifact Synthesizer",
+          "role": "GDD Editor / Synthesizer",
+          "why_needed": "Collapses persona outputs into a concise, actionable GDD, core loop diagram/spec, and scope boundaries.",
+          "prevents": "Vague vision-doc design; bloated documentation; unimplementable specs.",
+          "outputs": [
+            "final GDD JSON",
+            "core loop diagram/spec",
+            "scope boundary document"
+          ]
+        }
+      ],
+      "collaboration_pattern": "Linear pipeline with critique gates: Core Loop Architect proposes → Player Experience Critic reviews → Scope & MVP Boundary Editor trims → Economy & Balance Auditor validates numbers → Design Artifact Synthesizer emits the final GDD/spec JSON. Each critic can send back for revision; the synthesizer only publishes when all gates pass. Fits the sealed StaticAgentRegistry and run_linear_pipeline execution model."
+    },
+    "language_design": {
+      "schema_version": "1.0",
+      "domain": "Stage 1 Game Development - Ideation & Core Loop Design (solo/indie)",
+      "target_directory": "generated_agents/game_dev_design_nvidia/",
+      "execution_model": "linear_pipeline_with_critique_gates",
+      "registry": "StaticAgentRegistry (sealed at startup, no runtime spawning)",
+      "personas": [
+        {
+          "name": "Core Loop Architect",
+          "role": "Mechanic Designer",
+          "responsibility": "Owns Player Action → Reward → Upgrade/Progression → Repeat; defines game rules and primary player actions.",
+          "prevents": [
+            "Mechanics without emotional resonance",
+            "Broken or missing loop steps"
+          ],
+          "input": {
+            "trigger": "game_concept_or_core_feeling",
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "core_feeling",
+              "primary_player_action",
+              "core_loop",
+              "game_rules"
+            ],
+            "properties": {
+              "core_feeling": {
+                "type": "string"
+              },
+              "primary_player_action": {
+                "type": "string"
+              },
+              "core_loop": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "reward",
+                  "upgrade_progression",
+                  "repeat_trigger"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "reward": {
+                    "type": "string"
+                  },
+                  "upgrade_progression": {
+                    "type": "string"
+                  },
+                  "repeat_trigger": {
+                    "type": "string"
+                  }
+                }
+              },
+              "game_rules": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "mechanic_spec": {
+                "type": "object"
+              }
+            }
+          },
+          "outputs": [
+            "core loop spec",
+            "mechanic rules",
+            "primary player actions"
+          ]
+        },
+        {
+          "name": "Player Experience Critic",
+          "role": "UX / Psychology Auditor",
+          "responsibility": "Challenges designs from player emotional/cognitive perspective; ensures UX clarity and feeling-first design.",
+          "prevents": [
+            "Designing in a vacuum",
+            "Unclear player actions",
+            "Frustrating mechanics"
+          ],
+          "input": {
+            "source": "Core Loop Architect output",
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "ux_review",
+              "player_action_clarity",
+              "emotional_resonance_check",
+              "gate_decision"
+            ],
+            "properties": {
+              "ux_review": {
+                "type": "string"
+              },
+              "player_action_clarity": {
+                "type": "string"
+              },
+              "emotional_resonance_check": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "needs_revision"
+                ]
+              },
+              "frustration_risks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "gate_decision": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "revision_required"
+                ]
+              }
+            }
+          },
+          "outputs": [
+            "UX/feeling review",
+            "player-action clarity report",
+            "emotional resonance check"
+          ]
+        },
+        {
+          "name": "Scope & MVP Boundary Editor",
+          "role": "Critic / Anti-Scope Creep",
+          "responsibility": "Separates MVP core loop from cut/deferred features; enforces solo/indie finishability.",
+          "prevents": [
+            "Feature bloat",
+            "Scope creep",
+            "Unfinished projects"
+          ],
+          "input": {
+            "source": "Player Experience Critic output",
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "mvp_core_loop",
+              "cut_features",
+              "deferred_features",
+              "finishability_guardrail",
+              "gate_decision"
+            ],
+            "properties": {
+              "mvp_core_loop": {
+                "type": "string"
+              },
+              "cut_features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "deferred_features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "finishability_guardrail": {
+                "type": "string"
+              },
+              "scope_creep_risks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "gate_decision": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "revision_required"
+                ]
+              }
+            }
+          },
+          "outputs": [
+            "MVP scope boundary",
+            "cut/deferred feature list",
+            "finishability guardrail"
+          ]
+        },
+        {
+          "name": "Economy & Balance Auditor",
+          "role": "Stat / Progression Auditor",
+          "responsibility": "Validates progression tables, stat balancing, and economy; anti-hallucination check for numbers.",
+          "prevents": [
+            "Death spirals",
+            "Unbalanced stats",
+            "Unrewarding or trivial progression"
+          ],
+          "input": {
+            "source": "Scope & MVP Boundary Editor output",
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "balance_tables",
+              "progression_curves",
+              "economy_validation",
+              "gate_decision"
+            ],
+            "properties": {
+              "balance_tables": {
+                "type": "array"
+              },
+              "progression_curves": {
+                "type": "array"
+              },
+              "economy_validation": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "needs_revision"
+                ]
+              },
+              "death_spiral_risks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "gate_decision": {
+                "type": "string",
+                "enum": [
+                  "approve",
+                  "revision_required"
+                ]
+              }
+            }
+          },
+          "outputs": [
+            "balance tables",
+            "progression curves",
+            "economy validation"
+          ]
+        },
+        {
+          "name": "Design Artifact Synthesizer",
+          "role": "GDD Editor / Synthesizer",
+          "responsibility": "Collapses persona outputs into concise, actionable GDD, core loop diagram/spec, and scope boundaries.",
+          "prevents": [
+            "Vague vision-doc design",
+            "Bloated documentation",
+            "Unimplementable specs"
+          ],
+          "input": {
+            "source": "All prior persona outputs",
+            "type": "object"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "gdd",
+              "core_loop_diagram",
+              "scope_boundary_document",
+              "all_gates_passed"
+            ],
+            "properties": {
+              "gdd": {
+                "type": "object"
+              },
+              "core_loop_diagram": {
+                "type": "object"
+              },
+              "scope_boundary_document": {
+                "type": "object"
+              },
+              "all_gates_passed": {
+                "type": "boolean"
+              },
+              "final_artifact_path": {
+                "type": "string"
+              }
+            }
+          },
+          "outputs": [
+            "final GDD JSON",
+            "core loop diagram/spec",
+            "scope boundary document"
+          ]
+        }
+      ],
+      "protocols": {
+        "pipeline_order": [
+          "Core Loop Architect",
+          "Player Experience Critic",
+          "Scope & MVP Boundary Editor",
+          "Economy & Balance Auditor",
+          "Design Artifact Synthesizer"
+        ],
+        "gate_rule": "Each critic returns gate_decision: approve | revision_required. On revision_required, pipeline returns to previous persona for fix. Synthesizer publishes only when all_gates_passed is true.",
+        "anti_scope_creep": "MVP core loop must be explicitly separated from cut/deferred features; no lore/story bloat; no prototype code, DB/network architecture, art/shader assets, or QA bug reports.",
+        "output_contract": "All persona outputs must conform to their declared JSON schema; no free-form prose outside schema fields."
+      },
+      "artifacts": {
+        "core_loop_spec": {
+          "description": "Player Action → Reward → Upgrade/Progression → Repeat spec with game rules"
+        },
+        "gdd": {
+          "description": "Concise actionable Game Design Document JSON"
+        },
+        "scope_boundary": {
+          "description": "MVP vs cut/deferred feature boundary with finishability guardrail"
+        },
+        "balance_tables": {
+          "description": "Stat/progression/economy validation tables"
+        }
+      },
+      "constraints": {
+        "max_artifact_size_kb": 12,
+        "no_code_generation": true,
+        "no_art_assets": true,
+        "no_qa_bug_reports": true,
+        "no_lore_bloat": true
+      }
+    },
+    "game_architecture_spec": {
+      "dynamic_agent_creation": false,
+      "environment_boundary": {
+        "read_only_sources": [
+          "baseline_evidence",
+          "domain_personas",
+          "language_design"
+        ],
+        "write_target": "generated_agents/game_dev_design_nvidia/agent_team.py",
+        "forbidden": [
+          "prototype_code",
+          "db_network_architecture",
+          "art_shader_assets",
+          "qa_bug_reports",
+          "lore_bloat",
+          "multi_file_scaffold"
+        ]
+      },
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "run_pipeline(payload: dict) -> dict unified module entry point returning a non-None dict; deterministic and repeatable across identical calls when llm_responder is omitted.",
+          "owner_agent": "Design Artifact Synthesizer"
+        },
+        {
+          "id": "REQ-002",
+          "description": "llm_responder = payload.get('llm_responder') callable(system_prompt: str, user_prompt: str) -> dict forwarded inside personas; payload.get('failed_tests') and payload.get('repair_instructions') forwarded on repair cycles.",
+          "owner_agent": "Core Loop Architect"
+        },
+        {
+          "id": "REQ-003",
+          "description": "Every persona output must conform to its declared JSON schema; no free-form prose outside schema fields.",
+          "owner_agent": "Design Artifact Synthesizer"
+        },
+        {
+          "id": "REQ-004",
+          "description": "Strict Stage 1 domain scope: MVP core loop separated from cut/deferred features; no code, DB/network, art/shader, QA bug reports, or lore bloat; fallbacks forbidden -> explicit 'generation_failed' field on failure.",
+          "owner_agent": "Scope & MVP Boundary Editor"
+        },
+        {
+          "id": "REQ-005",
+          "description": "Sealed StaticAgentRegistry: fixed 5 personas, dynamic_agent_creation=false, no runtime spawning or mutable cross-run state.",
+          "owner_agent": "Scope & MVP Boundary Editor"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Linear pipeline of 5 agents with critique gates; max_depth >= 4 (N-1) in config; synthesizer publishes only when all_gates_passed is true.",
+          "owner_agent": "Design Artifact Synthesizer"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "Core Loop Architect",
+          "goals": [
+            "Define core feeling, primary player action, and Player Action -> Reward -> Upgrade/Progression -> Repeat loop",
+            "Emit game rules and mechanic spec conforming to schema"
+          ],
+          "allowed_tool_tags": [
+            "llm_responder",
+            "json_schema_output",
+            "artifact_checkpoint"
+          ],
+          "memory_scope": "per-run payload only; no module/class-level state surviving between calls",
+          "environment_boundary": "consumes game_concept_or_core_feeling from payload; publishes core_loop_spec to pipeline artifact",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "Player Experience Critic",
+          "goals": [
+            "Audit design from player emotional/cognitive perspective",
+            "Return gate_decision: approve | revision_required"
+          ],
+          "allowed_tool_tags": [
+            "llm_responder",
+            "json_schema_output",
+            "gate_decision"
+          ],
+          "memory_scope": "per-run payload only; no module/class-level state surviving between calls",
+          "environment_boundary": "consumes core_loop_spec; publishes ux_review and gate_decision",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "Scope & MVP Boundary Editor",
+          "goals": [
+            "Separate MVP core loop from cut/deferred features",
+            "Enforce solo/indie finishability guardrail"
+          ],
+          "allowed_tool_tags": [
+            "llm_responder",
+            "json_schema_output",
+            "gate_decision"
+          ],
+          "memory_scope": "per-run payload only; no module/class-level state surviving between calls",
+          "environment_boundary": "consumes ux_review; publishes mvp_core_loop, cut_features, deferred_features, gate_decision",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "Economy & Balance Auditor",
+          "goals": [
+            "Validate balance tables, progression curves, and economy",
+            "Return gate_decision: approve | revision_required"
+          ],
+          "allowed_tool_tags": [
+            "llm_responder",
+            "json_schema_output",
+            "gate_decision"
+          ],
+          "memory_scope": "per-run payload only; no module/class-level state surviving between calls",
+          "environment_boundary": "consumes scope boundary output; publishes balance_tables, progression_curves, economy_validation, gate_decision",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "Design Artifact Synthesizer",
+          "goals": [
+            "Collapse all persona outputs into concise GDD JSON, core loop diagram/spec, and scope boundary document",
+            "Publish only when all_gates_passed is true"
+          ],
+          "allowed_tool_tags": [
+            "llm_responder",
+            "json_schema_output",
+            "artifact_checkpoint"
+          ],
+          "memory_scope": "per-run payload only; no module/class-level state surviving between calls",
+          "environment_boundary": "consumes all prior persona outputs; publishes final GDD JSON artifact",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": {
+        "embed_acceptance_test_spec": "Any generated code/artifact-producing persona's prompt must embed the full acceptance_test_spec.",
+        "test_runner_authority": "The test runner, not the persona, decides PASS/FAIL — repair code until tests pass.",
+        "strict_conformance": "Implement the specified domain/genre/mechanic/contract exactly (Stage 1 game design JSON artifacts); never emit a generic template.",
+        "no_fallbacks": "On generation failure return an explicit 'generation_failed' field instead of emitting template code.",
+        "max_depth": ">= N-1 (4) for the 5-agent linear pipeline, or None/sufficiently large for a sealed non-recursive linear pipeline.",
+        "no_mutable_state": "Forbid mutable module-level or class-level state surviving between calls (call counters, shared dicts, class-level registries, rework ledgers); all per-run state created inside run_pipeline or reset at entry-point start.",
+        "run_pipeline_signature": "def run_pipeline(payload: dict) -> dict returning a non-None dict of pipeline results; if main() is included it must delegate to run_pipeline and return its result.",
+        "llm_forwarding": "read llm_responder = payload.get('llm_responder') (callable(system_prompt: str, user_prompt: str) -> dict) and invoke inside personas when callable; forward payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles; deterministic across repeated calls when llm_responder is omitted."
+      },
+      "tool_contracts": {
+        "llm_responder": {
+          "signature": "callable(system_prompt: str, user_prompt: str) -> dict",
+          "source": "payload.get('llm_responder')"
+        },
+        "json_schema_validation": "Validate persona output against declared schema before handoff",
+        "artifact_checkpoint": "Write checkpoint artifacts to generated_agents/game_dev_design_nvidia/run_artifacts.json",
+        "gate_decision": "critic gate_decision: approve | revision_required drives 1-level successor selection"
+      },
+      "communication_wiring": {
+        "pattern": "linear_pipeline_with_critique_gates",
+        "nodes": [
+          {
+            "agent": "Core Loop Architect",
+            "consumes": [
+              "game_concept_or_core_feeling"
+            ],
+            "publishes": [
+              "core_loop_spec"
+            ],
+            "producer_of": [
+              "core_loop_spec"
+            ],
+            "recipients": [
+              "Player Experience Critic"
+            ],
+            "successor": "Player Experience Critic",
+            "successor_selected_by": "fixed linear edge"
+          },
+          {
+            "agent": "Player Experience Critic",
+            "consumes": [
+              "core_loop_spec"
+            ],
+            "publishes": [
+              "ux_review",
+              "gate_decision"
+            ],
+            "producer_of": [
+              "ux_review"
+            ],
+            "recipients": [
+              "Scope & MVP Boundary Editor",
+              "Core Loop Architect"
+            ],
+            "successor": "Scope & MVP Boundary Editor if gate_decision==approve else Core Loop Architect",
+            "successor_selected_by": "Player Experience Critic gate_decision (1-level manager decision point)"
+          },
+          {
+            "agent": "Scope & MVP Boundary Editor",
+            "consumes": [
+              "ux_review"
+            ],
+            "publishes": [
+              "mvp_core_loop",
+              "cut_features",
+              "deferred_features",
+              "gate_decision"
+            ],
+            "producer_of": [
+              "mvp_core_loop"
+            ],
+            "recipients": [
+              "Economy & Balance Auditor",
+              "Player Experience Critic"
+            ],
+            "successor": "Economy & Balance Auditor if gate_decision==approve else Player Experience Critic",
+            "successor_selected_by": "Scope & MVP Boundary Editor gate_decision (1-level manager decision point)"
+          },
+          {
+            "agent": "Economy & Balance Auditor",
+            "consumes": [
+              "mvp_core_loop"
+            ],
+            "publishes": [
+              "balance_tables",
+              "progression_curves",
+              "economy_validation",
+              "gate_decision"
+            ],
+            "producer_of": [
+              "balance_tables"
+            ],
+            "recipients": [
+              "Design Artifact Synthesizer",
+              "Scope & MVP Boundary Editor"
+            ],
+            "successor": "Design Artifact Synthesizer if gate_decision==approve else Scope & MVP Boundary Editor",
+            "successor_selected_by": "Economy & Balance Auditor gate_decision (1-level manager decision point)"
+          },
+          {
+            "agent": "Design Artifact Synthesizer",
+            "consumes": [
+              "core_loop_spec",
+              "ux_review",
+              "mvp_core_loop",
+              "balance_tables"
+            ],
+            "publishes": [
+              "gdd",
+              "core_loop_diagram",
+              "scope_boundary_document"
+            ],
+            "producer_of": [
+              "gdd",
+              "core_loop_diagram",
+              "scope_boundary_document"
+            ],
+            "recipients": [],
+            "successor": "terminal",
+            "successor_selected_by": "fixed terminal edge; publishes only when all_gates_passed is true"
+          }
+        ]
+      },
+      "orchestration_flow": {
+        "entry_point": "def run_pipeline(payload: dict) -> dict",
+        "pipeline_order": [
+          "Core Loop Architect",
+          "Player Experience Critic",
+          "Scope & MVP Boundary Editor",
+          "Economy & Balance Auditor",
+          "Design Artifact Synthesizer"
+        ],
+        "max_depth": 4,
+        "gate_rule": "Each critic returns gate_decision: approve | revision_required. On revision_required, pipeline returns to previous persona for fix. Synthesizer publishes only when all_gates_passed is true.",
+        "determinism": "When llm_responder is omitted, pipeline must behave deterministically across repeated calls with identical input.",
+        "state_rule": "No mutable module-level or class-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start."
+      },
+      "file_scaffold_plan": {
+        "target_file": "generated_agents/game_dev_design_nvidia/agent_team.py",
+        "file_count": 1,
+        "forbidden_files": [
+          "config.py",
+          "pipeline.py",
+          "agents/*.py",
+          "*.html",
+          "*.json"
+        ],
+        "entry_point": "def run_pipeline(payload: dict) -> dict",
+        "main_delegation": "if main() is included, it must delegate to run_pipeline and return its result",
+        "llm_responder": "read llm_responder = payload.get('llm_responder'); invoke inside personas when callable; forward payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles"
+      }
+    },
+    "acceptance_test_spec": {
+      "cases": [
+        {
+          "id": "TC-001",
+          "requirement_id": "REQ-001",
+          "scenario": "run_pipeline returns non-None dict and is deterministic across identical calls without llm_responder",
+          "expected_outcome": "deterministic non-None dict result",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'a cozy gardening game about nurturing plants'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "run_pipeline returns a non-None dict and identical results on repeat calls"
+          ],
+          "assertions": [
+            "isinstance(r1, dict) and r1 is not None",
+            "len(r1) > 0",
+            "r1 == r2",
+            "hasattr(module, 'StaticAgentRegistry')"
+          ]
+        },
+        {
+          "id": "TC-002",
+          "requirement_id": "REQ-002",
+          "scenario": "llm_responder callable is forwarded to personas and invoked at least once",
+          "expected_outcome": "llm_responder invoked with system/user prompts",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {'ok': True})",
+            "exec:p = {'game_idea': 'test', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder is called inside personas"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "len(calls) >= 1"
+          ]
+        },
+        {
+          "id": "TC-003",
+          "requirement_id": "REQ-003",
+          "scenario": "every persona output conforms to its declared JSON schema with required fields",
+          "expected_outcome": "all required schema fields present in pipeline outputs",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'a cozy gardening game about nurturing plants'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "persona outputs contain all declared required schema fields"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "isinstance(r.get('core_loop_spec'), dict) and all(k in r.get('core_loop_spec', {}) for k in ['core_feeling', 'primary_player_action', 'core_loop', 'game_rules'])",
+            "isinstance(r.get('ux_review'), dict) and all(k in r.get('ux_review', {}) for k in ['ux_review', 'player_action_clarity', 'emotional_resonance_check', 'gate_decision'])",
+            "isinstance(r.get('mvp_core_loop'), dict) and all(k in r.get('mvp_core_loop', {}) for k in ['mvp_core_loop', 'cut_features', 'deferred_features', 'finishability_guardrail', 'gate_decision'])",
+            "isinstance(r.get('balance_tables'), dict) and all(k in r.get('balance_tables', {}) for k in ['balance_tables', 'progression_curves', 'economy_validation', 'gate_decision'])",
+            "isinstance(r.get('gdd'), dict) and isinstance(r.get('core_loop_diagram'), dict) and isinstance(r.get('scope_boundary_document'), dict) and isinstance(r.get('all_gates_passed'), bool)"
+          ]
+        },
+        {
+          "id": "TC-004",
+          "requirement_id": "REQ-004",
+          "scenario": "strict Stage 1 scope: MVP separated from cut/deferred features; no forbidden code/db/art/QA/lore content",
+          "expected_outcome": "scope boundary present and forbidden content absent",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'a cozy gardening game about nurturing plants'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "mvp_core_loop separated from cut/deferred features and no forbidden artifacts emitted"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "isinstance(r.get('mvp_core_loop'), dict) and isinstance(r.get('mvp_core_loop', {}).get('cut_features'), list) and isinstance(r.get('mvp_core_loop', {}).get('deferred_features'), list)",
+            "all('prototype_code' not in str(v).lower() and 'db_network' not in str(v).lower() and 'art_shader' not in str(v).lower() and 'qa_bug' not in str(v).lower() for v in r.values())",
+            "r.get('all_gates_passed') is True or 'generation_failed' in r"
+          ]
+        },
+        {
+          "id": "TC-005",
+          "requirement_id": "REQ-005",
+          "scenario": "StaticAgentRegistry is sealed with fixed 5 personas and no dynamic creation",
+          "expected_outcome": "StaticAgentRegistry exists and pipeline produces exactly the 5 sealed persona outputs",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'a cozy gardening game about nurturing plants'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "StaticAgentRegistry class present and all 5 persona outputs emitted"
+          ],
+          "assertions": [
+            "hasattr(module, 'StaticAgentRegistry')",
+            "isinstance(r, dict) and r is not None",
+            "all(k in r for k in ['core_loop_spec', 'ux_review', 'mvp_core_loop', 'balance_tables', 'gdd'])",
+            "len([k for k in ['core_loop_spec', 'ux_review', 'mvp_core_loop', 'balance_tables', 'gdd'] if k in r]) == 5"
+          ]
+        },
+        {
+          "id": "TC-006",
+          "requirement_id": "REQ-006",
+          "scenario": "linear pipeline of 5 agents with critique gates; synthesizer publishes only when all_gates_passed is true",
+          "expected_outcome": "all 5 pipeline stages executed and all_gates_passed true",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'a cozy gardening game about nurturing plants'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "linear pipeline executed all 5 agents and synthesizer published final artifact with all_gates_passed true"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "isinstance(r.get('all_gates_passed'), bool) and r.get('all_gates_passed') is True",
+            "isinstance(r.get('gdd'), dict) and len(r.get('gdd', {})) > 0",
+            "isinstance(r.get('core_loop_diagram'), dict) and len(r.get('core_loop_diagram', {})) > 0",
+            "isinstance(r.get('scope_boundary_document'), dict) and len(r.get('scope_boundary_document', {})) > 0"
+          ]
+        }
+      ]
+    },
+    "generated_files": {
+      "summary": "Single-module sealed linear pipeline implementing 5 Stage 1 game design personas (Core Loop Architect, Player Experience Critic, Scope & MVP Boundary Editor, Economy & Balance Auditor, Design Artifact Synthesizer) with critique gates, StaticAgentRegistry, deterministic run_pipeline entry point, llm_responder forwarding, and acceptance-test-conformant JSON artifact outputs.",
+      "files": [
+        "generated_agents/game_dev_design_nvidia/agent_team.py"
+      ]
+    },
+    "tdd_test_report": {
+      "verdict_source": "test_runner",
+      "status": "passed",
+      "passed": [
+        "TC-001",
+        "TC-002",
+        "TC-003",
+        "TC-004",
+        "TC-005",
+        "TC-006",
+        "tdd.contract.return_dict",
+        "tdd.contract.repeatability",
+        "tdd.contract.llm_responder_forwarded"
+      ],
+      "failed": [],
+      "tests_hash": "f62d3a2542417f8de313907421c42d362e5b8d2cacff6287ab8c17a985c14b8b",
+      "target_module": "G:\\My Drive\\Agent-Builder\\generated_agents\\game_dev_design_nvidia\\agent_team.py",
+      "inputs_hash": "e7174710ad235c388a76fca0165a6d3b0f5b86545c246c7d32f42cd9b58790e2"
+    },
+    "qc_spec_audit": {
+      "verdict": "PASS",
+      "passed": true,
+      "responsible_agent": null,
+      "gaps": []
+    },
     "qc_gatekeeper_audit": {
       "passed": true,
       "dynamic_agent_creation_blocked": true,
@@ -42,8 +944,8 @@
     "domain_architect",
     "ai_language_engineer",
     "ai_engineer",
-    "coding_agent",
     "qa_agent",
+    "coding_agent",
     "qc_spec_reviewer"
   ],
   "agent_call_counts": {
@@ -51,8 +953,8 @@
     "domain_architect": 1,
     "ai_language_engineer": 1,
     "ai_engineer": 1,
-    "coding_agent": 1,
     "qa_agent": 1,
+    "coding_agent": 1,
     "qc_spec_reviewer": 1
   },
   "last_memory": []

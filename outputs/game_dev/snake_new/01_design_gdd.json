@@ -1,0 +1,428 @@
+{
+  "core_loop_spec": {
+    "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+    "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+    "core_loop": {
+      "player_action": "Steer snake to collide head with food pellet",
+      "reward": "Score increases and tail grows by one segment",
+      "upgrade_progression": "Movement speed ramps up incrementally; navigable grid space shrinks as tail lengthens",
+      "repeat": "Continue until wall or self-tail collision triggers game-over; press R to restart and chase a higher score"
+    },
+    "game_rules": {
+      "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+      "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+      "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+      "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+      "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+      "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+    }
+  },
+  "ux_review": {
+    "ux_review": "The mechanical core loop is recognizable and functionally complete, but the UX layer is under-specified. Critical player-facing feedback systems—score HUD, game-over state visualization, restart prompt visibility, and audio/visual collision telegraphing—are absent. Without these, the escalating tension may not register cognitively, and deaths may feel arbitrary rather than skill-based. Random food placement on a shrinking grid creates a high risk of unwinnable RNG deaths (trapping the snake), which directly undermines the promised \"thrill\" and replaces it with frustration. Input queuing rules need explicit player-facing clarity (e.g., visual direction indicator) to prevent cognitive load from wondering why a keypress didn't register. Speed ramping lacks defined grid dimensions and tuning values, making it impossible to verify if the minimum floor preserves playability at maximum length. Overall, the loop is sound but the player experience is not yet protected from unfairness or opacity.",
+    "player_action_clarity": "Primary action (steer cardinal directions to intercept food) is clear and maps cleanly to WASD/Arrow keys. However, the \"cannot reverse 180 degrees into the neck\" rule is a hidden constraint that can cause input to feel dropped if the player presses opposite direction; this requires explicit visual or haptic feedback to maintain clarity. The restart action (press R) is stated but not specified as visually communicated post-game-over, which may leave players cognitively stuck. Food targeting is clear, but as tail lengthens, predicting head path through own body becomes cognitively demanding without visual trail emphasis.",
+    "emotional_resonance_check": "The promised emotion—escalating arcade tension—is only partially supported. Growth and speed ramp create rising stakes, but immediate game-over with no juice (screenshake, sound, freeze frame) weakens the emotional peak of failure. Random spawning risks turning tension into anxiety/frustration when deaths feel caused by RNG rather than player error. The restart loop supports \"one more try\" compulsion, but only if the game-over screen clearly displays score and invites restart. Emotional resonance is at risk without fairness guards and feedback polish.",
+    "gate_decision": "revision_required",
+    "acceptance_test_spec": {
+      "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+      "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+      "core_loop": {
+        "player_action": "Steer snake to collide head with food pellet",
+        "reward": "Score increases and tail grows by one segment",
+        "upgrade_progression": "Movement speed ramps up incrementally; navigable grid space shrinks as tail lengthens",
+        "repeat": "Continue until wall or self-tail collision triggers game-over; press R to restart and chase a higher score"
+      },
+      "game_rules": {
+        "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+        "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+        "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+        "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+        "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+        "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+      }
+    }
+  },
+  "mvp_core_loop": {
+    "mvp_core_loop": {
+      "summary": "Steer a snake on a fixed grid to eat food, grow longer, and move faster until colliding with a wall or tail; press R to restart.",
+      "acceptance_test_spec": {
+        "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+        "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+        "core_loop": {
+          "player_action": "Steer snake to collide head with food pellet",
+          "reward": "Score increases and tail grows by one segment",
+          "upgrade_progression": "Movement speed ramps up incrementally; navigable grid space shrinks as tail lengthens",
+          "repeat": "Continue until wall or self-tail collision triggers game-over; press R to restart and chase a higher score"
+        },
+        "game_rules": {
+          "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+          "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+          "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+          "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+          "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+          "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+        }
+      }
+    },
+    "cut_features": [
+      "Audio collision telegraphing (sound effects)",
+      "Visual collision telegraphing (screenshake, freeze-frame)",
+      "Haptic feedback for blocked 180-degree reverse input",
+      "Persistent high-score storage or leaderboard"
+    ],
+    "deferred_features": [
+      "Polished score HUD overlay (MVP uses minimal on-screen text or console log)",
+      "Animated game-over state visualization (MVP uses simple text message)",
+      "On-screen restart prompt visibility (MVP relies on key binding 'R' without UI prompt)",
+      "Visual direction indicator for input queuing clarity",
+      "Guaranteed-solvable food spawning algorithm to prevent RNG trapping deaths",
+      "Visual tail path emphasis for predicting head movement through own body",
+      "Tuned speed-ramp curve beyond fixed linear decrement with defined floor"
+    ],
+    "finishability_guardrail": "Solo/indie finishability: implement on a fixed grid (e.g., 20x20) with base interval 150ms, fixed speed decrement per pellet, and a hard minimum floor (e.g., 60ms). No audio engine, no save system, no complex UI framework. MVP must ship with keyboard input, basic text feedback for score/game-over/restart, and the core loop only. Any feature requiring more than one afternoon of implementation and polish is deferred. Random food spawning remains as specified; RNG trapping is accepted as arcade risk for MVP, not blocked by a solvability algorithm.",
+    "gate_decision": "approved"
+  },
+  "balance_tables": {
+    "balance_tables": {
+      "grid": {
+        "width": 20,
+        "height": 20,
+        "total_cells": 400
+      },
+      "snake": {
+        "initial_length": 3,
+        "initial_position": "center",
+        "growth_per_pellet": 1
+      },
+      "movement": {
+        "base_interval_ms": 150,
+        "speed_decrement_ms": 5,
+        "min_floor_ms": 60,
+        "direction_lock": "no_180_reverse_into_neck"
+      },
+      "food": {
+        "spawn": "random_empty_cell",
+        "score_value": 1,
+        "respawn": "immediate_on_eat"
+      },
+      "collision": {
+        "wall": "immediate_game_over",
+        "self_tail": "immediate_game_over",
+        "restart_key": "R",
+        "reset": "score_0_length_3_speed_150ms_start_position"
+      },
+      "score_table": [
+        {
+          "pellets_eaten": 0,
+          "interval_ms": 150,
+          "tail_length": 3,
+          "empty_cells": 397
+        },
+        {
+          "pellets_eaten": 5,
+          "interval_ms": 125,
+          "tail_length": 8,
+          "empty_cells": 392
+        },
+        {
+          "pellets_eaten": 10,
+          "interval_ms": 100,
+          "tail_length": 13,
+          "empty_cells": 387
+        },
+        {
+          "pellets_eaten": 15,
+          "interval_ms": 75,
+          "tail_length": 18,
+          "empty_cells": 382
+        },
+        {
+          "pellets_eaten": 18,
+          "interval_ms": 60,
+          "tail_length": 21,
+          "empty_cells": 379
+        },
+        {
+          "pellets_eaten": 20,
+          "interval_ms": 60,
+          "tail_length": 23,
+          "empty_cells": 377
+        },
+        {
+          "pellets_eaten": 50,
+          "interval_ms": 60,
+          "tail_length": 53,
+          "empty_cells": 347
+        },
+        {
+          "pellets_eaten": 100,
+          "interval_ms": 60,
+          "tail_length": 103,
+          "empty_cells": 297
+        },
+        {
+          "pellets_eaten": 397,
+          "interval_ms": 60,
+          "tail_length": 400,
+          "empty_cells": 0
+        }
+      ]
+    },
+    "progression_curves": {
+      "speed_curve": "interval_ms = max(60, 150 - 5 * pellets_eaten)",
+      "score_curve": "score = pellets_eaten",
+      "space_curve": "empty_cells = 400 - (3 + pellets_eaten)",
+      "difficulty_curve": "rising risk from simultaneous speed increase, tail length increase, and navigable space reduction",
+      "curve_characteristics": "Linear speed ramp with hard floor; linear space shrinkage; arcade tension escalates non-linearly due to reduced reaction time and maneuverability.",
+      "pellets_to_speed_floor": 18,
+      "max_theoretical_score": 397
+    },
+    "economy_validation": {
+      "currency": "Score (1 per pellet, session-only, non-persistent)",
+      "sources": "Random food pellets spawning in empty grid cells",
+      "sinks": "Wall or tail collision triggering full run reset",
+      "investment_risk": "Each pellet permanently increases speed and tail length for the current run, raising future collision probability.",
+      "inflation_control": "Hard speed floor at 60ms; fixed 20x20 grid bounds maximum score and run length.",
+      "persistence": "None (deferred). No save system or leaderboard.",
+      "rng_trapping": "Accepted as arcade risk for MVP; no guaranteed-solvable food spawning algorithm.",
+      "validation_result": "balanced_for_mvp",
+      "notes": "Core loop is self-contained, finishable within one-afternoon scope, and requires no audio engine, save system, or complex UI framework."
+    },
+    "acceptance_test_spec": {
+      "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+      "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+      "core_loop": {
+        "player_action": "Steer snake to collide head with food pellet",
+        "reward": "Score increases and tail grows by one segment",
+        "upgrade_progression": "Movement speed ramps up incrementally; navigable grid space shrinks as tail lengthens",
+        "repeat": "Continue until wall or self-tail collision triggers game-over; press R to restart and chase a higher score"
+      },
+      "game_rules": {
+        "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+        "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+        "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+        "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+        "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+        "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+      }
+    },
+    "gate_decision": "approve"
+  },
+  "gdd": {
+    "title": "Snake Arcade MVP",
+    "genre": "Arcade / Action",
+    "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+    "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+    "game_rules": {
+      "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+      "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+      "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+      "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+      "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+      "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+    },
+    "balance_tables": {
+      "grid": {
+        "width": 20,
+        "height": 20,
+        "total_cells": 400
+      },
+      "snake": {
+        "initial_length": 3,
+        "initial_position": "center",
+        "growth_per_pellet": 1
+      },
+      "movement": {
+        "base_interval_ms": 150,
+        "speed_decrement_ms": 5,
+        "min_floor_ms": 60,
+        "direction_lock": "no_180_reverse_into_neck"
+      },
+      "food": {
+        "spawn": "random_empty_cell",
+        "score_value": 1,
+        "respawn": "immediate_on_eat"
+      },
+      "collision": {
+        "wall": "immediate_game_over",
+        "self_tail": "immediate_game_over",
+        "restart_key": "R",
+        "reset": "score_0_length_3_speed_150ms_start_position"
+      },
+      "score_table": [
+        {
+          "pellets_eaten": 0,
+          "interval_ms": 150,
+          "tail_length": 3,
+          "empty_cells": 397
+        },
+        {
+          "pellets_eaten": 5,
+          "interval_ms": 125,
+          "tail_length": 8,
+          "empty_cells": 392
+        },
+        {
+          "pellets_eaten": 10,
+          "interval_ms": 100,
+          "tail_length": 13,
+          "empty_cells": 387
+        },
+        {
+          "pellets_eaten": 15,
+          "interval_ms": 75,
+          "tail_length": 18,
+          "empty_cells": 382
+        },
+        {
+          "pellets_eaten": 18,
+          "interval_ms": 60,
+          "tail_length": 21,
+          "empty_cells": 379
+        },
+        {
+          "pellets_eaten": 20,
+          "interval_ms": 60,
+          "tail_length": 23,
+          "empty_cells": 377
+        },
+        {
+          "pellets_eaten": 50,
+          "interval_ms": 60,
+          "tail_length": 53,
+          "empty_cells": 347
+        },
+        {
+          "pellets_eaten": 100,
+          "interval_ms": 60,
+          "tail_length": 103,
+          "empty_cells": 297
+        },
+        {
+          "pellets_eaten": 397,
+          "interval_ms": 60,
+          "tail_length": 400,
+          "empty_cells": 0
+        }
+      ],
+      "progression_curves": {
+        "speed_curve": "interval_ms = max(60, 150 - 5 * pellets_eaten)",
+        "score_curve": "score = pellets_eaten",
+        "space_curve": "empty_cells = 400 - (3 + pellets_eaten)",
+        "difficulty_curve": "rising risk from simultaneous speed increase, tail length increase, and navigable space reduction",
+        "curve_characteristics": "Linear speed ramp with hard floor; linear space shrinkage; arcade tension escalates non-linearly due to reduced reaction time and maneuverability.",
+        "pellets_to_speed_floor": 18,
+        "max_theoretical_score": 397
+      },
+      "economy_validation": {
+        "currency": "Score (1 per pellet, session-only, non-persistent)",
+        "sources": "Random food pellets spawning in empty grid cells",
+        "sinks": "Wall or tail collision triggering full run reset",
+        "investment_risk": "Each pellet permanently increases speed and tail length for the current run, raising future collision probability.",
+        "inflation_control": "Hard speed floor at 60ms; fixed 20x20 grid bounds maximum score and run length.",
+        "persistence": "None (deferred). No save system or leaderboard.",
+        "rng_trapping": "Accepted as arcade risk for MVP; no guaranteed-solvable food spawning algorithm.",
+        "validation_result": "balanced_for_mvp",
+        "notes": "Core loop is self-contained, finishable within one-afternoon scope, and requires no audio engine, save system, or complex UI framework."
+      }
+    },
+    "ux_notes": "MVP uses minimal on-screen text feedback for score and game-over. Polished HUD, collision juice, haptics, audio, and guaranteed-solvable spawning are deferred post-MVP.",
+    "acceptance_test_spec": {
+      "core_feeling": "Escalating arcade tension: the thrill of threading an ever-lengthening, ever-faster snake through shrinking open space.",
+      "primary_player_action": "Steer the snake head in cardinal directions (WASD/Arrow keys) on a fixed grid to intercept food pellets while avoiding walls and the snake's own tail.",
+      "core_loop": {
+        "player_action": "Steer snake to collide head with food pellet",
+        "reward": "Score increases and tail grows by one segment",
+        "upgrade_progression": "Movement speed ramps up incrementally; navigable grid space shrinks as tail lengthens",
+        "repeat": "Continue until wall or self-tail collision triggers game-over; press R to restart and chase a higher score"
+      },
+      "game_rules": {
+        "movement": "Snake moves one grid cell per tick in the current cardinal direction; input queues the next direction but cannot reverse 180 degrees into the neck.",
+        "food": "Food pellets spawn at random empty grid cells; eating one removes the pellet and spawns a new one.",
+        "growth": "Each pellet eaten increases score by 1 and appends one segment to the tail; the tail follows the head's path.",
+        "speed": "Base movement interval starts at 150ms and decreases by a fixed increment per pellet eaten, with a minimum floor to keep the game playable.",
+        "collision": "Head intersecting a wall boundary or any tail segment triggers immediate game-over.",
+        "restart": "Pressing R after game-over resets score to 0, tail to initial length, speed to base, and places the snake at the starting position."
+      }
+    }
+  },
+  "core_loop_diagram": {
+    "diagram_type": "state_transition",
+    "states": [
+      {
+        "id": "PLAYING",
+        "label": "Playing",
+        "entry": "spawn snake at center, interval=150ms, score=0"
+      },
+      {
+        "id": "GAME_OVER",
+        "label": "Game Over",
+        "entry": "freeze movement, display score, await restart input"
+      },
+      {
+        "id": "RESTARTING",
+        "label": "Restarting",
+        "entry": "reset score, length, speed, position; transition to PLAYING"
+      }
+    ],
+    "transitions": [
+      {
+        "from": "PLAYING",
+        "to": "PLAYING",
+        "on": "eat_food",
+        "effect": "score += 1; tail_length += 1; interval_ms = max(60, 150 - 5*score); spawn food at random empty cell"
+      },
+      {
+        "from": "PLAYING",
+        "to": "GAME_OVER",
+        "on": "wall_collision OR tail_collision",
+        "effect": "immediate game-over state"
+      },
+      {
+        "from": "GAME_OVER",
+        "to": "RESTARTING",
+        "on": "key_R",
+        "effect": "reset run state"
+      }
+    ],
+    "player_input": "WASD / Arrow keys; queued next direction; 180-degree reverse into neck blocked",
+    "tick_rate": "variable (150ms down to 60ms floor)",
+    "win_condition": "none (endless arcade; max theoretical score 397 fills grid)"
+  },
+  "scope_boundary_document": {
+    "project": "Snake Arcade MVP",
+    "platform": "Web / Keyboard (WASD + Arrow keys)",
+    "grid": "20x20 fixed (400 cells)",
+    "in_scope": [
+      "Fixed 20x20 grid movement",
+      "Cardinal steering with input queue and 180-degree lock",
+      "Random food spawning on empty cells",
+      "Growth (+1 segment per pellet), score (+1 per pellet)",
+      "Speed ramp: 150ms base, -5ms per pellet, floor 60ms",
+      "Immediate game-over on wall or self-tail collision",
+      "R key restart resets to initial state",
+      "Minimal on-screen text HUD (score, game-over, restart hint)"
+    ],
+    "out_of_scope_cut": [
+      "Audio collision telegraphing",
+      "Visual collision telegraphing (screenshake, freeze-frame)",
+      "Haptic feedback for blocked reverse input",
+      "Persistent high-score storage or leaderboard"
+    ],
+    "deferred_post_mvp": [
+      "Polished score HUD overlay",
+      "Animated game-over state visualization",
+      "On-screen restart prompt visibility",
+      "Visual direction indicator for input queuing",
+      "Guaranteed-solvable food spawning algorithm",
+      "Visual tail path emphasis",
+      "Tuned speed-ramp curve beyond fixed linear decrement"
+    ],
+    "finishability_guardrail": "Solo/indie finishability: implement on fixed 20x20 grid with base interval 150ms, fixed 5ms decrement per pellet, hard floor 60ms. No audio engine, no save system, no complex UI framework. MVP ships with keyboard input, basic text feedback, core loop only. Features requiring more than one afternoon are deferred.",
+    "accepted_risks": [
+      "RNG food trapping (unwinnable states accepted as arcade risk)",
+      "Hidden 180-degree reverse constraint may feel like dropped input",
+      "Deaths may feel arbitrary without collision juice"
+    ]
+  },
+  "all_gates_passed": false
+}

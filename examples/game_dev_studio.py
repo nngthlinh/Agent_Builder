@@ -186,13 +186,12 @@ def _export_stage2_artifacts(
 ) -> Tuple[Dict[str, Path], Optional[str]]:
     """Write Stage 2 artifacts to disk without any fallback template substitution.
 
-    Returns `(artifact_paths, generation_failed_reason)`. If `coding_agent` emits
-    `generation_failed` or omits valid `<canvas>` HTML, no fallback template is
-    written and `generation_failed_reason` is populated.
+    Accept the current team's flat prototype_code and older coding_agent results.
+    A failed or missing canvas build must never be replaced with a template.
     """
-    coding_out = ((s2.get("pipeline_results") or {}).get("coding_agent") or {})
-    explicit_fail = coding_out.get("generation_failed")
-    html_code = str(coding_out.get("playable_html") or "").strip()
+    coding_out = (s2.get("pipeline_results") or {}).get("coding_agent") or s2
+    explicit_fail = s2.get("generation_failed") or coding_out.get("generation_failed")
+    html_code = str(coding_out.get("playable_html") or coding_out.get("prototype_code") or "").strip()
     py_proto = str(coding_out.get("runnable_core_mechanic_code") or "").strip()
 
     artifact_paths: Dict[str, Path] = {}
@@ -211,7 +210,7 @@ def _export_stage2_artifacts(
         html_path.unlink(missing_ok=True)
         return (
             artifact_paths,
-            "Stage 2 coding_agent did not emit playable <canvas> HTML; fallback templates are forbidden.",
+            "Stage 2 did not emit <canvas> HTML in prototype_code or playable_html.",
         )
 
     html_path.write_text(html_code, encoding="utf-8")
@@ -275,9 +274,19 @@ def run_game_dev_studio(
 
     # Stage 2: Greyboxing & Playable Prototype + Deterministic Execution Layer (max 2 cycles)
     print(f"[2/5] Stage 2 — Greyboxing & Playable Prototype (game_dev_prototype_nvidia)...", flush=True)
-    s2 = modules["stage2_prototype"].run_pipeline(
-        {"game_idea": game_idea, "stage1_gdd": s1.get("artifacts", s1), "llm_responder": active_responder}
-    )
+    initial_spec = _select_stage2_acceptance_spec(game_idea, s1, {}, acceptance_spec, acc_dir)
+    prototype_input = {
+        "game_idea": (
+            f"{game_idea}\n"
+            "Return prototype_code as one complete, self-contained HTML5 document "
+            "with a <canvas> and inline JavaScript. Use a classic script so the "
+            "acceptance tests can access game state. Omit Markdown fences."
+        ),
+        "stage1_gdd": s1.get("artifacts", s1),
+        "acceptance_test_spec": load_acceptance_spec(initial_spec),
+        "llm_responder": active_responder,
+    }
+    s2 = modules["stage2_prototype"].run_pipeline(prototype_input)
 
     resolved_spec = _select_stage2_acceptance_spec(game_idea, s1, s2, acceptance_spec, acc_dir)
     extra_hash_files = [resolved_spec] if isinstance(resolved_spec, Path) else None
@@ -350,8 +359,7 @@ def run_game_dev_studio(
             repair_prompt = build_repair_prompt(exec_report, resolved_spec)
             s2 = modules["stage2_prototype"].run_pipeline(
                 {
-                    "game_idea": game_idea,
-                    "stage1_gdd": s1.get("artifacts", s1),
+                    **prototype_input,
                     "acceptance_test_spec": load_acceptance_spec(resolved_spec),
                     "failed_tests": list(exec_report["failed"]),
                     "test_report": {
@@ -362,7 +370,6 @@ def run_game_dev_studio(
                     },
                     "repair_instructions": repair_prompt,
                     "repair_cycle": cycle_idx,
-                    "llm_responder": active_responder,
                 }
             )
 

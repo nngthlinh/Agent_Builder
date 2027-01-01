@@ -1,0 +1,451 @@
+{
+  "registry_sealed": true,
+  "dynamic_agent_creation": false,
+  "max_calls_per_agent": 5,
+  "art_direction_contract": {
+    "visual_language": {
+      "style": "Neon retro arcade minimalism",
+      "dimension": "2D orthographic",
+      "alignment": "Strict grid snapping",
+      "edge_quality": "Hard edges, pixel-perfect grid alignment",
+      "motion": "Grid-constrained movement; no interpolation between cells",
+      "readability": "High silhouette clarity at small scales"
+    },
+    "color_palette": {
+      "background": "#0A0A0A",
+      "grid_line": "#1A1A1A",
+      "snake_head": "#00FF41",
+      "snake_body": "#00CC33",
+      "food": "#FF0055",
+      "food_glow": "#FF6688",
+      "ui_text": "#FFFFFF",
+      "ui_accent": "#00FF41",
+      "game_over_overlay": "rgba(0,0,0,0.75)",
+      "game_over_text": "#FF0055"
+    },
+    "spatial_proportions": {
+      "canvas_width_px": 600,
+      "canvas_height_px": 600,
+      "grid_columns": 20,
+      "grid_rows": 20,
+      "cell_size_px": 30,
+      "snake_segment_size_px": 26,
+      "food_size_px": 22,
+      "border_margin_px": 0,
+      "ui_safe_zone_px": 40,
+      "aspect_ratio": "1:1"
+    },
+    "texel_density": {
+      "base_resolution": "30x30 px per grid cell",
+      "sprite_scale": "1:1 pixel mapping at 1080p reference",
+      "filtering": "Nearest-neighbor only",
+      "asset_sizes": {
+        "snake_segment": "26x26",
+        "snake_head": "26x26",
+        "food": "22x22"
+      },
+      "scaling_rule": "Integer scale factors only; no fractional scaling"
+    },
+    "shading_lighting_rules": {
+      "shading_model": "Flat color; no gradients",
+      "lighting": "Unlit orthographic; no dynamic lights",
+      "shadows": "None; no drop shadows or ambient occlusion",
+      "glow": "Optional post-process bloom only; not baked into textures",
+      "outline": "1px solid stroke on snake head and food",
+      "material": "Single diffuse color per asset; no PBR"
+    },
+    "figure_ground_contrast": {
+      "min_contrast_ratio": "7:1",
+      "snake_vs_background": "15:1",
+      "food_vs_background": "20:1",
+      "grid_vs_background": "3:1",
+      "outline_width_px": 1,
+      "outline_color": "#000000",
+      "separation_method": "Value contrast + chroma contrast + hard edge"
+    },
+    "acceptance_test_spec": {
+      "TC-001": "REQ-001 - Grid cell alignment and pixel-perfect rendering",
+      "TC-002": "REQ-002 - Color palette contrast compliance",
+      "TC-003": "REQ-003 - Texel density uniformity across snake, food, and UI assets",
+      "TC-004": "REQ-004 - Figure-ground contrast ratios meet minimum thresholds",
+      "TC-005": "REQ-005 - Shading/lighting rules prohibit gradients and dynamic lights",
+      "TC-006": "REQ-006 - Spatial proportions maintain aspect ratio and UI safe zones"
+    }
+  },
+  "asset_specs": {
+    "asset_spec": {
+      "style": "Neon retro arcade minimalism",
+      "dimension": "2D orthographic",
+      "grid": {
+        "columns": 20,
+        "rows": 20,
+        "cell_size_px": 30,
+        "canvas_width_px": 600,
+        "canvas_height_px": 600,
+        "aspect_ratio": "1:1",
+        "border_margin_px": 0,
+        "ui_safe_zone_px": 40
+      },
+      "texel_density": {
+        "base_resolution": "30x30 px per grid cell",
+        "filtering": "nearest-neighbor",
+        "scaling_rule": "integer_scale_factors_only",
+        "no_fractional_scaling": true
+      },
+      "assets": [
+        {
+          "id": "snake_segment",
+          "type": "sprite",
+          "size_px": [
+            26,
+            26
+          ],
+          "polycount_tris": 2,
+          "vertex_count": 4,
+          "color": "#00CC33",
+          "outline_px": 0,
+          "grid_snap": true,
+          "pixel_perfect": true
+        },
+        {
+          "id": "snake_head",
+          "type": "sprite",
+          "size_px": [
+            26,
+            26
+          ],
+          "polycount_tris": 2,
+          "vertex_count": 4,
+          "color": "#00FF41",
+          "outline_px": 1,
+          "outline_color": "#000000",
+          "grid_snap": true,
+          "pixel_perfect": true
+        },
+        {
+          "id": "food",
+          "type": "sprite",
+          "size_px": [
+            22,
+            22
+          ],
+          "polycount_tris": 2,
+          "vertex_count": 4,
+          "color": "#FF0055",
+          "outline_px": 1,
+          "outline_color": "#000000",
+          "glow_color": "#FF6688",
+          "glow_baked": false,
+          "grid_snap": true,
+          "pixel_perfect": true
+        },
+        {
+          "id": "grid_line",
+          "type": "line",
+          "size_px": [
+            600,
+            600
+          ],
+          "color": "#1A1A1A",
+          "line_width_px": 1,
+          "polycount_tris": 0,
+          "pixel_perfect": true
+        },
+        {
+          "id": "ui_font_atlas",
+          "type": "font_atlas",
+          "size_px": [
+            256,
+            256
+          ],
+          "color": "#FFFFFF",
+          "accent_color": "#00FF41",
+          "pixel_perfect": true
+        }
+      ],
+      "texture_atlas": {
+        "atlas_size_px": [
+          256,
+          256
+        ],
+        "max_atlases": 1,
+        "compression": "lossless_png_or_webp",
+        "format": "rgba8",
+        "filtering": "nearest",
+        "wrap": "clamp_to_edge",
+        "packing": "grid_aligned_padding_1px"
+      },
+      "budgets": {
+        "max_polycount_tris": 500,
+        "max_draw_calls_per_frame": 10,
+        "max_texture_memory_mb": 4,
+        "max_shader_alu_ops": 10
+      },
+      "color_palette": {
+        "background": "#0A0A0A",
+        "grid_line": "#1A1A1A",
+        "snake_head": "#00FF41",
+        "snake_body": "#00CC33",
+        "food": "#FF0055",
+        "food_glow": "#FF6688",
+        "ui_text": "#FFFFFF",
+        "ui_accent": "#00FF41",
+        "game_over_overlay": "rgba(0,0,0,0.75)",
+        "game_over_text": "#FF0055",
+        "outline": "#000000"
+      },
+      "figure_ground_contrast": {
+        "min_contrast_ratio": "7:1",
+        "snake_vs_background": "15:1",
+        "food_vs_background": "20:1",
+        "grid_vs_background": "3:1",
+        "outline_width_px": 1,
+        "outline_color": "#000000",
+        "separation_method": "value_contrast + chroma_contrast + hard_edge"
+      },
+      "acceptance_test_spec": {
+        "TC-001": "REQ-001 - Grid cell alignment and pixel-perfect rendering",
+        "TC-002": "REQ-002 - Color palette contrast compliance",
+        "TC-003": "REQ-003 - Texel density uniformity across snake, food, and UI assets",
+        "TC-004": "REQ-004 - Figure-ground contrast ratios meet minimum thresholds",
+        "TC-005": "REQ-005 - Shading/lighting rules prohibit gradients and dynamic lights",
+        "TC-006": "REQ-006 - Spatial proportions maintain aspect ratio and UI safe zones"
+      }
+    },
+    "shader_spec": {
+      "shading_model": "flat_color_unlit",
+      "lighting": "unlit_orthographic",
+      "dynamic_lights": false,
+      "gradients": false,
+      "pbr": false,
+      "shadows": false,
+      "ambient_occlusion": false,
+      "bloom": "optional_post_process_only",
+      "bloom_baked_into_textures": false,
+      "materials": [
+        {
+          "id": "diffuse_flat",
+          "type": "single_diffuse_color",
+          "texture_slots": 1,
+          "vertex_shader_ops": 4,
+          "fragment_shader_ops": 6,
+          "branching": false,
+          "loops": false,
+          "outline_support": true,
+          "outline_width_px": 1,
+          "outline_color": "#000000"
+        }
+      ],
+      "shader_complexity_budget": {
+        "max_alu_ops": 10,
+        "max_texture_samples": 1,
+        "max_instructions": 20,
+        "no_dynamic_branching": true,
+        "no_loops": true
+      },
+      "rendering": {
+        "filtering": "nearest_neighbor",
+        "pixel_snapping": true,
+        "integer_scaling_only": true,
+        "draw_call_batching": true,
+        "max_draw_calls": 10
+      },
+      "acceptance_test_spec": {
+        "TC-001": "REQ-001 - Grid cell alignment and pixel-perfect rendering",
+        "TC-002": "REQ-002 - Color palette contrast compliance",
+        "TC-005": "REQ-005 - Shading/lighting rules prohibit gradients and dynamic lights"
+      }
+    },
+    "lighting_spec": {
+      "lighting_model": "unlit_orthographic",
+      "dynamic_lights": false,
+      "static_lights": false,
+      "shadows": "none",
+      "drop_shadows": false,
+      "ambient_occlusion": false,
+      "glow": "post_process_bloom_optional",
+      "glow_baked": false,
+      "ambient_color": "#0A0A0A",
+      "lightmap": false,
+      "lightmap_resolution": null,
+      "vertex_lighting": false,
+      "acceptance_test_spec": {
+        "TC-005": "REQ-005 - Shading/lighting rules prohibit gradients and dynamic lights"
+      }
+    },
+    "ui_spec": {
+      "canvas_width_px": 600,
+      "canvas_height_px": 600,
+      "aspect_ratio": "1:1",
+      "grid_columns": 20,
+      "grid_rows": 20,
+      "cell_size_px": 30,
+      "snake_segment_size_px": 26,
+      "food_size_px": 22,
+      "border_margin_px": 0,
+      "ui_safe_zone_px": 40,
+      "safe_zone": {
+        "top_px": 40,
+        "bottom_px": 40,
+        "left_px": 40,
+        "right_px": 40
+      },
+      "elements": [
+        {
+          "id": "score_text",
+          "type": "text",
+          "anchor": "top_left",
+          "position_px": [
+            40,
+            20
+          ],
+          "color": "#FFFFFF",
+          "font_size_px": 24,
+          "pixel_perfect": true
+        },
+        {
+          "id": "game_over_overlay",
+          "type": "fullscreen_quad",
+          "color": "rgba(0,0,0,0.75)",
+          "pixel_perfect": true
+        },
+        {
+          "id": "game_over_text",
+          "type": "text",
+          "anchor": "center",
+          "position_px": [
+            300,
+            300
+          ],
+          "color": "#FF0055",
+          "font_size_px": 32,
+          "pixel_perfect": true
+        },
+        {
+          "id": "restart_prompt",
+          "type": "text",
+          "anchor": "center",
+          "position_px": [
+            300,
+            340
+          ],
+          "color": "#FFFFFF",
+          "font_size_px": 20,
+          "pixel_perfect": true
+        }
+      ],
+      "grid_rendering": {
+        "line_color": "#1A1A1A",
+        "line_width_px": 1,
+        "snap_to_grid": true,
+        "pixel_perfect": true
+      },
+      "input": {
+        "keys": [
+          "WASD",
+          "ArrowKeys"
+        ],
+        "restart_key": "R",
+        "grid_constrained_movement": true,
+        "no_interpolation_between_cells": true
+      },
+      "budgets": {
+        "max_ui_draw_calls": 5,
+        "max_ui_polycount_tris": 100,
+        "ui_texture_atlas_px": [
+          256,
+          256
+        ]
+      },
+      "acceptance_test_spec": {
+        "TC-001": "REQ-001 - Grid cell alignment and pixel-perfect rendering",
+        "TC-002": "REQ-002 - Color palette contrast compliance",
+        "TC-003": "REQ-003 - Texel density uniformity across snake, food, and UI assets",
+        "TC-004": "REQ-004 - Figure-ground contrast ratios meet minimum thresholds",
+        "TC-006": "REQ-006 - Spatial proportions maintain aspect ratio and UI safe zones"
+      }
+    },
+    "audio_spec": {
+      "format": "ogg_opus_or_wav",
+      "sample_rate_hz": 44100,
+      "bit_depth": 16,
+      "channels": "mono",
+      "compression": "lossy_ogg_for_web",
+      "max_concurrent_sources": 4,
+      "spatial_audio": false,
+      "listener": "orthographic_2d",
+      "sounds": [
+        {
+          "id": "move",
+          "trigger": "grid_cell_transition",
+          "type": "short_sfx",
+          "duration_ms": 50,
+          "loop": false,
+          "volume": 0.3
+        },
+        {
+          "id": "eat_food",
+          "trigger": "food_collision",
+          "type": "short_sfx",
+          "duration_ms": 120,
+          "loop": false,
+          "volume": 0.6
+        },
+        {
+          "id": "grow_tail",
+          "trigger": "tail_segment_add",
+          "type": "short_sfx",
+          "duration_ms": 80,
+          "loop": false,
+          "volume": 0.4
+        },
+        {
+          "id": "game_over",
+          "trigger": "wall_or_self_collision",
+          "type": "short_sfx",
+          "duration_ms": 800,
+          "loop": false,
+          "volume": 0.7
+        },
+        {
+          "id": "restart",
+          "trigger": "r_key_press",
+          "type": "short_sfx",
+          "duration_ms": 100,
+          "loop": false,
+          "volume": 0.5
+        }
+      ],
+      "music": {
+        "enabled": false,
+        "note": "optional retro arcade loop, low bitrate ogg"
+      },
+      "budgets": {
+        "max_audio_memory_mb": 2,
+        "max_concurrent_streams": 1
+      },
+      "acceptance_test_spec": {}
+    }
+  },
+  "validation_report": {
+    "artifact_id": "arcade_snake_contract_validation",
+    "contract_compliant": false,
+    "budget_compliant": true,
+    "scope_compliant": true,
+    "violations": [
+      "TC-004/REQ-004: figure_ground_contrast declares grid_vs_background 3:1, which is below min_contrast_ratio 7:1 (spec-internal contradiction); grid_line #1A1A1A vs background #0A0A0A is approximately 1.1:1.",
+      "TC-004/REQ-004: food #FF0055 vs background #0A0A0A is approximately 5:1 contrast, below min 7:1 and below declared food_vs_background 20:1."
+    ],
+    "approved": false
+  },
+  "handoff_gate": {
+    "stage": "Stage 4",
+    "scope_enforced": true,
+    "blocked_domains": [
+      "gameplay",
+      "backend",
+      "edge-case QA"
+    ],
+    "handoff_authorized": false
+  }
+}

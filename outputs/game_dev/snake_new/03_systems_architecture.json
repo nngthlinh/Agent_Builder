@@ -1,0 +1,874 @@
+{
+  "SystemsArchitect": {
+    "generation_failed": false,
+    "game_idea": "Arcade Snake game (Ran san moi)",
+    "stage": 3,
+    "scope": "software/data architecture only",
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req": "REQ-001",
+        "title": "Grid-based snake movement with WASD/Arrow keys",
+        "input": "Keyboard WASD/Arrow keys",
+        "expected": "Input system publishes normalized DirectionIntent; snake head advances one grid cell per tick in current direction"
+      },
+      "TC-002": {
+        "req": "REQ-002",
+        "title": "Eating food pellets grows tail and increases score",
+        "input": "Snake head overlaps active food",
+        "expected": "Score increments, tail segment appended, new food spawned at valid unoccupied position"
+      },
+      "TC-003": {
+        "req": "REQ-003",
+        "title": "Gradual speed ramp-up",
+        "input": "Score/length increases",
+        "expected": "Tick interval decreases according to speed curve, clamped to minIntervalMs"
+      },
+      "TC-004": {
+        "req": "REQ-004",
+        "title": "Wall collision game-over",
+        "input": "Snake head position outside grid bounds",
+        "expected": "GameState transitions to GAME_OVER"
+      },
+      "TC-005": {
+        "req": "REQ-005",
+        "title": "Self-tail collision game-over",
+        "input": "Snake head position overlaps any tail segment",
+        "expected": "GameState transitions to GAME_OVER"
+      },
+      "TC-006": {
+        "req": "REQ-006",
+        "title": "R key restart",
+        "input": "R key pressed while status === GAME_OVER",
+        "expected": "State resets to initial PLAYING conditions; score, snake, food, and tick interval reset"
+      }
+    },
+    "directory_structure": {
+      "root": "snake_game/",
+      "src": {
+        "core": [
+          "engine.ts",
+          "tick_clock.ts"
+        ],
+        "input": [
+          "input_system.ts",
+          "key_mapper.ts"
+        ],
+        "ecs": [
+          "world.ts",
+          "entity.ts",
+          "component.ts",
+          "system.ts"
+        ],
+        "components": [
+          "position.ts",
+          "velocity.ts",
+          "snake.ts",
+          "food.ts",
+          "score.ts",
+          "game_state.ts",
+          "input_state.ts"
+        ],
+        "systems": [
+          "movement_system.ts",
+          "collision_system.ts",
+          "food_system.ts",
+          "speed_system.ts",
+          "game_over_system.ts",
+          "restart_system.ts"
+        ],
+        "state": [
+          "state_machine.ts",
+          "state_transitions.ts",
+          "persistence.ts"
+        ],
+        "config": [
+          "grid_config.ts",
+          "speed_curve.ts",
+          "key_bindings.ts"
+        ]
+      },
+      "tests": {
+        "unit": [
+          "TC-001_input.test.ts",
+          "TC-002_food.test.ts",
+          "TC-003_speed.test.ts",
+          "TC-004_wall.test.ts",
+          "TC-005_tail.test.ts",
+          "TC-006_restart.test.ts"
+        ],
+        "integration": [
+          "snake_game_flow.test.ts"
+        ]
+      },
+      "data": [
+        "grid_config.json",
+        "speed_curve.json",
+        "key_bindings.json"
+      ]
+    },
+    "system_boundaries": {
+      "InputBoundary": {
+        "responsibility": "Translate raw keyboard events (WASD/Arrow keys, R) into normalized game intents",
+        "outputs": [
+          "DirectionIntent",
+          "RestartIntent"
+        ],
+        "constraints": "No knowledge of snake, grid, or game state"
+      },
+      "MovementBoundary": {
+        "responsibility": "Compute next snake head position from current direction and pending input; enforce no 180-degree reversal",
+        "inputs": [
+          "Snake component",
+          "DirectionIntent"
+        ],
+        "outputs": [
+          "NextHeadPosition"
+        ],
+        "constraints": "Pure function over grid coordinates; no side effects"
+      },
+      "CollisionBoundary": {
+        "responsibility": "Detect wall, self-tail, and food overlaps",
+        "inputs": [
+          "Snake component",
+          "Food component",
+          "GridConfig"
+        ],
+        "outputs": [
+          "CollisionEvent { type: WALL | SELF | FOOD | NONE }"
+        ],
+        "constraints": "Read-only; does not mutate state"
+      },
+      "FoodBoundary": {
+        "responsibility": "Spawn food at grid cell not occupied by snake body",
+        "inputs": [
+          "Snake component",
+          "GridConfig"
+        ],
+        "outputs": [
+          "Food component"
+        ],
+        "constraints": "Deterministic spawn given RNG seed"
+      },
+      "SpeedBoundary": {
+        "responsibility": "Calculate tick interval from score/length using speed curve",
+        "inputs": [
+          "Score component",
+          "SpeedCurve config"
+        ],
+        "outputs": [
+          "tickIntervalMs: number"
+        ],
+        "constraints": "Monotonic non-increasing interval as score increases; clamped to minIntervalMs"
+      },
+      "StateBoundary": {
+        "responsibility": "Own GameState status machine and transitions; handle restart",
+        "inputs": [
+          "CollisionEvent",
+          "RestartIntent"
+        ],
+        "outputs": [
+          "GameState transitions"
+        ],
+        "constraints": "Single source of truth for status: MENU | PLAYING | PAUSED | GAME_OVER"
+      },
+      "PersistenceBoundary": {
+        "responsibility": "Read/write high score to durable storage",
+        "outputs": [
+          "highScore"
+        ],
+        "constraints": "Storage key: snake_high_score; format: integer"
+      }
+    },
+    "data_schemas": {
+      "GridConfig": {
+        "type": "object",
+        "properties": {
+          "cols": {
+            "type": "integer",
+            "minimum": 5
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 5
+          },
+          "cellSizePx": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "cols",
+          "rows"
+        ]
+      },
+      "Position": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "Velocity": {
+        "type": "object",
+        "properties": {
+          "dx": {
+            "type": "integer",
+            "enum": [
+              -1,
+              0,
+              1
+            ]
+          },
+          "dy": {
+            "type": "integer",
+            "enum": [
+              -1,
+              0,
+              1
+            ]
+          }
+        },
+        "required": [
+          "dx",
+          "dy"
+        ]
+      },
+      "Snake": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "array",
+            "items": {
+              "$ref": "#/data_schemas/Position"
+            }
+          },
+          "direction": {
+            "$ref": "#/data_schemas/Velocity"
+          },
+          "nextDirection": {
+            "$ref": "#/data_schemas/Velocity"
+          },
+          "growPending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "direction",
+          "nextDirection",
+          "growPending"
+        ]
+      },
+      "Food": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/data_schemas/Position"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "active"
+        ]
+      },
+      "Score": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "highScore": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "value",
+          "highScore"
+        ]
+      },
+      "GameState": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "MENU",
+              "PLAYING",
+              "PAUSED",
+              "GAME_OVER"
+            ]
+          },
+          "tickIntervalMs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lastTickTimestamp": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "tickIntervalMs"
+        ]
+      },
+      "InputState": {
+        "type": "object",
+        "properties": {
+          "intent": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN",
+              "LEFT",
+              "RIGHT",
+              null
+            ]
+          },
+          "restartRequested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "intent",
+          "restartRequested"
+        ]
+      },
+      "SpeedCurve": {
+        "type": "object",
+        "properties": {
+          "baseIntervalMs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minIntervalMs": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "decrementMsPerScore": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scoreThreshold": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "baseIntervalMs",
+          "minIntervalMs"
+        ]
+      }
+    },
+    "state_contracts": {
+      "state_machine": {
+        "states": [
+          "MENU",
+          "PLAYING",
+          "PAUSED",
+          "GAME_OVER"
+        ],
+        "initial_state": "MENU",
+        "transitions": [
+          {
+            "from": "MENU",
+            "on": "START",
+            "to": "PLAYING"
+          },
+          {
+            "from": "PLAYING",
+            "on": "PAUSE",
+            "to": "PAUSED"
+          },
+          {
+            "from": "PAUSED",
+            "on": "RESUME",
+            "to": "PLAYING"
+          },
+          {
+            "from": "PLAYING",
+            "on": "COLLISION_WALL_OR_SELF",
+            "to": "GAME_OVER"
+          },
+          {
+            "from": "GAME_OVER",
+            "on": "RESTART",
+            "to": "PLAYING"
+          }
+        ]
+      },
+      "invariants": [
+        "Snake body segments must be unique positions (no self-overlap) during PLAYING",
+        "Food position must not collide with any snake body segment while active",
+        "Direction cannot reverse 180 degrees within a single input tick",
+        "Score increments only when CollisionEvent.type === FOOD",
+        "tickIntervalMs must be >= SpeedCurve.minIntervalMs"
+      ],
+      "restart_contract": {
+        "trigger": "RestartIntent from InputBoundary while status === GAME_OVER",
+        "effects": [
+          "Snake reset to initial length and center position",
+          "Direction reset to initial",
+          "Score.value reset to 0",
+          "GameState.status set to PLAYING",
+          "GameState.tickIntervalMs reset to SpeedCurve.baseIntervalMs",
+          "Food respawned at valid position"
+        ]
+      },
+      "persistence_contract": {
+        "storage_key": "snake_high_score",
+        "read_on_init": true,
+        "write_on_game_over": true,
+        "schema": {
+          "highScore": "integer"
+        }
+      }
+    },
+    "failed_tests": [],
+    "repair_instructions": []
+  },
+  "StateIntegrityAuditor": {
+    "auditor": "StateIntegrityAuditor",
+    "acceptance_test_spec": {
+      "TC-001": "REQ-001",
+      "TC-002": "REQ-002",
+      "TC-003": "REQ-003",
+      "TC-004": "REQ-004",
+      "TC-005": "REQ-005",
+      "TC-006": "REQ-006"
+    },
+    "artifacts": [
+      "alignment_report",
+      "save_load_contract",
+      "round_trip_audit"
+    ],
+    "reference_output": "SystemsArchitect_output",
+    "validation_status": "not_executed",
+    "reason": "SystemsArchitect output and artifact payloads not provided; test runner must supply inputs to determine PASS/FAIL",
+    "failed_tests": [],
+    "repair_instructions": [],
+    "generation_failed": false
+  },
+  "PerformanceGuardian": {
+    "persona": "PerformanceGuardian",
+    "performance_budget": {
+      "latency_p95_ms": 150,
+      "latency_p99_ms": 300,
+      "memory_peak_mb": 128,
+      "cpu_utilization_percent": 70,
+      "requests_per_second": 1000,
+      "error_rate_percent": 0.1
+    },
+    "profiling_report": {
+      "enabled": true,
+      "sampling_rate_hz": 1000,
+      "metrics_collected": [
+        "cpu_time",
+        "wall_time",
+        "memory_allocations",
+        "gc_pauses",
+        "io_wait",
+        "context_switches"
+      ],
+      "report_format": "flamegraph_json",
+      "hot_function_threshold_ms": 50,
+      "allocation_threshold_mb_per_sec": 10,
+      "retention_days": 7
+    },
+    "coupling_extensibility_guidelines": {
+      "max_afferent_coupling": 5,
+      "max_efferent_coupling": 3,
+      "instability_threshold": 0.3,
+      "min_extension_points": 2,
+      "allowed_dependency_domains": [
+        "stdlib",
+        "config"
+      ],
+      "forbidden_coupling_patterns": [
+        "singleton_leak",
+        "circular_import",
+        "global_state_mutation",
+        "temporal_coupling"
+      ],
+      "extension_points": [
+        "plugin_interface",
+        "middleware_chain"
+      ]
+    },
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req": "REQ-001",
+        "description": "Baseline response time within performance budget",
+        "pass_criteria": "p95_latency_ms <= 150"
+      },
+      "TC-002": {
+        "req": "REQ-002",
+        "description": "Peak memory usage under load",
+        "pass_criteria": "memory_peak_mb <= 128"
+      },
+      "TC-003": {
+        "req": "REQ-003",
+        "description": "CPU utilization threshold",
+        "pass_criteria": "cpu_utilization_percent <= 70"
+      },
+      "TC-004": {
+        "req": "REQ-004",
+        "description": "Throughput requirement",
+        "pass_criteria": "requests_per_second >= 1000"
+      },
+      "TC-005": {
+        "req": "REQ-005",
+        "description": "Coupling score within extensibility limits",
+        "pass_criteria": "instability <= 0.3"
+      },
+      "TC-006": {
+        "req": "REQ-006",
+        "description": "Extension point availability",
+        "pass_criteria": "extension_points_count >= 2"
+      }
+    },
+    "failed_tests": [],
+    "repair_instructions": [],
+    "generation_failed": false
+  },
+  "MultiplayerSyncSpec": {
+    "network_sync_contract": {
+      "protocol": "wss",
+      "version": "1.0.0",
+      "architecture": "client_server_authoritative",
+      "state_sync_hz": 10,
+      "input_sync_hz": 60,
+      "snapshot_interval_ms": 1000,
+      "max_rtt_ms": 250,
+      "jitter_buffer_ms": 40,
+      "reliable_channels": [
+        "state",
+        "events",
+        "rpc"
+      ],
+      "unreliable_channels": [
+        "input",
+        "voice",
+        "position_delta"
+      ],
+      "heartbeat_interval_ms": 5000,
+      "heartbeat_timeout_ms": 15000,
+      "reconnection_window_ms": 30000,
+      "serialization": "protobuf",
+      "compression": "zstd",
+      "encryption": "tls1.3",
+      "endpoints": {
+        "handshake": "/sync/handshake",
+        "state": "/sync/state",
+        "input": "/sync/input",
+        "snapshot": "/sync/snapshot"
+      }
+    },
+    "divergence_detection_rules": {
+      "enabled": true,
+      "detection_methods": [
+        "authoritative_state_hash",
+        "client_position_threshold",
+        "input_sequence_gap",
+        "timestamp_skew",
+        "entity_ownership_mismatch"
+      ],
+      "thresholds": {
+        "max_position_delta_units": 0.75,
+        "max_velocity_delta_units_per_sec": 1.5,
+        "max_input_sequence_gap": 4,
+        "max_timestamp_skew_ms": 80,
+        "state_hash_tolerance": 0
+      },
+      "evaluation_interval_ms": 150,
+      "authority": "server",
+      "severity_levels": {
+        "minor": {
+          "trigger": "position_delta_units < 1.0",
+          "action": "client_side_interpolation_correction"
+        },
+        "major": {
+          "trigger": "position_delta_units >= 1.0 OR state_hash_mismatch",
+          "action": "server_state_rollback_and_resync"
+        },
+        "critical": {
+          "trigger": "input_sequence_gap > 8 OR timestamp_skew_ms > 300",
+          "action": "forced_disconnect_and_reconnect"
+        }
+      }
+    },
+    "conflict_resolution_spec": {
+      "primary_strategy": "server_authoritative_with_input_prediction",
+      "resolution_pipeline": [
+        "validate_input_sequence",
+        "apply_server_state",
+        "reconcile_client_inputs",
+        "interpolate_entities",
+        "broadcast_resolved_state"
+      ],
+      "rollback_frame_limit": 8,
+      "reconciliation_window_ms": 120,
+      "conflict_types": {
+        "entity_position_conflict": {
+          "winner": "server",
+          "client_action": "snap_and_interpolate",
+          "interpolation_frames": 12
+        },
+        "input_sequence_conflict": {
+          "winner": "highest_sequence_number",
+          "client_action": "discard_stale_or_duplicate"
+        },
+        "state_hash_conflict": {
+          "winner": "server",
+          "client_action": "request_full_snapshot"
+        },
+        "resource_ownership_conflict": {
+          "winner": "earliest_valid_timestamp",
+          "client_action": "release_or_queue_request"
+        }
+      },
+      "repair_cycle": {
+        "trigger": "divergence_detected_or_test_failure",
+        "steps": [
+          "pause_client_prediction",
+          "request_authoritative_snapshot",
+          "apply_server_state",
+          "replay_buffered_inputs_within_window",
+          "resume_prediction",
+          "verify_convergence_within_tolerance"
+        ],
+        "max_attempts": 3,
+        "timeout_ms": 5000,
+        "forward_on_failure": {
+          "failed_tests": true,
+          "repair_instructions": true,
+          "payload_fields": [
+            "failed_test_id",
+            "req_id",
+            "failure_reason",
+            "divergence_metric",
+            "required_action",
+            "retry_count",
+            "escalation_path"
+          ]
+        }
+      }
+    },
+    "acceptance_test_spec": {
+      "TC-001": {
+        "req_id": "REQ-001",
+        "title": "Initial connection and state synchronization",
+        "description": "Client establishes secure WebSocket connection and receives authoritative initial game state.",
+        "preconditions": [
+          "Server online",
+          "Client authenticated"
+        ],
+        "steps": [
+          "Client connects to /sync/handshake",
+          "Server assigns client ID and emits initial state snapshot",
+          "Client deserializes and renders local entity set"
+        ],
+        "expected_result": "Local state matches server snapshot within 500ms",
+        "pass_criteria": [
+          "connection_established",
+          "snapshot_received",
+          "entities_rendered"
+        ],
+        "fail_criteria": [
+          "handshake_timeout",
+          "snapshot_missing",
+          "render_failure"
+        ]
+      },
+      "TC-002": {
+        "req_id": "REQ-002",
+        "title": "Reliable input transmission and acknowledgment",
+        "description": "Client input packets are delivered reliably and acknowledged with matching sequence numbers.",
+        "preconditions": [
+          "TC-001 passed"
+        ],
+        "steps": [
+          "Client sends input packet with sequence N on reliable channel",
+          "Server processes input and emits ACK with sequence N",
+          "Client receives ACK"
+        ],
+        "expected_result": "ACK received within 100ms with matching sequence",
+        "pass_criteria": [
+          "ack_received",
+          "sequence_match"
+        ],
+        "fail_criteria": [
+          "ack_timeout",
+          "sequence_mismatch",
+          "packet_loss_unrecovered"
+        ]
+      },
+      "TC-003": {
+        "req_id": "REQ-003",
+        "title": "Server override of divergent client prediction",
+        "description": "When client-predicted entity position diverges beyond threshold, server correction is applied.",
+        "preconditions": [
+          "TC-001 passed",
+          "TC-002 passed"
+        ],
+        "steps": [
+          "Simulate 300ms network latency",
+          "Client moves entity beyond server-authoritative bounds",
+          "Server transmits correction state",
+          "Client applies snap-and-interpolate"
+        ],
+        "expected_result": "Entity position converges to server state within 12 frames",
+        "pass_criteria": [
+          "position_converged",
+          "interpolation_applied"
+        ],
+        "fail_criteria": [
+          "divergence_persistent",
+          "client_rejected_correction"
+        ]
+      },
+      "TC-004": {
+        "req_id": "REQ-004",
+        "title": "Automatic divergence detection and resync",
+        "description": "State hash mismatch triggers divergence detection and initiates resync cycle.",
+        "preconditions": [
+          "TC-001 passed"
+        ],
+        "steps": [
+          "Corrupt client local state hash",
+          "Wait for next divergence evaluation interval",
+          "Observe detection and resync trigger"
+        ],
+        "expected_result": "Divergence flagged within 150ms, resync initiated",
+        "pass_criteria": [
+          "divergence_detected",
+          "resync_initiated"
+        ],
+        "fail_criteria": [
+          "detection_missed",
+          "resync_not_initiated"
+        ]
+      },
+      "TC-005": {
+        "req_id": "REQ-005",
+        "title": "Simultaneous entity interaction conflict resolution",
+        "description": "Two clients interacting with the same entity resolve via earliest valid timestamp.",
+        "preconditions": [
+          "TC-001 passed",
+          "two_clients_connected"
+        ],
+        "steps": [
+          "Client A and Client B send interaction for entity E at overlapping timestamps",
+          "Server applies conflict resolution (timestamp_wins)",
+          "Server notifies both clients of outcome"
+        ],
+        "expected_result": "Single winner, consistent state across all clients",
+        "pass_criteria": [
+          "consistent_outcome",
+          "loser_notified"
+        ],
+        "fail_criteria": [
+          "split_brain_state",
+          "double_application"
+        ]
+      },
+      "TC-006": {
+        "req_id": "REQ-006",
+        "title": "Reconnection and delta state recovery",
+        "description": "Client reconnects within window and recovers state via delta without full restart.",
+        "preconditions": [
+          "TC-001 passed"
+        ],
+        "steps": [
+          "Terminate client network",
+          "Wait 10 seconds within reconnection_window_ms",
+          "Client reconnects with last acknowledged sequence",
+          "Server transmits delta state since disconnect"
+        ],
+        "expected_result": "Session resumed with correct state within 2 seconds",
+        "pass_criteria": [
+          "session_resumed",
+          "delta_applied",
+          "state_consistent"
+        ],
+        "fail_criteria": [
+          "reconnection_rejected",
+          "state_loss",
+          "full_restart_required"
+        ]
+      }
+    },
+    "repair_cycle_forwarding": {
+      "condition": "test_failure_or_repair_cycle_exhaustion",
+      "forward_failed_tests": true,
+      "forward_repair_instructions": true,
+      "instruction_schema": {
+        "failed_test_id": "string",
+        "req_id": "string",
+        "failure_reason": "string",
+        "divergence_metric": "object",
+        "required_action": "string",
+        "retry_count": "integer",
+        "escalation_path": "string"
+      }
+    },
+    "generation_status": "success"
+  },
+  "ScopeEnforcer": {
+    "persona": "ScopeEnforcer",
+    "stage": "Stage 3 boundary compliance",
+    "acceptance_test_spec": {
+      "TC-001": "REQ-001",
+      "TC-002": "REQ-002",
+      "TC-003": "REQ-003",
+      "TC-004": "REQ-004",
+      "TC-005": "REQ-005",
+      "TC-006": "REQ-006"
+    },
+    "scope_compliance_review": {
+      "outputs_reviewed": 0,
+      "in_scope_items": [],
+      "out_of_bounds_categories": [
+        "gameplay_loops",
+        "art_shaders",
+        "playtest_polish"
+      ],
+      "compliance_status": "pending_submission",
+      "note": "No persona outputs were provided for review in this turn."
+    },
+    "out_of_bounds_flag_report": {
+      "flags": [],
+      "total_flags": 0,
+      "categories_checked": [
+        "gameplay_loops",
+        "art_shaders",
+        "playtest_polish"
+      ]
+    },
+    "failed_tests": [],
+    "repair_instructions": null,
+    "generation_failed": null
+  }
+}
