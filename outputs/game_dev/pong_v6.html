@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A simple Pong clone with paddle, ball, and scoring</title>
+<style>
+body { margin: 0; background: #0a0f1a; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+canvas { background-color:#101820;border:3px solid #00ff00 display: block; }
+#hud { margin-bottom: 12px; font-size: 1.5rem; }
+#instructions { margin-top: 12px; font-size: 0.9rem; color: #94a3b8; }
+</style>
+</head>
+<body>
+<div id="hud">Player A: 0  Player B: 0</div>
+<canvas id="playfield" width="640" height="480" style="background-color:#101820;border:3px solid #00ff00"></canvas>
+<div id="instructions">W/S move left paddle, Up/Down move right paddle</div>
+<script>
+const canvas = document.getElementById('playfield');
+const ctx = canvas.getContext('2d');
+const hud = document.getElementById('hud');
+
+const paddleWidth = 10;
+const paddleHeight = 80;
+const ballSize = 10;
+const paddleSpeed = 7;
+
+let paddleAY = (canvas.height - paddleHeight) / 2;
+let paddleBY = (canvas.height - paddleHeight) / 2;
+let ballX = canvas.width / 2;
+let ballY = canvas.height / 2;
+let ballDX = 4;
+let ballDY = 4;
+let scoreA = 0;
+let scoreB = 0;
+
+const keys = {};
+
+window.addEventListener('keydown', e => { keys[e.key] = true; });
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+function update() {
+  if (keys['w'] || keys['W']) paddleAY = Math.max(0, paddleAY - paddleSpeed);
+  if (keys['s'] || keys['S']) paddleAY = Math.min(canvas.height - paddleHeight, paddleAY + paddleSpeed);
+  if (keys['ArrowUp']) paddleBY = Math.max(0, paddleBY - paddleSpeed);
+  if (keys['ArrowDown']) paddleBY = Math.min(canvas.height - paddleHeight, paddleBY + paddleSpeed);
+
+  ballX += ballDX;
+  ballY += ballDY;
+
+  if (ballY <= 0 || ballY >= canvas.height - ballSize) ballDY *= -1;
+
+  if (ballX <= paddleWidth && ballY + ballSize >= paddleAY && ballY <= paddleAY + paddleHeight) {
+    ballDX = Math.abs(ballDX);
+  }
+  if (ballX >= canvas.width - paddleWidth - ballSize && ballY + ballSize >= paddleBY && ballY <= paddleBY + paddleHeight) {
+    ballDX = -Math.abs(ballDX);
+  }
+
+  if (ballX < 0) {
+    scoreB++;
+    resetBall();
+  }
+  if (ballX > canvas.width) {
+    scoreA++;
+    resetBall();
+  }
+
+  hud.textContent = `Player A: ${scoreA}  Player B: ${scoreB}`;
+}
+
+function resetBall() {
+  ballX = canvas.width / 2;
+  ballY = canvas.height / 2;
+  ballDX = 4 * (Math.random() > 0.5 ? 1 : -1);
+  ballDY = 4 * (Math.random() > 0.5 ? 1 : -1);
+}
+
+function draw() {
+  ctx.fillStyle = '#101820';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, paddleAY, paddleWidth, paddleHeight);
+  ctx.fillRect(canvas.width - paddleWidth, paddleBY, paddleWidth, paddleHeight);
+  ctx.fillRect(ballX, ballY, ballSize, ballSize);
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>

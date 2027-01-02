@@ -1,0 +1,32 @@
+[
+  {
+    "id": "REQ-001",
+    "description": "Accept game_idea (required string), optional acceptance_test_spec, optional llm_responder callable; produce one self-contained HTML5 Canvas game document with inline classic JavaScript; public result includes playable_html, design, architecture, art.",
+    "owner_agent": "game_design_producer"
+  },
+  {
+    "id": "REQ-002",
+    "description": "Observable domain behavior: canvas exists, input/update/render/collision loop enforced, mechanic-specific behavior passes domain QA adversarial checks; negative cases: missing game_idea, missing acceptance spec, missing dependencies, invalid HTML/JS, mechanic behavior failing domain QA.",
+    "owner_agent": "game_domain_qa_producer"
+  },
+  {
+    "id": "REQ-003",
+    "description": "run_pipeline(payload) contract: unified entry point in agent_team.py returning non-None dict; deterministic repeatability with identical input when llm_responder omitted; no mutable module/class-level state surviving between calls.",
+    "owner_agent": "game_integration_producer"
+  },
+  {
+    "id": "REQ-004",
+    "description": "llm_responder live forwarding: read payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invoke inside personas; forward payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles; deterministic when omitted.",
+    "owner_agent": "game_coding_producer"
+  },
+  {
+    "id": "REQ-005",
+    "description": "Persona schema conformance: each producer output matches its declared output_schema; integration validates required fields and rejects missing dependencies; verification returns nonempty flat mapping of check names to booleans; domain_qa returns nonempty checks with evidence.",
+    "owner_agent": "game_verification_producer"
+  },
+  {
+    "id": "REQ-006",
+    "description": "Domain scope/no-fallback guardrails: implement specified genre/mechanic exactly (no generic platformer template); fallbacks forbidden — on generation failure return explicit generation_failed field instead of template code; offline example_payload exercises entire team deterministically without network.",
+    "owner_agent": "game_coding_producer"
+  }
+]

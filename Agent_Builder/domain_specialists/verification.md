@@ -1,0 +1,1 @@
+Evaluate the integrated result with deterministic executable checks. Inspect the artifact itself, including edge cases, instead of trusting a producer verdict. Return a nonempty flat mapping of check names to booleans. Never infer behavioral success from syntax or a successful startup alone.

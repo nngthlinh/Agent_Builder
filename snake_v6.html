@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Grid Snake</title>
+<style>
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+  h1 { margin: 0 0 8px; font-size: 1.5rem; }
+  .stage { position: relative; display: inline-block; }
+  canvas#playfield { background-color: #101820; border: 3px solid #65e9ff; display: block; max-width: 100%; height: auto; }
+  #gameOver { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.9); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 3px solid #65e9ff; }
+  #gameOver h2 { margin: 0; font-size: 1.75rem; color: #fb7185; }
+  #gameOver p { margin: 0; font-size: 1rem; color: #f8fafc; }
+  #gameOver button { padding: 8px 16px; font-size: 1rem; cursor: pointer; background: #65e9ff; color: #0f172a; border: none; border-radius: 4px; font-weight: bold; }
+  #gameOver button:hover { background: #22d3ee; }
+  .hud { margin-top: 10px; font-size: 1.1rem; display: flex; gap: 20px; }
+  .hud b { color: #22d3ee; }
+  .hint { margin-top: 8px; font-size: 0.9rem; color: #94a3b8; }
+</style>
+</head>
+<body>
+<h1>Grid Snake</h1>
+<div class="stage">
+  <canvas id="playfield" width="400" height="400" style="background-color:#101820;border:3px solid #65e9ff;"></canvas>
+  <div id="gameOver">
+    <h2 id="goTitle">GAME OVER</h2>
+    <p id="goCause">Cause: </p>
+    <button id="restartBtn">Restart (Space)</button>
+  </div>
+</div>
+<div class="hud">Score: <b id="score">0</b> | State: <b id="state">IDLE</b></div>
+<p class="hint">Use Arrow keys or WASD to move. Press SPACE to start.</p>
+<script>
+  const canvas = document.getElementById('playfield');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const stateEl = document.getElementById('state');
+  const goOverlay = document.getElementById('gameOver');
+  const goTitle = document.getElementById('goTitle');
+  const goCause = document.getElementById('goCause');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const COLS = 20;
+  const ROWS = 20;
+  const CELL = 20;
+
+  let state = 'IDLE';
+  let score = 0;
+  let snake = [];
+  let dir = { x: 0, y: -1 };
+  let nextDir = { x: 0, y: -1 };
+  let food = { x: 15, y: 15 };
+  let tickInterval = null;
+  let gameOverCause = '';
+
+  function spawnFood() {
+    let pos;
+    do {
+      pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+    } while (snake.some(seg => seg.x === pos.x && seg.y === pos.y));
+    food = pos;
+  }
+
+  function reset() {
+    snake = [
+      { x: 10, y: 11 },
+      { x: 10, y: 12 },
+      { x: 10, y: 13 }
+    ];
+    dir = { x: 0, y: -1 };
+    nextDir = { x: 0, y: -1 };
+    score = 0;
+    gameOverCause = '';
+    state = 'IDLE';
+    scoreEl.textContent = score;
+    stateEl.textContent = state;
+    spawnFood();
+    goOverlay.style.display = 'none';
+    if (tickInterval) clearInterval(tickInterval);
+    tickInterval = null;
+    render();
+  }
+
+  function start() {
+    if (state !== 'IDLE' && state !== 'GAME_OVER') return;
+    reset();
+    state = 'ACTIVE';
+    stateEl.textContent = state;
+    if (tickInterval) clearInterval(tickInterval);
+    tickInterval = setInterval(tick, 150);
+    render();
+  }
+
+  function gameOver(cause) {
+    state = 'GAME_OVER';
+    gameOverCause = cause;
+    if (tickInterval) clearInterval(tickInterval);
+    tickInterval = null;
+    stateEl.textContent = state;
+    goTitle.textContent = 'GAME OVER';
+    goCause.textContent = 'Cause: ' + cause;
+    goOverlay.style.display = 'flex';
+    render();
+  }
+
+  function tick() {
+    if (state !== 'ACTIVE') return;
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      gameOver('wall');
+      return;
+    }
+
+    if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+      gameOver('self');
+      return;
+    }
+
+    snake.unshift(head);
+
+    if (head.x === food.x && head.y === food.y) {
+      score += 1;
+      scoreEl.textContent = score;
+      spawnFood();
+    } else {
+      snake.pop();
+    }
+
+    render();
+  }
+
+  function render() {
+    ctx.fillStyle = '#101820';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(food.x * CELL + 1, food.y * CELL + 1, CELL - 2, CELL - 2);
+
+    snake.forEach((seg, i) => {
+      ctx.fillStyle = i === 0 ? '#fb7185' : '#22d3ee';
+      ctx.fillRect(seg.x * CELL + 1, seg.y * CELL + 1, CELL - 2, CELL - 2);
+    });
+
+    if (state === 'GAME_OVER') {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 20px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.font = '16px system-ui';
+      ctx.fillText(gameOverCause ? 'Cause: ' + gameOverCause : '', canvas.width / 2, canvas.height / 2 + 18);
+    }
+  }
+
+  function onKeyDown(e) {
+    const key = e.key;
+    if (key === ' ') {
+      e.preventDefault();
+      if (state === 'IDLE' || state === 'GAME_OVER') {
+        start();
+      }
+      return;
+    }
+    if (state !== 'ACTIVE') return;
+
+    let nd = null;
+    if (key === 'ArrowUp' || key === 'w' || key === 'W') nd = { x: 0, y: -1 };
+    else if (key === 'ArrowDown' || key === 's' || key === 'S') nd = { x: 0, y: 1 };
+    else if (key === 'ArrowLeft' || key === 'a' || key === 'A') nd = { x: -1, y: 0 };
+    else if (key === 'ArrowRight' || key === 'd' || key === 'D') nd = { x: 1, y: 0 };
+
+    if (!nd) return;
+    e.preventDefault();
+
+    if (nd.x === -dir.x && nd.y === -dir.y) return;
+    nextDir = nd;
+  }
+
+  restartBtn.addEventListener('click', () => {
+    start();
+  });
+
+  window.addEventListener('keydown', onKeyDown);
+
+  reset();
+</script>
+</body>
+</html>

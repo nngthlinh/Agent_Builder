@@ -253,12 +253,32 @@ class TestAllowedScopesAndPipelineOrder(unittest.TestCase):
         coding_saw_acceptance_spec: List[bool] = []
         shared_state: Dict[str, Any] = {"artifacts": {}, "hitl_approvals": {}}
 
-        valid_generated_module = (
-            "class StaticAgentRegistry:\n"
-            "    pass\n\n"
-            "def run_pipeline(payload: dict) -> dict:\n"
-            "    return {'ok': True}\n"
-        )
+        roles = ("design", "architecture", "art", "coding", "integration", "verification", "domain_qa")
+        personas = [{"name": f"p{i}", "role": role, "capability": role} for i, role in enumerate(roles)]
+        valid_generated_module = """
+def p0(ctx):
+    if callable(ctx.get("llm_responder")):
+        ctx["llm_responder"]("designer", "plan")
+    return {"value": ctx["input"]}
+
+def p1(ctx):
+    return {"base": ctx["handoffs"]["design"]["value"]}
+
+def p2(ctx):
+    return {"factor": 2}
+
+def p3(ctx):
+    return {"value": ctx["handoffs"]["architecture"]["base"] * ctx["handoffs"]["art"]["factor"]}
+
+def p4(ctx):
+    return ctx["handoffs"]["coding"]
+
+def p5(ctx):
+    return {"integer": isinstance(ctx["handoffs"]["integration"]["value"], int)}
+
+def p6(ctx):
+    return {"doubled": ctx["handoffs"]["integration"]["value"] == ctx["input"] * 2}
+"""
 
         with tempfile.TemporaryDirectory() as tmp:
             def fake_responder(prompt_ctx: Dict[str, Any]) -> Dict[str, Any]:
@@ -277,26 +297,28 @@ class TestAllowedScopesAndPipelineOrder(unittest.TestCase):
                             "args": {"relative_path": "demo_team/agent_team.py", "content": valid_generated_module},
                         }
                     key_map = {
-                        "research_major": ("baseline_evidence", {"files": ["Agent_Builder/core.py"]}),
-                        "domain_architect": ("domain_personas", {"recommended_personas": [{"name": "p1"}]}),
+                        "research_major": ("baseline_evidence", {"files": ["Agent_Builder/core.py"], "requirement_analysis": ["double input"]}),
+                        "domain_architect": ("domain_personas", {"recommended_personas": personas}),
                         "ai_language_engineer": ("language_design", {"schemas": {}}),
                         "ai_engineer": (
                             "game_architecture_spec",
                             {
                                 "dynamic_agent_creation": False,
                                 "environment_boundary": "generated_agents/demo_team",
-                                "agents": [{"agent_name": "p1", "environment_boundary": "sandbox"}],
+                                "requirements": [{"id": "REQ-1"}],
+                                "agents": [{"agent_name": p["name"]} for p in personas],
                             },
                         ),
                         "qa_agent": (
                             "acceptance_test_spec",
                             {
+                                "example_payload": {"input": 3},
                                 "cases": [
                                     create_evaluation_case(
                                         case_id="demo.ok",
                                         requirement_id="REQ-1",
                                         target_artifact_kind="python_module",
-                                        assertions=["True"],
+                                        assertions=["run_pipeline({'input': 4})['value'] == 8"],
                                     )
                                 ]
                             },
@@ -336,6 +358,16 @@ class TestAllowedScopesAndPipelineOrder(unittest.TestCase):
                 "qa_agent MUST execute before coding_agent so acceptance_test_spec is immutable input",
             )
             self.assertEqual(coding_saw_acceptance_spec, [True])
+            artifacts = shared_state["artifacts"]
+            self.assertIn("tdd.contract.delivery_gate", artifacts["tdd_test_report"]["passed"])
+            self.assertEqual(tuple(artifacts["game_architecture_spec"]["team_plan"]["specialists"]), roles)
+            folder = Path(tmp) / "generated_agents/demo_team"
+            for name in ("agent_team.py", "run.py", "requirements.json", "team_config.json",
+                         "capabilities.json", "tests/acceptance/team.json", "tests/integration/contracts.json",
+                         "tests/regression/delivery.json", "shared_infrastructure/execution_engine.py"):
+                self.assertTrue((folder / name).is_file(), name)
+            self.assertEqual(len(list((folder / "domain_specialists").glob("p*.py"))), len(roles))
+            self.assertEqual(len(list(folder.rglob("execution_engine.py"))), 1)
 
     def test_auto_terminate_stops_qa_agent_immediately_after_publish_without_looping(self) -> None:
         """Regression test for live Nemotron bug: agent calling read_all_shared_artifacts after publish must not loop."""

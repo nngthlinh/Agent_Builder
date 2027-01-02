@@ -1,0 +1,1 @@
+Assemble the coding handoff using the approved design. Validate required fields and connect dependencies. Return the actual deliverable in the public output schema, including the complete artifact when requested. Preserve failures and reject missing dependencies.

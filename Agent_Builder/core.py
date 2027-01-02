@@ -808,6 +808,7 @@ def load_resume_checkpoint(
 
     shared_state = {
         "artifacts": cleaned_artifacts,
+        "coding_progress": data.get("coding_progress") or {},
         "hitl_approvals": dict(saved_hitl),
         "stages_executed": list(data.get("stages_executed") or []),
         "agent_call_counts": {},
@@ -867,6 +868,7 @@ def save_run_checkpoint(
                 "stages_executed": shared_state.get("stages_executed", []),
                 "agent_call_counts": shared_state.get("agent_call_counts", {}),
                 "last_memory": last_mem,
+                "coding_progress": shared_state.get("coding_progress") or {},
             },
             ensure_ascii=False,
             indent=2,

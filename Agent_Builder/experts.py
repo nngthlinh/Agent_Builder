@@ -33,6 +33,10 @@ from .core import (
     StaticAgentRegistry,
     save_run_checkpoint,
 )
+from .domain_specialists import specialist_instructions
+from .team_generator import module_contract_cases as _module_contract_cases, read_specialists, render_team
+from .requirement_analysis import ANALYSIS_INSTRUCTIONS
+from .shared_infrastructure.quality_criteria import quality_plan
 from .execution_layer import build_repair_prompt, run_acceptance_tests
 
 GenerateFn = Optional[Callable[[Dict], Dict]]
@@ -59,6 +63,7 @@ def build_expert_team(
             expertise="Codebase inventory, documentation analysis, evidence vs. assumption separation.",
             communication_style="Factual, citation-driven, concise.",
             constraints=[
+                ANALYSIS_INSTRUCTIONS,
                 "Never claim a component exists in baseline without reading it.",
                 "Separate verified evidence from assumptions and open questions.",
                 "Read-only environment: never modify project files.",
@@ -86,7 +91,7 @@ def build_expert_team(
                 "Always read baseline evidence from shared_state once first (if present), then reason from the problem domain.",
                 "Discover authentic domain expert personas—including implicit roles such as critics, anti-hallucination auditors, or synthesizers—that the user did not explicitly name.",
                 "Explain why each persona is needed, what domain failure mode it prevents, and how personas collaborate.",
-                "Stay budget-conscious: keep the persona set focused (typically 3-5 core personas, concise bullet points), publish ONE consolidated `domain_personas` artifact (`domain`, `problem_analysis`, `hidden_risks`, `recommended_personas`, `collaboration_pattern`) via `publish_shared_artifact`, and call `terminate` immediately.",
+                "Stay budget-conscious: discover domain producers in dependency order, then integration, verification and domain_qa. Assign each a unique snake_case role, Python function name in name, and a capability, publish ONE consolidated `domain_personas` artifact (`domain`, `problem_analysis`, `hidden_risks`, `recommended_personas`, `collaboration_pattern`) via `publish_shared_artifact`, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -129,14 +134,14 @@ def build_expert_team(
             expertise="GAME decomposition, tool contracts, dependency injection, planning & feedback loops.",
             communication_style="Architectural, tradeoff-aware, structured.",
             constraints=[
-                "Map every capability to explicit Goals, Actions, Memory, and Environment.",
+                "Map all discovered capabilities to Goals, Actions, Memory and Environment. Preserve each exact name as agent_name. Builder supplies registry, state, handoffs, execution, testing and bounded repair. Integration emits the product. Verification and domain_qa return named boolean checks.",
                 "Enforce dynamic_agent_creation=False on all generated agent designs.",
                 "Call `read_all_shared_artifacts` once instead of repeated `read_shared_artifact` calls.",
                 "ALWAYS include a top-level `requirements` array of 4-6 traceable items (`[{'id': 'REQ-001', 'description': '...', 'owner_agent': '<persona>'}, ...]`) in `game_architecture_spec` so `qa_agent` and `qc_spec_reviewer` have an authoritative requirement baseline.",
-                "In `game_architecture_spec`, `agents` MUST contain ONLY the target domain personas from `domain_personas` / `language_design` (NEVER add the meta `coding_agent` into `agents`), and `file_scaffold_plan` MUST target ONLY ONE self-contained Python file `generated_agents/<project_subdir>/agent_team.py` (NEVER multi-file `config.py`, `pipeline.py`, `agents/*.py`, `.html`, or `.json` files).",
+                "In `game_architecture_spec`, `agents` MUST contain ONLY the target domain personas from `domain_personas` / `language_design` (NEVER add the meta `coding_agent` into `agents`), and Builder constructs file_scaffold_plan with a specialist module per persona, shared infrastructure, metadata, tests, run.py and agent_team.py.",
                 "In `game_architecture_spec`, include a concise `communication_wiring` section using only linear edges (fixed successor) or 1-level manager decision points (when routing depends on output, e.g. rework by failure cause). For each agent list consumed and published artifacts, their producers and recipients, and who selects the successor. Avoid deep hierarchies or all-to-all meshes.",
                 "Every `game_architecture_spec` MUST include `coding_prompt_requirements` mandating that any generated coding/artifact-producing persona's prompt and contract embed: (a) the full `acceptance_test_spec`, (b) the rule 'the test runner, not you, decides PASS/FAIL — repair code until tests pass', (c) a strict genre/mechanic conformance rule: implement the specified domain/genre/mechanic exactly (e.g. spec says grid-snake -> output MUST be grid-snake, never a generic platformer template), and (d) fallbacks are forbidden: on generation failure return an explicit `generation_failed` field instead of emitting template code.",
-                "Keep the spec compact (avoid redundant prose; target under ~12KB total). Skip per-persona design_game_spec calls. Synthesize ONE consolidated `game_architecture_spec` artifact covering `requirements` (`REQ-*`), all approved personas (`agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`), `coding_prompt_requirements`, tool contracts, `communication_wiring`, `orchestration_flow`, and single-file `file_scaffold_plan` (`agent_team.py`), call `publish_shared_artifact` once, and call `terminate` immediately.",
+                "Keep the spec compact (avoid redundant prose; target under ~12KB total). Skip per-persona design_game_spec calls. Synthesize ONE consolidated `game_architecture_spec` artifact covering `requirements` (`REQ-*`), all approved personas (`agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`), `coding_prompt_requirements`, tool contracts, `communication_wiring`, `orchestration_flow`, and package entry point agent_team.py, call `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -156,7 +161,7 @@ def build_expert_team(
             expertise="Clean Python modules, @tool_register decorators, type hints, and environment DI.",
             communication_style="Code-first, minimal, idiomatic Python.",
             constraints=[
-                "Only write .py files inside the designated `generated_agents/` directory.",
+                "For a team_plan the tool assembles the package. Submit all named specialist functions together. Nest helpers inside their owner. Only write .py files inside the designated `generated_agents/` directory.",
                 "Never modify `Agent_Builder/` or auto-build/execute the final product in this session.",
                 "Never add runtime agent creation or self-modifying registry logic.",
                 "Acceptance tests are INPUT, never output: read `acceptance_test_spec` from shared_state and treat every case as a hard requirement.",
@@ -164,7 +169,7 @@ def build_expert_team(
                 "Test files live in tests/acceptance/ which your environment scope (write_generated_py only) cannot write to. A missing test file is a spec gap: report it, do not invent tests to match your code.",
                 "On rework: fix the CODE to match the test, fix the root cause not the symptom, and re-run the FULL suite (not just failing tests) before republishing.",
                 "Implement the exact specified domain/genre/mechanic without generic template fallbacks; on generation failure emit an explicit `generation_failed` field rather than template code.",
-                "Call `read_shared_artifact` for `game_architecture_spec` and `acceptance_test_spec` once each at the start (do NOT call `read_all_shared_artifacts`), then write ONE concise `.py` file (`<project_subdir>/agent_team.py`) via `write_generated_py_file`, publish `generated_files`, and terminate.",
+                "Call `read_shared_artifact` for `game_architecture_spec` and `acceptance_test_spec` once each at the start (do NOT call `read_all_shared_artifacts`), then submit the domain functions to the package entry point (`<project_subdir>/agent_team.py`) via `write_generated_py_file`, publish `generated_files`, and terminate.",
             ],
         ),
         goals=[
@@ -184,12 +189,12 @@ def build_expert_team(
             expertise="Spec-first TDD executable acceptance specs, genre/mechanic conformance assertions, HTML5 Canvas & Python behavioral verification, requirement ID traceability.",
             communication_style="Skeptical, executable-assertion-driven, deterministic.",
             constraints=[
-                "Design 4-6 concise machine-executable acceptance cases (< 6KB total) strictly from `game_architecture_spec` and `language_design` BEFORE code exists — never write prose plans or exceed 8 cases.",
+                "Include a valid offline example_payload dict and test meaningful product behavior including a negative scenario. Cover every declared requirement. Design 4-6 concise machine-executable acceptance cases (< 6KB total) strictly from `game_architecture_spec` and `language_design` BEFORE code exists — never write prose plans or exceed 8 cases.",
                 "STRICT REQUIREMENT TRACEABILITY: Every case's `requirement_id` MUST exactly match an `id` declared in `game_architecture_spec['requirements']` (`REQ-*`). NEVER invent new `REQ-*` IDs.",
-                "Target ONLY the single generated Python module `generated_agents/<project_subdir>/agent_team.py` using `target_artifact_kind: 'python_module'` (NEVER assert multi-file paths like `config.py`, `pipeline.py`, `agents/*.py`, `greybox_simulation.py`, `playable_greybox.html`, or `acceptance_test_spec.json`). Even when `agent_team.py`'s `run_pipeline(payload)` returns simulation/HTML strings inside its result dict, test them via `target_artifact_kind: 'python_module'` by calling `run_pipeline(payload)` in Python.",
+                "Exercise the whole team through its Python entry point `generated_agents/<project_subdir>/agent_team.py` using `target_artifact_kind: 'python_module'` (NEVER assert multi-file paths like `config.py`, `pipeline.py`, `agents/*.py`, `greybox_simulation.py`, `playable_greybox.html`, or `acceptance_test_spec.json`). Even when `agent_team.py`'s `run_pipeline(payload)` returns simulation/HTML strings inside its result dict, test them via `target_artifact_kind: 'python_module'` by calling `run_pipeline(payload)` in Python.",
                 "EXECUTABLE PYTHON DSL (MANDATORY): `execution_layer.py` loads `agent_team.py` as `module` (exposing `run_pipeline`, `StaticAgentRegistry`, and module symbols in namespace `ns`), executes `given`/`when` items ONLY when prefixed with `'exec:'` (e.g. `\"exec:out1 = run_pipeline({'game_idea': 'test'})\"`), and evaluates each item in `assertions` with Python `eval(expr, ns, ns)`.",
                 "Therefore `assertions` MUST be a JSON array (`list`) of pure boolean Python expressions valid for `eval()` (e.g. `[\"isinstance(out1, dict) and len(out1) > 0\", \"out1 == out2\", \"hasattr(module, 'StaticAgentRegistry')\"]`) — NEVER a single string, NEVER `assert ...` statements, NEVER `;` or `=` assignments, NEVER JS `===`/`true`/`false`, and NEVER natural-language prose. Also NEVER assume bespoke internal attribute names on `StaticAgentRegistry` or unpublished private helpers — stick to the public contract (`StaticAgentRegistry` class exists, `run_pipeline(payload)` returns a non-None dict conforming to `language_design` / `game_architecture_spec`, deterministic repeatability `run_pipeline(p) == run_pipeline(p)`, and custom `llm_responder` callable forwarding).",
-                "Stay budget-conscious: read `game_architecture_spec` and `language_design` ONCE, SKIP per-case `create_evaluation_case` tool calls, publish ONE consolidated `acceptance_test_spec` JSON object (`{'cases': [...]}`) via `publish_shared_artifact` once, and call `terminate` immediately.",
+                "Stay budget-conscious: read `game_architecture_spec` and `language_design` ONCE, SKIP per-case `create_evaluation_case` tool calls, publish ONE consolidated `acceptance_test_spec` JSON object (`{'example_payload': {...}, 'cases': [...]}`) via `publish_shared_artifact` once, and call `terminate` immediately.",
             ],
         ),
         goals=[
@@ -211,7 +216,7 @@ def build_expert_team(
             constraints=[
                 "Verify every `requirement_id` in `acceptance_test_spec['cases']` traces to a declared `id` in `game_architecture_spec['requirements']` and that declared requirements are covered.",
                 "Verify persona alignment across `domain_personas`, `language_design`, and `game_architecture_spec['agents']` (no meta `coding_agent` inside target `agents`).",
-                "Verify `file_scaffold_plan` and `generated_files` both target the single module `generated_agents/<project_subdir>/agent_team.py`, and if `tdd_test_report` is present in shared_state, verify its `status == 'passed'`.",
+                "Verify the package matches file_scaffold_plan and generated_files.package_files with agent_team.py as entry point, and if `tdd_test_report` is present in shared_state, verify its `status == 'passed'`.",
                 "Do NOT penalize `generated_agents/<project_subdir>/` for not existing during `research_major`'s read-only baseline survey, and do NOT penalize runtime API key environment variables.",
                 "Publish `qc_spec_audit` as strict JSON: `{'verdict': 'PASS' | 'FAIL', 'passed': bool, 'responsible_agent': 'ai_engineer' | 'qa_agent' | 'coding_agent' | 'ai_language_engineer' | None, 'gaps': [...]}`.",
             ],
@@ -373,41 +378,6 @@ def _resolve_generated_agent_team_path(
     return targets.pop() if len(targets) == 1 else None
 
 
-def _module_contract_cases(arch_spec: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Run probes in the same timeout-bounded subprocess as QA, with fresh imports per case."""
-    probe = "exec:p = {'game_idea': 'deterministic_contract_probe', 'input': 'probe'}"
-    cases = [
-        {
-            "id": "tdd.contract.return_dict",
-            "target_artifact_kind": "python_module",
-            "given": [probe],
-            "when": ["exec:r = run_pipeline(p)"],
-            "assertions": ["isinstance(r, dict) and bool(r)"],
-        },
-        {
-            "id": "tdd.contract.repeatability",
-            "target_artifact_kind": "python_module",
-            "given": [probe],
-            # Compare a snapshot so returning the same mutated dictionary cannot mask a leak.
-            "when": [
-                "exec:from copy import deepcopy",
-                "exec:first = deepcopy(run_pipeline(dict(p)))",
-                "exec:second = run_pipeline(dict(p))",
-            ],
-            "assertions": ["first == second"],
-        },
-    ]
-    if any(key in arch_spec for key in ("requirements", "coding_prompt_requirements", "tool_contracts")):
-        cases.append({
-            "id": "tdd.contract.llm_responder_forwarded",
-            "target_artifact_kind": "python_module",
-            "given": [probe, "exec:calls = []", "exec:p['llm_responder'] = lambda s, u: calls.append((s, u)) or {}"],
-            "when": ["exec:r = run_pipeline(p)"],
-            "assertions": ["isinstance(r, dict)", "len(calls) >= 1"],
-        })
-    return cases
-
-
 def _execute_tdd_verification(
     shared_state: Dict[str, Any],
     workspace_root: str,
@@ -461,22 +431,35 @@ def _execute_tdd_verification(
             "tdd.artifact.missing_agent_team_py", "One existing agent_team.py inside generated_output_dir",
             f"Invalid or missing generated_files path: {artifacts.get('generated_files')!r}",
         )
+    probes = _module_contract_cases(arch_spec, spec.get("example_payload"))
     try:
-        source = target.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
-        return fail("tdd.artifact.unreadable", "Readable UTF-8 module", str(exc))
+        if arch_spec.get("team_plan"):
+            project = shared_state.get("builder_project")
+            if project and target.parent != (Path(workspace_root) / generated_output_dir / project).resolve():
+                return fail("tdd.project.invalid", project, str(target.parent))
+            source = read_specialists(target.parent, arch_spec["team_plan"])
+            package = render_team(source, arch_spec, spec, probes)
+            for relative, expected in package.items():
+                path = target.parent / relative
+                if path.resolve() != path or path.read_text(encoding="utf-8") != expected:
+                    return fail("tdd.package.invalid", "Exact package generated by Builder", relative)
+        else:
+            source = target.read_text(encoding="utf-8")
+            package = {"agent_team.py": source}
+    except (OSError, ValueError, SyntaxError) as exc:
+        return fail("tdd.artifact.unreadable", "Complete, readable team package", str(exc))
     errors = _tools.validate_generated_py_source(source, arch_spec)
     if errors:
         return fail("tdd.contract.source", "Valid agent_team.py matching the architecture", errors)
 
     report = run_acceptance_tests(
         artifact_paths={"python_module": target},
-        acceptance_spec={"cases": cases + _module_contract_cases(arch_spec)},
+        acceptance_spec={"cases": cases + probes},
         acceptance_dir=Path(workspace_root).resolve() / "tests" / "acceptance",
         baseline_tests_hash=baseline_tests_hash,
     )
     report["target_module"] = str(target)
-    inputs = json.dumps([str(target), source, arch_spec, cases], sort_keys=True)
+    inputs = json.dumps([str(target), package, arch_spec, spec], sort_keys=True)
     report["inputs_hash"] = hashlib.sha256(inputs.encode()).hexdigest()
     return report
 
@@ -521,6 +504,27 @@ def _infer_qc_responsible_agent(audit_payload: Dict[str, Any]) -> Tuple[str, str
     return "qa_agent", "acceptance_test_spec"
 
 
+def _failed_team_checks(report):
+    return {
+        item["id"]
+        for case in report.get("failed", [])
+        for result in case.get("evidence", {}).get("pipeline_failures", {}).values()
+        for item in result.get("failures", [])
+        if item.get("id", "").startswith(("verification.", "domain_qa."))
+    }
+
+
+def _repeated_team_checks(previous, current):
+    """Rechecking an unchanged checkpoint is not a failed repair."""
+    if not isinstance(previous, dict) or previous.get("status") != "failed" or current.get("status") != "failed":
+        return []
+    if not previous.get("inputs_hash") or not current.get("inputs_hash"):
+        return []
+    if previous["inputs_hash"] == current["inputs_hash"] or previous.get("tests_hash") != current.get("tests_hash"):
+        return []
+    return sorted(_failed_team_checks(previous) & _failed_team_checks(current))
+
+
 def run_linear_pipeline(
     registry: StaticAgentRegistry,
     idea_prompt: str,
@@ -542,6 +546,9 @@ def run_linear_pipeline(
     shared_state.setdefault("hitl_approvals", {})
     shared_state.setdefault("stages_executed", [])
     shared_state.setdefault("agent_call_counts", {})
+    prior = shared_state["artifacts"].get("game_architecture_spec")
+    if isinstance(prior, dict) and prior.get("team_plan") and prior["team_plan"].get("version") != 2:
+        raise ValueError("This checkpoint predates multi-file teams. Start a new project to preserve it.")
 
     action_context = ActionContext(
         {
@@ -564,7 +571,7 @@ def run_linear_pipeline(
                 "HANDOFF CONTRACT:\n"
                 "1. Call `list_baseline_files` once and read at most 3-5 key `Agent_Builder/` files.\n"
                 "2. Publish ONE compact JSON artifact under key `baseline_evidence` via `publish_shared_artifact` "
-                "(reusable components, verified facts vs assumptions).\n"
+                "(requirement_analysis as a non-empty list of observable requirements, reusable components, verified facts vs assumptions).\n"
                 "3. Call `terminate` immediately after publishing."
             ),
         },
@@ -576,7 +583,13 @@ def run_linear_pipeline(
                 f"USER IDEA:\n{idea_prompt.strip()}\n\n"
                 "HANDOFF CONTRACT:\n"
                 "1. Call `read_all_shared_artifacts` once to inspect `baseline_evidence`.\n"
-                "2. Propose 3-5 focused domain expert personas from first principles (do not mirror prompt bullets 1-to-1).\n"
+                "The following are examples of responsibilities. Select producers based on the domain.\n"
+                f"{specialist_instructions()}\n"
+                "2. Discover specialist producers from requirement_analysis in dependency order. Use as many as needed. "
+                "Then include integration, verification and domain_qa once each. Every recommended_personas entry "
+                "needs name (distinct Python function identifier), role (unique snake_case id), capability (string). "
+                "Shared infrastructure is supplied separately.\n"
+                f"Required producer roles in relative execution order for this request: {shared_state.get('required_roles', [])}.\n"
                 "3. Publish ONE compact JSON artifact under key `domain_personas` (`domain`, `problem_analysis`, "
                 "`hidden_risks`, `recommended_personas`, `collaboration_pattern`) via `publish_shared_artifact`.\n"
                 "4. Call `terminate` immediately after publishing."
@@ -611,12 +624,12 @@ def run_linear_pipeline(
                 "1. Call `read_all_shared_artifacts` once (`baseline_evidence`, `domain_personas`, `language_design`).\n"
                 "2. Publish ONE concise JSON artifact (< 12KB) under key `game_architecture_spec` with:\n"
                 "   - `requirements`: array of 4-6 traceable objects `[{'id': 'REQ-001', 'description': '...', 'owner_agent': '<persona_id>'}]` "
-                "(covering `run_pipeline(payload)` contract & repeatability, `llm_responder` live forwarding, persona schema conformance, and domain scope/no-fallback guardrails),\n"
+                "(include observable domain behavior from requirement_analysis, negative cases, `run_pipeline(payload)` contract & repeatability, `llm_responder` live forwarding, persona schema conformance, and domain scope/no-fallback guardrails),\n"
                 "   - `agents` (ONLY the target domain personas from `domain_personas` / `language_design` — NEVER include the meta `coding_agent` in `agents`; "
-                "each with `agent_name`, `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`),\n"
+                "preserve exact persona names in `agent_name`, include `goals`, `allowed_tool_tags`, `memory_scope`, `environment_boundary`, `dynamic_agent_creation: false`),\n"
                 "   - `coding_prompt_requirements`, `tool_contracts`, `communication_wiring` (linear edges or 1-level manager decision points only),\n"
-                "   - `orchestration_flow`, `file_scaffold_plan` (MUST target ONLY ONE self-contained file: `generated_agents/<project_subdir>/agent_team.py` "
-                "— NEVER multi-file `config.py`, `pipeline.py`, `agents/*.py`, `.html`, or `.json` files), and top-level "
+                "   - `orchestration_flow` in discovery order and a package with one file per specialist, "
+                "one shared runtime, agent_team.py and run.py. Builder derives file_scaffold_plan. Include top-level "
                 "`dynamic_agent_creation: false` and `environment_boundary`.\n"
                 "3. Explicitly specify these implementation & verification constraints in `coding_prompt_requirements`, "
                 "`orchestration_flow`, and `file_scaffold_plan`:\n"
@@ -648,14 +661,14 @@ def run_linear_pipeline(
                 "1. Call `read_shared_artifact(artifact_key='game_architecture_spec')` and `read_shared_artifact(artifact_key='language_design')` ONCE (SKIP per-case `create_evaluation_case` tool calls).\n"
                 "2. Before any code is written, synthesize 4-6 concise machine-executable acceptance cases (< 6KB total) testing `generated_agents/<project_subdir>/agent_team.py`:\n"
                 "   - STRICT `REQ-*` TRACEABILITY: Every case's `requirement_id` MUST exactly match one of the IDs declared in `game_architecture_spec['requirements']` (cover the declared `REQ-*` IDs; NEVER invent undeclared `REQ-*` IDs).\n"
-                "   - SINGLE-MODULE TARGET: Every case MUST set `target_artifact_kind: 'python_module'` targeting `agent_team.py`'s `StaticAgentRegistry` and `def run_pipeline(payload: dict) -> dict` (NEVER assert separate files like `config.py`, `pipeline.py`, `greybox_simulation.py`, or `playable_greybox.html` on disk; test any simulation/HTML strings inside the dict returned by `run_pipeline(payload)`).\n"
+                "   - PUBLIC ENTRY POINT: Every case MUST set `target_artifact_kind: 'python_module'` targeting `agent_team.py`'s `StaticAgentRegistry` and `def run_pipeline(payload: dict) -> dict` (NEVER assert separate files like `config.py`, `pipeline.py`, `greybox_simulation.py`, or `playable_greybox.html` on disk; test any simulation/HTML strings inside the dict returned by `run_pipeline(payload)`).\n"
                 "   - EXECUTABLE PYTHON DSL: The test runner imports `agent_team.py` as `module` (with `run_pipeline` and `StaticAgentRegistry` in scope), runs `given`/`when` strings ONLY when prefixed with `'exec:'`, and evaluates every element of `assertions` via Python `eval(expr)`.\n"
                 "   - Example valid case:\n"
                 "     `{\"id\": \"TC-001\", \"requirement_id\": \"REQ-001\", \"target_artifact_kind\": \"python_module\", \"failure_class\": \"implementation_mismatch\", \"given\": [\"exec:p = {'game_idea': 'greybox prototype'}\"], \"when\": [\"exec:r1 = run_pipeline(p)\", \"exec:r2 = run_pipeline(p)\"], \"then\": [\"run_pipeline returns deterministic dict\"], \"assertions\": [\"isinstance(r1, dict) and len(r1) > 0\", \"r1 == r2\", \"hasattr(module, 'StaticAgentRegistry')\"]}`\n"
                 "   - Include one case testing `llm_responder` forwarding, e.g. `given: [\"exec:calls = []\", \"exec:resp = lambda s, u: (calls.append((s, u)) or {})\", \"exec:r = run_pipeline({'game_idea': 'test', 'llm_responder': resp})\"]`, `assertions: [\"isinstance(r, dict)\", \"len(calls) >= 1\"]`.\n"
                 "   - Only assert exact keys/contracts explicitly defined in `game_architecture_spec` / `language_design` (do NOT assume undocumented internal class attributes on `StaticAgentRegistry`; only check `hasattr(module, 'StaticAgentRegistry')` and `run_pipeline(payload)` behavior/output keys). When asserting `'generation_failed' in r`, do NOT also assert `all(isinstance(v, dict) for v in r.values())` because `r['generation_failed']` may be a `bool` or reason `str`.\n"
                 "   - `assertions` MUST be a JSON list of pure Python boolean expressions (NO `assert` keyword, NO `;`, NO `=`, NO `===`/`true`/`false`, NO prose).\n"
-                "3. Publish ONE consolidated JSON object under key `acceptance_test_spec` (`{'cases': [...]}`) via `publish_shared_artifact` once and call `terminate` immediately."
+                "3. Include a realistic valid offline input example_payload, and test actual domain behavior and failures. Publish ONE consolidated JSON object under key `acceptance_test_spec` (`{'example_payload': {...}, 'cases': [...]}`) via `publish_shared_artifact` once and call `terminate` immediately."
             ),
         },
         {
@@ -672,6 +685,8 @@ def run_linear_pipeline(
                 "   - Test files live in tests/acceptance/ which your environment scope (write_generated_py only) cannot write to. A missing test file is a spec gap: report it, do not invent tests to match your code.\n"
                 "   - On rework: fix the CODE to match the test, fix the root cause not the symptom, and re-run the FULL suite (not just failing tests) before republishing.\n"
                 "   - Embed the `coding_prompt_requirements` from `game_architecture_spec` in any generated code/artifact-producing persona (embed `acceptance_test_spec`, runner-decides-PASS/FAIL rule, exact domain/genre/mechanic conformance with zero generic platformer templates, and explicit `generation_failed` on failure instead of template fallbacks).\n"
+            ),
+            "legacy_instructions": (
                 "3. Write ONE concise, self-contained runnable Python module (`<project_subdir>/agent_team.py`, ~120-180 lines) "
                 "using `write_generated_py_file` implementing the personas, tools, StaticAgentRegistry (sealed, dynamic_agent_creation=False), "
                 "and linear runner from the spec. Never modify `Agent_Builder/`. Mandatory code rules:\n"
@@ -696,7 +711,7 @@ def run_linear_pipeline(
                 "2. Audit cross-artifact consistency and requirement-to-QA traceability:\n"
                 "   - Every `requirement_id` in `acceptance_test_spec['cases']` exists in `game_architecture_spec['requirements']`.\n"
                 "   - Personas in `game_architecture_spec['agents']` align with `domain_personas` / `language_design` (no meta `coding_agent` in `agents`).\n"
-                "   - `file_scaffold_plan` and `generated_files` both target the single module `generated_agents/<project_subdir>/agent_team.py`, and if `tdd_test_report` is present its `status == 'passed'`.\n"
+                "   - the team package matches `file_scaffold_plan` and `generated_files.package_files` with public agent_team.py, and if `tdd_test_report` is present its `status == 'passed'`.\n"
                 "   - Do NOT flag `generated_agents/<project_subdir>/` not existing in `baseline_evidence` (it is created by `coding_agent`) or runtime API key env vars.\n"
                 "3. Publish ONE concise JSON artifact under key `qc_spec_audit`: "
                 "`{'verdict': 'PASS' | 'FAIL', 'passed': true | false, 'responsible_agent': 'ai_engineer' | 'qa_agent' | 'coding_agent' | 'ai_language_engineer' | null, 'gaps': [...]}` "
@@ -723,6 +738,36 @@ def run_linear_pipeline(
         last_res: Dict[str, Any] = {}
         for attempt in range(max_stage_retries + 1):
             task_text = base_task
+            quality = shared_state["artifacts"].get("quality_plan")
+            if quality:
+                task_text += (
+                    "\nUse this Builder-derived quality plan when assigning responsibilities, "
+                    "defining requirements and planning acceptance. The engine retrieves fresh rules "
+                    "per game. Keep manual reviews distinct from executable tests. These are shared "
+                    "capabilities, not additional personas. Keep existing REQ-* traceability.\n"
+                    + json.dumps(quality, ensure_ascii=False) + "\n"
+                )
+            arch = shared_state["artifacts"].get("game_architecture_spec") or {}
+            if agent_name == "coding_agent" and not (isinstance(arch, dict) and arch.get("team_plan")):
+                task_text += stage_by_agent[agent_name]["legacy_instructions"]
+            elif agent_name == "coding_agent":
+                task_text += (
+                    "3. Submit the full specialist source once using write_generated_py_file targeted at "
+                    "<project_subdir>/agent_team.py. Builder splits it into separate modules. Use only imports "
+                    "and one plain def per team_plan.specialists name. No classes, globals, decorators or main. "
+                    "Nest any helpers inside the owning function. Never call another specialist directly. "
+                    "Each accepts one dict ctx containing the original payload, ctx['handoffs'] keyed by "
+                    "completed role in team_plan.execution_order, and on retry failed_tests, "
+                    "previous_candidate, repair_cycle and repair_instructions. Return a nonempty dict. "
+                    "Use ctx.get('llm_responder') when callable in production roles, forwarding the full "
+                    "acceptance_test_spec and repair evidence. Without it implement deterministic behavior. "
+                    "Integration returns the final domain output. Verification and domain_qa independently "
+                    "inspect ctx['handoffs']['integration'] and each return a flat dict of meaningful "
+                    "named boolean checks, never self-declared pass or unconditional True. The runtime "
+                    "retries once then returns generation_failed and execution_report on failure. "
+                    f"\n{specialist_instructions()}\n"
+                    "On written=False fix errors. Publish generated_files only after success and terminate."
+                )
             if extra_feedback:
                 task_text += f"\n\n{extra_feedback.strip()}"
             if attempt > 0:
@@ -748,6 +793,8 @@ def run_linear_pipeline(
                 f"published={published} duration_ms={last_res.get('duration_ms')}",
                 flush=True,
             )
+            if last_res.get("error"):
+                print(f"[linear] {agent_name} error: {str(last_res['error'])[:500]}", flush=True)
             if artifacts_path is not None:
                 save_run_checkpoint(artifacts_path, shared_state, None)
             if expected_key in shared_state["artifacts"] or (
@@ -813,6 +860,9 @@ def run_linear_pipeline(
                 baseline_tests_hash=baseline_hash,
             )
             previous = artifacts.get("tdd_test_report") or {}
+            repeated = _repeated_team_checks(previous, tdd_report)
+            if repeated:
+                tdd_report["repeated_checks"] = repeated
             if (
                 tdd_report.get("status") != "passed"
                 or not isinstance(previous, dict)
@@ -840,6 +890,23 @@ def run_linear_pipeline(
                 f"{[f.get('id') for f in failed_cases]}",
                 flush=True,
             )
+
+            causes = {
+                failure["reason"]
+                for case in failed_cases
+                for failure in case.get("evidence", {}).get("pipeline_failures", {}).values()
+                if failure.get("reason")
+            }
+            for cause in sorted(causes):
+                print(f"[linear] team failure: {cause}", flush=True)
+            details = {
+                (item["id"], item["detail"])
+                for case in failed_cases
+                for result in case.get("evidence", {}).get("pipeline_failures", {}).values()
+                for item in result.get("failures", []) if item.get("detail")
+            }
+            for check, detail in sorted(details):
+                print(f"[linear] {check}: {detail}", flush=True)
 
             if tdd_report["status"] == "test_tampering" or any(
                 f["id"] == "tdd.architecture.invalid" for f in failed_cases
@@ -946,6 +1013,14 @@ def run_linear_pipeline(
 
         agent_name = step["agent"]
         expected_key = step["artifact_key"]
+        if agent_name == "domain_architect" and shared_state.get("builder_profile") == "game_dev":
+            # Also run on --reuse-plan, before the checkpoint skip below.
+            artifacts = shared_state["artifacts"]
+            brief = artifacts.get("build_request", {}).get("brief") or idea_prompt
+            analysis = artifacts["baseline_evidence"]["requirement_analysis"]
+            artifacts["quality_plan"] = quality_plan("\n".join([brief, *analysis]))
+            criteria = artifacts["quality_plan"]["quality_criteria"]
+            print("[linear] quality criteria:", [rule["id"] for rule in criteria], flush=True)
         if expected_key in shared_state["artifacts"]:
             print(
                 f"\n=== [{idx}/{total_steps}] {agent_name} (skipped: '{expected_key}' already in checkpoint) ===",
@@ -1009,7 +1084,7 @@ def run_linear_pipeline(
         qc_feedback = (
             "QC SPEC AUDIT REWORK MANDATE (`qc_spec_reviewer` reported FAIL):\n"
             f"{gaps_text}\n"
-            "Resolve every gap above while preserving all single-file and `REQ-*` traceability constraints."
+            "Resolve every gap above while preserving the package contract and requirement traceability."
         )
 
         rework_chain = ["ai_language_engineer", "ai_engineer", "qa_agent", "coding_agent"]

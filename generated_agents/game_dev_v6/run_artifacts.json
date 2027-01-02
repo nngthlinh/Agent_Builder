@@ -1,0 +1,1047 @@
+{
+  "artifacts": {
+    "baseline_evidence": {
+      "requirement_analysis": [
+        "Inputs: game_idea (required string), optional acceptance_test_spec, optional llm_responder callable.",
+        "Observable output behavior: one self-contained HTML5 Canvas game document with inline classic JavaScript; public result includes playable_html, design, architecture, art.",
+        "Failure cases: missing game_idea, missing acceptance spec, missing dependencies, invalid HTML/JS, mechanic behavior failing domain QA checks.",
+        "Verification: verify the single integrated product via deterministic test runner; domain_qa checks mechanic-specific behavior; forward acceptance spec to code generation; offline example_payload exercises the entire team deterministically without network."
+      ],
+      "reusable_components": [
+        "Agent_Builder/core.py: GAME framework (Goal, Action, Memory, Environment), @tool_register decorator, PythonEnvironment, Persona, StaticAgentRegistry.",
+        "Agent_Builder/capability_discovery.py: GATE_ROLES (integration, verification, domain_qa), INFRASTRUCTURE (state_management, data_handoff, execution_engine, test_runner, repair_loop), specialist_map.",
+        "Agent_Builder/domain_specialists/architecture.md: architecture role — module boundaries, state transitions, interfaces, input/update/rendering/collision rules.",
+        "Agent_Builder/domain_specialists/art.md: art role — rendering constraints, palette, composition, assets, visual contract.",
+        "Agent_Builder/domain_specialists/coding.md: coding role — produce artifact from design handoff, repair using previous_candidate/failed_tests/repair_instructions, forward acceptance_test_spec.",
+        "Agent_Builder/execution_engine.py: one execution engine and run state for the discovered team.",
+        "Agent_Builder/test_runner.py: deterministic boolean checks, named check recording.",
+        "Agent_Builder/repair_loop.py: failed_tests, previous_candidate, repair_instructions feedback.",
+        "Agent_Builder/data_handoff.py: snapshot context preserving llm_responder callable.",
+        "Agent_Builder/state_management.py: _RunState with attempts and report."
+      ],
+      "verified_facts": [
+        "Baseline files exist under Agent_Builder/ including README.md, __init__.py, capability_discovery.py, core.py, domain_specialists/*.md, execution_engine.py, test_runner.py, repair_loop.py, data_handoff.py, state_management.py.",
+        "GATE_ROLES are integration, verification, domain_qa; INFRASTRUCTURE modules support state, handoff, execution, testing, repair.",
+        "Domain specialist markdown files define architecture, art, and coding responsibilities.",
+        "Execution layer provides deterministic test execution with zero LLM calls inside the module.",
+        "Builder input contract requires deriving requirement_analysis before selecting capabilities, separating assumptions from verified evidence."
+      ],
+      "assumptions": [
+        "The game_dev team should be generated under generated_agents/game_dev/ as a single reusable team (not separate stage teams).",
+        "The runtime supplies a trusted artifact test runner when launched through run.py.",
+        "Offline example_payload must exercise the entire team deterministically without any network.",
+        "Integration assembles the actual game and its public result includes playable_html, design, architecture, and art."
+      ],
+      "open_questions": [
+        "Exact file layout of generated_agents/game_dev/ team output not yet confirmed in baseline.",
+        "Specific acceptance test spec format for HTML5 Canvas games not yet read from baseline."
+      ]
+    },
+    "domain_personas": {
+      "domain": "HTML5 Canvas game development",
+      "problem_analysis": "Produce one self-contained HTML5 Canvas game document with inline classic JavaScript from a game_idea, optional acceptance_test_spec, and optional llm_responder. The public result must include playable_html, design, architecture, and art. Required producer roles in dependency order are design, architecture, art, coding; integration assembles the actual game; verification and domain_qa gate the integrated product. Failure cases include missing game_idea, missing acceptance spec, missing dependencies, invalid HTML/JS, and mechanic behavior failing domain QA checks.",
+      "hidden_risks": [
+        "Canvas rendering contract mismatch between art specification and inline JS implementation",
+        "Game loop state transitions not enforced (input/update/render/collision ordering)",
+        "Inline JavaScript syntax errors or missing canvas setup making the document unplayable",
+        "Mechanic-specific behavior passing syntax checks but failing domain invariants (invalid actions, state corruption)",
+        "Acceptance test spec not forwarded to code generation, causing untestable mechanics",
+        "Repair loop using previous_candidate without failed_tests or repair_instructions context"
+      ],
+      "recommended_personas": [
+        {
+          "name": "game_design_producer",
+          "role": "design",
+          "capability": "Define domain rules, constraints, and acceptance criteria from game_idea and acceptance_test_spec; preserve supplied design artifacts such as stage1_gdd and explicit test specifications."
+        },
+        {
+          "name": "game_architecture_producer",
+          "role": "architecture",
+          "capability": "Translate design into module boundaries, state transitions, and interfaces including input, update, rendering, and collision rules; handoff contracts to coding and integration."
+        },
+        {
+          "name": "game_art_producer",
+          "role": "art",
+          "capability": "Define rendering constraints, palette, composition, and assets from design and architecture; specify how the developer draws assets with the available Canvas renderer; integration must check the visual contract."
+        },
+        {
+          "name": "game_coding_producer",
+          "role": "coding",
+          "capability": "Produce playable gameplay from the design handoff; on repair use previous_candidate, failed_tests, and repair_instructions; forward acceptance_test_spec to the model; return generation_failed with a reason if production fails."
+        },
+        {
+          "name": "game_integration_producer",
+          "role": "integration",
+          "capability": "Assemble the coding handoff using the approved design; validate required fields and connect dependencies; return the actual deliverable in the public output schema including playable_html, design, architecture, and art; preserve failures and reject missing dependencies."
+        },
+        {
+          "name": "game_verification_producer",
+          "role": "verification",
+          "capability": "Evaluate the integrated result with deterministic executable checks; inspect the artifact itself including edge cases; return a nonempty flat mapping of check names to booleans; never infer behavioral success from syntax or successful startup alone."
+        },
+        {
+          "name": "game_domain_qa_producer",
+          "role": "domain_qa",
+          "capability": "Independently compare the integrated output with user intent and domain invariants; test an adversarial scenario that can fail even after technical verification passes; return a nonempty mapping of check names to booleans backed by evidence."
+        }
+      ],
+      "collaboration_pattern": "Sequential producer pipeline: design produces rules and acceptance criteria; architecture consumes design and emits module boundaries, state transitions, and input/update/render/collision interfaces; art consumes design and architecture to define rendering constraints, palette, composition, and Canvas draw contracts; coding consumes architecture and art handoffs plus acceptance_test_spec to generate inline JavaScript gameplay; integration assembles coding output with design, architecture, and art into the public deliverable (playable_html, design, architecture, art); verification runs deterministic checks on the integrated artifact; domain_qa performs adversarial mechanic-specific checks; repair_loop feeds failed_tests, previous_candidate, and repair_instructions back to coding when checks fail."
+    },
+    "language_design": {
+      "domain": "HTML5 Canvas game development",
+      "project": "generated_agents/game_dev/",
+      "team_mode": "single_reusable_team",
+      "dependency_order": [
+        "design",
+        "architecture",
+        "art",
+        "coding",
+        "integration",
+        "verification",
+        "domain_qa"
+      ],
+      "personas": [
+        {
+          "name": "game_design_producer",
+          "role": "design",
+          "capability": "Define domain rules, constraints, and acceptance criteria from game_idea and acceptance_test_spec; preserve supplied design artifacts such as stage1_gdd and explicit test specifications.",
+          "input": [
+            "game_idea",
+            "acceptance_test_spec"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "game_idea",
+              "rules",
+              "acceptance_criteria",
+              "design_artifact"
+            ],
+            "properties": {
+              "game_idea": {
+                "type": "string"
+              },
+              "rules": {
+                "type": "object"
+              },
+              "acceptance_criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "design_artifact": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_architecture_producer",
+          "role": "architecture",
+          "capability": "Translate design into module boundaries, state transitions, and interfaces including input, update, rendering, and collision rules; handoff contracts to coding and integration.",
+          "input": [
+            "design_artifact"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "module_boundaries",
+              "state_transitions",
+              "interfaces",
+              "collision_rules"
+            ],
+            "properties": {
+              "module_boundaries": {
+                "type": "object"
+              },
+              "state_transitions": {
+                "type": "object"
+              },
+              "interfaces": {
+                "type": "object"
+              },
+              "collision_rules": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_art_producer",
+          "role": "art",
+          "capability": "Define rendering constraints, palette, composition, and assets from design and architecture; specify how the developer draws assets with the available Canvas renderer; integration must check the visual contract.",
+          "input": [
+            "design_artifact",
+            "architecture_artifact"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "rendering_constraints",
+              "palette",
+              "composition",
+              "asset_constraints",
+              "canvas_draw_contract"
+            ],
+            "properties": {
+              "rendering_constraints": {
+                "type": "object"
+              },
+              "palette": {
+                "type": "object"
+              },
+              "composition": {
+                "type": "object"
+              },
+              "asset_constraints": {
+                "type": "object"
+              },
+              "canvas_draw_contract": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_coding_producer",
+          "role": "coding",
+          "capability": "Produce playable gameplay from the design handoff; on repair use previous_candidate, failed_tests, and repair_instructions; forward acceptance_test_spec to the model; return generation_failed with a reason if production fails.",
+          "input": [
+            "architecture_artifact",
+            "art_artifact",
+            "acceptance_test_spec",
+            "previous_candidate",
+            "failed_tests",
+            "repair_instructions"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "javascript_gameplay",
+              "canvas_setup",
+              "game_loop"
+            ],
+            "properties": {
+              "javascript_gameplay": {
+                "type": "string"
+              },
+              "canvas_setup": {
+                "type": "object"
+              },
+              "game_loop": {
+                "type": "object"
+              },
+              "generation_failed": {
+                "type": "boolean"
+              },
+              "failure_reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_integration_producer",
+          "role": "integration",
+          "capability": "Assemble the coding handoff using the approved design; validate required fields and connect dependencies; return the actual deliverable in the public output schema including playable_html, design, architecture, and art; preserve failures and reject missing dependencies.",
+          "input": [
+            "coding_artifact",
+            "design_artifact",
+            "architecture_artifact",
+            "art_artifact"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "playable_html",
+              "design",
+              "architecture",
+              "art"
+            ],
+            "properties": {
+              "playable_html": {
+                "type": "string"
+              },
+              "design": {
+                "type": "object"
+              },
+              "architecture": {
+                "type": "object"
+              },
+              "art": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_verification_producer",
+          "role": "verification",
+          "capability": "Evaluate the integrated result with deterministic executable checks; inspect the artifact itself including edge cases; return a nonempty flat mapping of check names to booleans; never infer behavioral success from syntax or successful startup alone.",
+          "input": [
+            "playable_html",
+            "design",
+            "architecture",
+            "art"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "checks"
+            ],
+            "properties": {
+              "checks": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "game_domain_qa_producer",
+          "role": "domain_qa",
+          "capability": "Independently compare the integrated output with user intent and domain invariants; test an adversarial scenario that can fail even after technical verification passes; return a nonempty mapping of check names to booleans backed by evidence.",
+          "input": [
+            "playable_html",
+            "design",
+            "architecture",
+            "art",
+            "game_idea"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "checks",
+              "evidence"
+            ],
+            "properties": {
+              "checks": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "boolean"
+                }
+              },
+              "evidence": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "game_repair_loop",
+          "role": "repair_loop",
+          "capability": "Feed failed_tests, previous_candidate, and repair_instructions back to coding when checks fail; preserve context across repair cycles.",
+          "input": [
+            "failed_tests",
+            "previous_candidate",
+            "repair_instructions"
+          ],
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "repair_package"
+            ],
+            "properties": {
+              "repair_package": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ],
+      "protocols": {
+        "collaboration_pattern": "Sequential producer pipeline: design produces rules and acceptance criteria; architecture consumes design and emits module boundaries, state transitions, and input/update/render/collision interfaces; art consumes design and architecture to define rendering constraints, palette, composition, and Canvas draw contracts; coding consumes architecture and art handoffs plus acceptance_test_spec to generate inline JavaScript gameplay; integration assembles coding output with design, architecture, and art into the public deliverable (playable_html, design, architecture, art); verification runs deterministic checks on the integrated artifact; domain_qa performs adversarial mechanic-specific checks; repair_loop feeds failed_tests, previous_candidate, and repair_instructions back to coding when checks fail.",
+        "input_contract": {
+          "required": [
+            "game_idea"
+          ],
+          "optional": [
+            "acceptance_test_spec",
+            "llm_responder"
+          ],
+          "forward_acceptance_spec": true
+        },
+        "failure_cases": [
+          "missing game_idea",
+          "missing acceptance spec",
+          "missing dependencies",
+          "invalid HTML/JS",
+          "mechanic behavior failing domain QA checks"
+        ],
+        "offline_example_payload": {
+          "purpose": "Exercise the entire team deterministically without any network",
+          "example_game_idea": "A simple Pong clone with paddle, ball, and scoring",
+          "example_acceptance_test_spec": {
+            "checks": [
+              "canvas_exists",
+              "paddle_moves",
+              "ball_bounces",
+              "score_increments"
+            ]
+          }
+        },
+        "runtime": "Trusted artifact test runner supplied when launched through run.py; deterministic boolean checks with named check recording; zero LLM calls inside the module."
+      }
+    },
+    "game_architecture_spec": {
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "Accept game_idea (required string), optional acceptance_test_spec, optional llm_responder callable; produce one self-contained HTML5 Canvas game document with inline classic JavaScript; public result includes playable_html, design, architecture, art.",
+          "owner_agent": "game_design_producer"
+        },
+        {
+          "id": "REQ-002",
+          "description": "Observable domain behavior: canvas exists, input/update/render/collision loop enforced, mechanic-specific behavior passes domain QA adversarial checks; negative cases: missing game_idea, missing acceptance spec, missing dependencies, invalid HTML/JS, mechanic behavior failing domain QA.",
+          "owner_agent": "game_domain_qa_producer"
+        },
+        {
+          "id": "REQ-003",
+          "description": "run_pipeline(payload) contract: unified entry point in agent_team.py returning non-None dict; deterministic repeatability with identical input when llm_responder omitted; no mutable module/class-level state surviving between calls.",
+          "owner_agent": "game_integration_producer"
+        },
+        {
+          "id": "REQ-004",
+          "description": "llm_responder live forwarding: read payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invoke inside personas; forward payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles; deterministic when omitted.",
+          "owner_agent": "game_coding_producer"
+        },
+        {
+          "id": "REQ-005",
+          "description": "Persona schema conformance: each producer output matches its declared output_schema; integration validates required fields and rejects missing dependencies; verification returns nonempty flat mapping of check names to booleans; domain_qa returns nonempty checks with evidence.",
+          "owner_agent": "game_verification_producer"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Domain scope/no-fallback guardrails: implement specified genre/mechanic exactly (no generic platformer template); fallbacks forbidden — on generation failure return explicit generation_failed field instead of template code; offline example_payload exercises entire team deterministically without network.",
+          "owner_agent": "game_coding_producer"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "game_design_producer",
+          "goals": [
+            "Define domain rules, constraints, and acceptance criteria from game_idea and acceptance_test_spec; preserve supplied design artifacts such as stage1_gdd and explicit test specifications."
+          ],
+          "allowed_tool_tags": [
+            "llm_call",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes game_idea and acceptance_test_spec from payload; emits design_artifact; no cross-run persistence",
+          "environment_boundary": "reads payload inputs only; writes design_artifact to handoff context; no file system or network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_architecture_producer",
+          "goals": [
+            "Translate design into module boundaries, state transitions, and interfaces including input, update, rendering, and collision rules; handoff contracts to coding and integration."
+          ],
+          "allowed_tool_tags": [
+            "llm_call",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes design_artifact; emits architecture_artifact; no cross-run persistence",
+          "environment_boundary": "reads design_artifact from handoff context; writes architecture_artifact; no file system or network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_art_producer",
+          "goals": [
+            "Define rendering constraints, palette, composition, and assets from design and architecture; specify how the developer draws assets with the available Canvas renderer; integration must check the visual contract."
+          ],
+          "allowed_tool_tags": [
+            "llm_call",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes design_artifact and architecture_artifact; emits art_artifact; no cross-run persistence",
+          "environment_boundary": "reads design_artifact and architecture_artifact; writes art_artifact; no file system or network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_coding_producer",
+          "goals": [
+            "Produce playable gameplay from the design handoff; on repair use previous_candidate, failed_tests, and repair_instructions; forward acceptance_test_spec to the model; return generation_failed with a reason if production fails."
+          ],
+          "allowed_tool_tags": [
+            "llm_call",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes architecture_artifact, art_artifact, acceptance_test_spec, previous_candidate, failed_tests, repair_instructions; emits javascript_gameplay, canvas_setup, game_loop; no cross-run persistence",
+          "environment_boundary": "reads handoff artifacts and llm_responder callable from payload; writes code artifacts; no file system or network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_integration_producer",
+          "goals": [
+            "Assemble the coding handoff using the approved design; validate required fields and connect dependencies; return the actual deliverable in the public output schema including playable_html, design, architecture, and art; preserve failures and reject missing dependencies."
+          ],
+          "allowed_tool_tags": [
+            "schema_validate",
+            "file_write"
+          ],
+          "memory_scope": "run-scoped; consumes coding_artifact, design_artifact, architecture_artifact, art_artifact; emits playable_html and public result; no cross-run persistence",
+          "environment_boundary": "reads all upstream artifacts; writes playable_html; no network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_verification_producer",
+          "goals": [
+            "Evaluate the integrated result with deterministic executable checks; inspect the artifact itself including edge cases; return a nonempty flat mapping of check names to booleans; never infer behavioral success from syntax or successful startup alone."
+          ],
+          "allowed_tool_tags": [
+            "test_runner",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes playable_html, design, architecture, art; emits checks mapping; no cross-run persistence",
+          "environment_boundary": "reads integrated artifact; writes checks; no file system or network access",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "game_domain_qa_producer",
+          "goals": [
+            "Independently compare the integrated output with user intent and domain invariants; test an adversarial scenario that can fail even after technical verification passes; return a nonempty mapping of check names to booleans backed by evidence."
+          ],
+          "allowed_tool_tags": [
+            "test_runner",
+            "schema_validate"
+          ],
+          "memory_scope": "run-scoped; consumes playable_html, design, architecture, art, game_idea; emits checks and evidence; no cross-run persistence",
+          "environment_boundary": "reads integrated artifact and game_idea; writes checks and evidence; no file system or network access",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": [
+        "Embed the full acceptance_test_spec in every code/artifact-producing persona prompt.",
+        "The test runner, not the persona, decides PASS/FAIL — repair code until tests pass.",
+        "Strict genre/mechanic conformance: implement the specified domain/genre/mechanic exactly (e.g. spec says grid-snake -> output MUST be grid-snake, never a generic platformer template).",
+        "Fallbacks are forbidden: on generation failure return an explicit 'generation_failed' field instead of emitting template code."
+      ],
+      "tool_contracts": {
+        "llm_call": {
+          "signature": "llm_responder(system_prompt: str, user_prompt: str) -> dict",
+          "forward_on_repair": [
+            "failed_tests",
+            "repair_instructions",
+            "previous_candidate"
+          ]
+        },
+        "schema_validate": {
+          "validates": "output_schema per persona",
+          "rejects": "missing required fields"
+        },
+        "test_runner": {
+          "deterministic": true,
+          "named_checks": true,
+          "zero_llm_inside_module": true
+        },
+        "file_write": {
+          "artifact": "playable_html",
+          "validate": "required fields present"
+        }
+      },
+      "communication_wiring": [
+        {
+          "agent": "game_design_producer",
+          "consumes": [
+            "game_idea",
+            "acceptance_test_spec"
+          ],
+          "produces": [
+            "design_artifact"
+          ],
+          "recipients": [
+            "game_architecture_producer",
+            "game_art_producer",
+            "game_integration_producer"
+          ],
+          "successor_selector": "fixed: game_architecture_producer"
+        },
+        {
+          "agent": "game_architecture_producer",
+          "consumes": [
+            "design_artifact"
+          ],
+          "produces": [
+            "architecture_artifact"
+          ],
+          "recipients": [
+            "game_art_producer",
+            "game_coding_producer",
+            "game_integration_producer"
+          ],
+          "successor_selector": "fixed: game_art_producer"
+        },
+        {
+          "agent": "game_art_producer",
+          "consumes": [
+            "design_artifact",
+            "architecture_artifact"
+          ],
+          "produces": [
+            "art_artifact"
+          ],
+          "recipients": [
+            "game_coding_producer",
+            "game_integration_producer"
+          ],
+          "successor_selector": "fixed: game_coding_producer"
+        },
+        {
+          "agent": "game_coding_producer",
+          "consumes": [
+            "architecture_artifact",
+            "art_artifact",
+            "acceptance_test_spec",
+            "previous_candidate",
+            "failed_tests",
+            "repair_instructions"
+          ],
+          "produces": [
+            "coding_artifact"
+          ],
+          "recipients": [
+            "game_integration_producer"
+          ],
+          "successor_selector": "fixed: game_integration_producer"
+        },
+        {
+          "agent": "game_integration_producer",
+          "consumes": [
+            "coding_artifact",
+            "design_artifact",
+            "architecture_artifact",
+            "art_artifact"
+          ],
+          "produces": [
+            "playable_html",
+            "design",
+            "architecture",
+            "art"
+          ],
+          "recipients": [
+            "game_verification_producer",
+            "game_domain_qa_producer"
+          ],
+          "successor_selector": "fixed: game_verification_producer"
+        },
+        {
+          "agent": "game_verification_producer",
+          "consumes": [
+            "playable_html",
+            "design",
+            "architecture",
+            "art"
+          ],
+          "produces": [
+            "checks"
+          ],
+          "recipients": [
+            "game_domain_qa_producer",
+            "repair_loop"
+          ],
+          "successor_selector": "1-level manager: if any check false -> route to repair_loop (coding revision); else -> game_domain_qa_producer"
+        },
+        {
+          "agent": "game_domain_qa_producer",
+          "consumes": [
+            "playable_html",
+            "design",
+            "architecture",
+            "art",
+            "game_idea"
+          ],
+          "produces": [
+            "checks",
+            "evidence"
+          ],
+          "recipients": [
+            "repair_loop",
+            "final_output"
+          ],
+          "successor_selector": "1-level manager: if any check false -> route to repair_loop (coding revision); else -> final_output"
+        }
+      ],
+      "orchestration_flow": {
+        "discovery_order": [
+          "design",
+          "architecture",
+          "art",
+          "coding",
+          "integration",
+          "verification",
+          "domain_qa"
+        ],
+        "pipeline": [
+          "game_design_producer",
+          "game_architecture_producer",
+          "game_art_producer",
+          "game_coding_producer",
+          "game_integration_producer",
+          "game_verification_producer",
+          "game_domain_qa_producer"
+        ],
+        "max_depth": 6,
+        "entry_point": "def run_pipeline(payload: dict) -> dict in agent_team.py",
+        "llm_responder_handling": "read payload.get('llm_responder'); invoke inside personas when callable; forward failed_tests and repair_instructions on repair cycles; deterministic when omitted",
+        "state_rule": "no mutable module-level or class-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start",
+        "repair_loop": "failed_tests, previous_candidate, repair_instructions fed back to coding when verification or domain_qa checks fail"
+      },
+      "file_scaffold_plan": {
+        "entrypoint": "agent_team.py",
+        "runner": "run.py",
+        "specialists": [
+          "domain_specialists/game_design_producer.py",
+          "domain_specialists/game_architecture_producer.py",
+          "domain_specialists/game_art_producer.py",
+          "domain_specialists/game_coding_producer.py",
+          "domain_specialists/game_integration_producer.py",
+          "domain_specialists/game_verification_producer.py",
+          "domain_specialists/game_domain_qa_producer.py"
+        ],
+        "infrastructure": [
+          "shared_infrastructure/state_management.py",
+          "shared_infrastructure/data_handoff.py",
+          "shared_infrastructure/execution_engine.py",
+          "shared_infrastructure/test_runner.py",
+          "shared_infrastructure/repair_loop.py",
+          "shared_infrastructure/domain_knowledge.py",
+          "shared_infrastructure/quality_criteria.py"
+        ],
+        "metadata": [
+          "team_config.json",
+          "capabilities.json",
+          "requirements.json",
+          "knowledge_base/game_dev.json"
+        ],
+        "tests": [
+          "tests/acceptance",
+          "tests/integration",
+          "tests/regression"
+        ]
+      },
+      "dynamic_agent_creation": false,
+      "environment_boundary": "single_reusable_team under generated_agents/game_dev/; no network access; deterministic offline execution; trusted test runner via run.py",
+      "team_plan": {
+        "version": 2,
+        "specialists": {
+          "design": "game_design_producer",
+          "architecture": "game_architecture_producer",
+          "art": "game_art_producer",
+          "coding": "game_coding_producer",
+          "integration": "game_integration_producer",
+          "verification": "game_verification_producer",
+          "domain_qa": "game_domain_qa_producer"
+        },
+        "execution_order": [
+          "design",
+          "architecture",
+          "art",
+          "coding",
+          "integration",
+          "verification",
+          "domain_qa"
+        ],
+        "capabilities": {
+          "design": "Define domain rules, constraints, and acceptance criteria from game_idea and acceptance_test_spec; preserve supplied design artifacts such as stage1_gdd and explicit test specifications.",
+          "architecture": "Translate design into module boundaries, state transitions, and interfaces including input, update, rendering, and collision rules; handoff contracts to coding and integration.",
+          "art": "Define rendering constraints, palette, composition, and assets from design and architecture; specify how the developer draws assets with the available Canvas renderer; integration must check the visual contract.",
+          "coding": "Produce playable gameplay from the design handoff; on repair use previous_candidate, failed_tests, and repair_instructions; forward acceptance_test_spec to the model; return generation_failed with a reason if production fails.",
+          "integration": "Assemble the coding handoff using the approved design; validate required fields and connect dependencies; return the actual deliverable in the public output schema including playable_html, design, architecture, and art; preserve failures and reject missing dependencies.",
+          "verification": "Evaluate the integrated result with deterministic executable checks; inspect the artifact itself including edge cases; return a nonempty flat mapping of check names to booleans; never infer behavioral success from syntax or successful startup alone.",
+          "domain_qa": "Independently compare the integrated output with user intent and domain invariants; test an adversarial scenario that can fail even after technical verification passes; return a nonempty mapping of check names to booleans backed by evidence."
+        },
+        "infrastructure": [
+          "state_management",
+          "data_handoff",
+          "execution_engine",
+          "test_runner",
+          "repair_loop",
+          "domain_knowledge",
+          "quality_criteria"
+        ],
+        "profile": "game_dev"
+      }
+    },
+    "acceptance_test_spec": {
+      "example_payload": {
+        "game_idea": "A simple Pong clone with paddle, ball, and scoring",
+        "acceptance_test_spec": {
+          "checks": [
+            "canvas_exists",
+            "paddle_moves",
+            "ball_bounces",
+            "score_increments"
+          ]
+        }
+      },
+      "cases": [
+        {
+          "case_id": "TC-001",
+          "requirement_id": "REQ-001",
+          "scenario": "Valid game_idea produces self-contained HTML5 Canvas game document with public result keys",
+          "expected_outcome": "run_pipeline returns non-None dict with playable_html, design, architecture, art keys",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "public result includes playable_html, design, architecture, art"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and len(r) > 0",
+            "'playable_html' in r and isinstance(r['playable_html'], str) and len(r['playable_html']) > 0",
+            "'design' in r and isinstance(r['design'], dict)",
+            "'architecture' in r and isinstance(r['architecture'], dict)",
+            "'art' in r and isinstance(r['art'], dict)"
+          ]
+        },
+        {
+          "case_id": "TC-002",
+          "requirement_id": "REQ-002",
+          "scenario": "Missing game_idea is rejected as a failure case",
+          "expected_outcome": "run_pipeline returns dict with generation_failed truthy",
+          "is_adversarial": true,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "missing game_idea triggers generation_failed"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and len(r) > 0",
+            "('generation_failed' in r and r['generation_failed']) or ('error' in r and isinstance(r['error'], str) and len(r['error']) > 0)"
+          ]
+        },
+        {
+          "case_id": "TC-003",
+          "requirement_id": "REQ-003",
+          "scenario": "run_pipeline is deterministic with identical input and exposes StaticAgentRegistry",
+          "expected_outcome": "identical payloads yield identical results; StaticAgentRegistry exists in module namespace",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "deterministic repeatability and StaticAgentRegistry present"
+          ],
+          "assertions": [
+            "isinstance(r1, dict) and len(r1) > 0",
+            "r1 == r2",
+            "hasattr(module, 'StaticAgentRegistry')"
+          ]
+        },
+        {
+          "case_id": "TC-004",
+          "requirement_id": "REQ-004",
+          "scenario": "llm_responder callable is forwarded and invoked inside personas",
+          "expected_outcome": "run_pipeline accepts llm_responder and calls it at least once",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {'ok': True})",
+            "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder forwarded and invoked"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and len(r) > 0",
+            "len(calls) >= 1"
+          ]
+        },
+        {
+          "case_id": "TC-005",
+          "requirement_id": "REQ-005",
+          "scenario": "Verification and domain_qa return nonempty checks mappings with boolean values",
+          "expected_outcome": "result includes verification.checks and domain_qa.checks as nonempty flat boolean mappings",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "verification and domain_qa checks are nonempty boolean mappings"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and len(r) > 0",
+            "('verification' in r and isinstance(r['verification'], dict) and isinstance(r['verification'].get('checks'), dict) and len(r['verification']['checks']) > 0 and all(isinstance(v, bool) for v in r['verification']['checks'].values()))",
+            "('domain_qa' in r and isinstance(r['domain_qa'], dict) and isinstance(r['domain_qa'].get('checks'), dict) and len(r['domain_qa']['checks']) > 0 and all(isinstance(v, bool) for v in r['domain_qa']['checks'].values()))",
+            "('domain_qa' in r and isinstance(r['domain_qa'], dict) and 'evidence' in r['domain_qa'] and isinstance(r['domain_qa']['evidence'], dict))"
+          ]
+        },
+        {
+          "case_id": "TC-006",
+          "requirement_id": "REQ-006",
+          "scenario": "Generation failure returns explicit generation_failed field instead of template code",
+          "expected_outcome": "on failure, result contains generation_failed with a reason string",
+          "is_adversarial": true,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': ''}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "generation_failed field present with reason on invalid input"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and len(r) > 0",
+            "('generation_failed' in r and r['generation_failed'] is True and isinstance(r.get('failure_reason'), str) and len(r['failure_reason']) > 0) or ('error' in r and isinstance(r['error'], str) and len(r['error']) > 0)"
+          ]
+        }
+      ]
+    },
+    "build_request": {
+      "profile": "game_dev",
+      "project": "game_dev_v6",
+      "brief": "Produce self-contained HTML5 Canvas games with inline JavaScript.",
+      "version": 2
+    },
+    "quality_plan": {
+      "domain_knowledge": [
+        {
+          "id": "canvas_delivery",
+          "principle": "A playable Canvas game needs a drawing surface and a working update loop.",
+          "avoid": "A screenshot, placeholder canvas or external script in place of a playable document."
+        }
+      ],
+      "quality_criteria": [
+        {
+          "id": "GAME-HTML-001",
+          "roles": [
+            "architecture",
+            "coding",
+            "integration",
+            "verification"
+          ],
+          "requirement": "Supply a canvas and nonempty inline classic script in playable_html.",
+          "verification": "html_structure",
+          "severity": "required",
+          "source": "canvas_delivery"
+        }
+      ]
+    },
+    "tdd_test_report": {
+      "verdict_source": "test_runner",
+      "status": "passed",
+      "passed": [
+        "TC-001",
+        "TC-002",
+        "TC-003",
+        "TC-004",
+        "TC-005",
+        "TC-006",
+        "tdd.contract.return_dict",
+        "tdd.contract.repeatability",
+        "tdd.contract.llm_responder_forwarded",
+        "tdd.contract.delivery_gate",
+        "tdd.contract.integrated_game"
+      ],
+      "failed": [],
+      "tests_hash": "7853c0b23a7dfef4b53ad7197b3b865b31b74b35b99a5ccfc06a90cdfd834f73",
+      "target_module": "G:\\My Drive\\Agent-Builder\\generated_agents\\game_dev_v6\\agent_team.py",
+      "inputs_hash": "cfe542e36a6dcd6429acffb16c0a9a7ca93a1be08f9f77b64dc33118d802f684"
+    },
+    "generated_files": {
+      "files": [
+        "generated_agents/game_dev_v6/agent_team.py"
+      ],
+      "package_files": [
+        "__init__.py",
+        "agent_team.py",
+        "capabilities.json",
+        "domain_specialists/__init__.py",
+        "domain_specialists/game_architecture_producer.py",
+        "domain_specialists/game_art_producer.py",
+        "domain_specialists/game_coding_producer.py",
+        "domain_specialists/game_design_producer.py",
+        "domain_specialists/game_domain_qa_producer.py",
+        "domain_specialists/game_integration_producer.py",
+        "domain_specialists/game_verification_producer.py",
+        "knowledge_base/game_dev.json",
+        "requirements.json",
+        "run.py",
+        "shared_infrastructure/__init__.py",
+        "shared_infrastructure/data_handoff.py",
+        "shared_infrastructure/domain_knowledge.py",
+        "shared_infrastructure/execution_engine.py",
+        "shared_infrastructure/quality_criteria.py",
+        "shared_infrastructure/repair_loop.py",
+        "shared_infrastructure/state_management.py",
+        "shared_infrastructure/test_runner.py",
+        "team_config.json",
+        "tests/acceptance/team.json",
+        "tests/integration/contracts.json",
+        "tests/regression/delivery.json"
+      ]
+    },
+    "qc_spec_audit": {
+      "verdict": "PASS",
+      "passed": true,
+      "responsible_agent": null,
+      "gaps": []
+    },
+    "qc_gatekeeper_audit": {
+      "passed": true,
+      "dynamic_agent_creation_blocked": true,
+      "has_environment_boundary": true,
+      "stages_executed": [
+        "coding_agent",
+        "qc_spec_reviewer"
+      ],
+      "gate1_post_research_agents_required": false,
+      "gate1_post_research_agents_approved": true,
+      "gate2_pre_coding_loops_required": true,
+      "gate2_pre_coding_loops_approved": true,
+      "final_signoff_required": false
+    }
+  },
+  "hitl_approvals": {
+    "post_research_agents": {
+      "approved": true,
+      "notes": "Auto-approved"
+    },
+    "pre_coding_loops": {
+      "approved": true,
+      "notes": "Auto-approved"
+    }
+  },
+  "stages_executed": [
+    "coding_agent",
+    "qc_spec_reviewer"
+  ],
+  "agent_call_counts": {
+    "qc_spec_reviewer": 1
+  },
+  "last_memory": [],
+  "coding_progress": {}
+}

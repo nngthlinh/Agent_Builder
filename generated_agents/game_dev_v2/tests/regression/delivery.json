@@ -1,0 +1,26 @@
+{
+  "cases": [
+    {
+      "id": "tdd.contract.delivery_gate",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}",
+        "exec:seen = []"
+      ],
+      "when": [
+        "exec:good = run_pipeline(p)",
+        "exec:bad = run_pipeline(dict(p, artifact_test_runner=lambda x: {'external': False}))",
+        "exec:def retry_check(product):\n    seen.append(product)\n    return {'external': len(seen) == 2}",
+        "exec:p['artifact_test_runner'] = retry_check",
+        "exec:fixed = run_pipeline(p)"
+      ],
+      "assertions": [
+        "good['execution_report']['status'] == 'passed' and not good.get('generation_failed')",
+        "bad.get('generation_failed') is True and bad['execution_report']['status'] == 'failed'",
+        "bad['execution_report']['cycles_executed'] == 2",
+        "len(seen) == 2 and fixed['execution_report']['status'] == 'passed'",
+        "fixed['execution_report']['cycle_history'][-1]['steps'] == ['design', 'architecture', 'art', 'coding', 'integration', 'verification', 'domain_qa']"
+      ]
+    }
+  ]
+}

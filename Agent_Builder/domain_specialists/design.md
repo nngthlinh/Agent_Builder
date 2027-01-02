@@ -1,0 +1,1 @@
+Use the input, requirements and prior failures to define the domain rules, constraints and acceptance criteria. Return a concrete plan. Preserve supplied design artifacts such as stage1_gdd and any explicit test specification.

@@ -1,0 +1,1 @@
+Produce the requested artifact or domain result from the design handoff. On repair use previous_candidate, failed_tests and repair_instructions. Forward these and acceptance_test_spec to the model. Never change tests or substitute generic examples for missing output. Return generation_failed with a reason if production fails.

@@ -1,0 +1,684 @@
+{
+  "artifacts": {
+    "baseline_evidence": {
+      "requirement_analysis": [
+        "Inputs: user idea text (Stage 2 greyboxing/prototyping focus), NVIDIA NIM API key, target output path generated_agents/game_dev_prototype_nvidia/",
+        "Observable output behavior: scaffolded multi-agent system with Gameplay Programmer persona; greybox primitive geometry (white/grey cubes/spheres/capsules); responsive movement physics and collision handling; camera feel controls; core interaction mechanics; decoupled gameplay logic via finite state machines, event bus, tunable physics/control parameters; runnable prototype code; tunable feel parameters exposed as config; no final art/shader pipelines, no production data schemas, no polish/juice effects",
+        "Failure cases: missing NVIDIA_API_KEY prevents NIM runner execution; generated code references non-existent example file examples/parse/game_dev_prototype_nvidia.py; physics parameters not exposed/tunable; visual polish or final art accidentally included; gameplay logic tangled without FSM/event bus separation; prototype not runnable",
+        "Verification: confirm generated_agents/game_dev_prototype_nvidia/ exists with NVIDIA NIM runner; confirm runner imports litellm and references NVIDIA_API_KEY/NVIDIA_NIM_API_KEY; confirm greybox primitives and movement/collision/camera code present; confirm FSM, event bus, and tunable parameters in code; attempt to run prototype and observe core mechanics execute without art dependencies"
+      ],
+      "reusable_components": [
+        "Agent_Builder/core.py: GAME framework (Goal, Action, Memory, Environment), @tool_register decorator, PythonEnvironment, Persona abstraction, StaticAgentRegistry",
+        "Agent_Builder/domain_specialists/__init__.py: TEAM_ROLES (design, coding, integration, verification, domain_qa) and specialist_instructions()",
+        "Agent_Builder/capability_discovery.py: capability discovery for target team implementation",
+        "Agent_Builder/README.md: builder team structure and experts.run_linear_pipeline orchestration"
+      ],
+      "verified_facts": [
+        "Baseline files exist: Agent_Builder/README.md, __init__.py, capability_discovery.py, core.py, domain_specialists/__init__.py, domain_specialists/coding.md, domain_specialists/design.md, domain_specialists/domain_qa.md",
+        "core.py implements GAME architecture, decorator-based tool registration, PythonEnvironment, Persona, StaticAgentRegistry",
+        "domain_specialists/__init__.py defines TEAM_ROLES = (\"design\", \"coding\", \"integration\", \"verification\", \"domain_qa\") and specialist_instructions() reading role .md files",
+        "File Agent_Builder/examples/parse/game_dev_prototype_nvidia.py referenced in a baseline docstring does NOT exist (read attempt returned error)",
+        "A docstring mentions '100% NVIDIA NIM runner for Game Development Stage 2: Greyboxing & Prototyping (The Gameplay Programmer)' with Colab usage and litellm dependency"
+      ],
+      "assumptions": [
+        "The user wants the multi-agent system scaffolded into generated_agents/game_dev_prototype_nvidia/ using the Agent_Builder framework",
+        "The NVIDIA NIM runner pattern from the docstring should be replicated for the Stage 2 Gameplay Prototype",
+        "domain_specialists/*.md files contain role-specific instructions relevant to design, coding, integration, verification, and QA"
+      ],
+      "open_questions": [
+        "Exact contents of domain_specialists/coding.md, design.md, domain_qa.md not fully read due to budget limits",
+        "Whether generated_agents/ directory already exists or must be created",
+        "Specific NVIDIA NIM model endpoint to use for the Gameplay Programmer persona"
+      ]
+    },
+    "domain_personas": {
+      "domain": "Game Development Stage 2: Greyboxing & Prototyping (Gameplay Programmer)",
+      "problem_analysis": "Rapidly validate core game feel using greybox primitives, responsive movement physics, collision handling, camera feel, and decoupled gameplay logic (FSM + event bus + tunable parameters), producing runnable prototype code without visual polish or production schemas.",
+      "hidden_risks": [
+        "Missing NVIDIA_API_KEY blocks NIM runner execution",
+        "Generated code references non-existent example file examples/parse/game_dev_prototype_nvidia.py",
+        "Physics/control parameters not exposed as tunable config",
+        "Visual polish or final art accidentally included, violating greybox scope",
+        "Gameplay logic tangled without FSM/event bus separation",
+        "Prototype not runnable due to missing dependencies or art assets"
+      ],
+      "recommended_personas": [
+        {
+          "name": "greybox_prototype_design",
+          "capability": "Defines greyboxing scope, primitive geometry set, core mechanics list, FSM/event bus architecture, tunable parameter schema, and acceptance criteria for Stage 2 prototyping.",
+          "role": "design"
+        },
+        {
+          "name": "gameplay_prototype_coding",
+          "capability": "Produces runnable greybox prototype code with movement physics, collision handling, camera controls, core interactions, FSM, event bus, and tunable feel parameters exposed as config.",
+          "role": "coding"
+        },
+        {
+          "name": "prototype_integration",
+          "capability": "Assembles the coding output into generated_agents/game_dev_prototype_nvidia/, validates required fields, connects NVIDIA NIM runner dependencies, and returns the complete deliverable.",
+          "role": "integration"
+        },
+        {
+          "name": "prototype_verification",
+          "capability": "Runs deterministic executable checks on the scaffolded system: directory existence, NIM runner imports litellm and references NVIDIA_API_KEY/NVIDIA_NIM_API_KEY, greybox primitives and movement/collision/camera code present, FSM/event bus/tunable parameters in code, prototype runs without art dependencies.",
+          "role": "verification"
+        },
+        {
+          "name": "prototype_domain_qa",
+          "capability": "Compares integrated output with user intent and domain invariants; tests adversarial scenarios such as invalid state transitions, missing API key, tangled logic, and accidental visual polish inclusion.",
+          "role": "domain_qa"
+        }
+      ],
+      "collaboration_pattern": "Linear pipeline: design -> coding -> integration -> verification -> domain_qa. Design hands architecture and acceptance criteria to coding; coding produces the prototype artifact; integration assembles and validates dependencies; verification runs deterministic checks; domain_qa performs adversarial intent and invariant checks. Failures flow back to the responsible role for repair."
+    },
+    "language_design": {
+      "personas": [
+        {
+          "name": "greybox_prototype_design",
+          "role": "design",
+          "capability": "Defines greyboxing scope, primitive geometry set, core mechanics list, FSM/event bus architecture, tunable parameter schema, and acceptance criteria for Stage 2 prototyping.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "primitive_geometry": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "core_mechanics": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "architecture": {
+                "type": "object",
+                "properties": {
+                  "fsm_states": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "event_bus_events": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "tunable_parameters": {
+                "type": "object"
+              },
+              "acceptance_criteria": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "primitive_geometry",
+              "core_mechanics",
+              "architecture",
+              "tunable_parameters",
+              "acceptance_criteria"
+            ]
+          }
+        },
+        {
+          "name": "gameplay_prototype_coding",
+          "role": "coding",
+          "capability": "Produces runnable greybox prototype code with movement physics, collision handling, camera controls, core interactions, FSM, event bus, and tunable feel parameters exposed as config.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "prototype_code": {
+                "type": "string"
+              },
+              "config_schema": {
+                "type": "object"
+              },
+              "entry_point": {
+                "type": "string"
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "prototype_code",
+              "config_schema",
+              "entry_point",
+              "dependencies"
+            ]
+          }
+        },
+        {
+          "name": "prototype_integration",
+          "role": "integration",
+          "capability": "Assembles the coding output into generated_agents/game_dev_prototype_nvidia/, validates required fields, connects NVIDIA NIM runner dependencies, and returns the complete deliverable.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "output_path": {
+                "type": "string"
+              },
+              "files_created": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nim_runner_path": {
+                "type": "string"
+              },
+              "validation_passed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "output_path",
+              "files_created",
+              "nim_runner_path",
+              "validation_passed"
+            ]
+          }
+        },
+        {
+          "name": "prototype_verification",
+          "role": "verification",
+          "capability": "Runs deterministic executable checks on the scaffolded system: directory existence, NIM runner imports litellm and references NVIDIA_API_KEY/NVIDIA_NIM_API_KEY, greybox primitives and movement/collision/camera code present, FSM/event bus/tunable parameters in code, prototype runs without art dependencies.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "checks_passed": {
+                "type": "boolean"
+              },
+              "check_results": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "checks_passed",
+              "check_results",
+              "errors"
+            ]
+          }
+        },
+        {
+          "name": "prototype_domain_qa",
+          "role": "domain_qa",
+          "capability": "Compares integrated output with user intent and domain invariants; tests adversarial scenarios such as invalid state transitions, missing API key, tangled logic, and accidental visual polish inclusion.",
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "intent_aligned": {
+                "type": "boolean"
+              },
+              "invariant_violations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "adversarial_results": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "approved": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "intent_aligned",
+              "invariant_violations",
+              "adversarial_results",
+              "approved"
+            ]
+          }
+        }
+      ],
+      "protocols": {
+        "collaboration_pattern": "Linear pipeline: design -> coding -> integration -> verification -> domain_qa. Design hands architecture and acceptance criteria to coding; coding produces the prototype artifact; integration assembles and validates dependencies; verification runs deterministic checks; domain_qa performs adversarial intent and invariant checks. Failures flow back to the responsible role for repair.",
+        "handoff_contract": "Each persona emits exactly one JSON object matching its output_schema. Downstream personas consume the previous output as input context. No free-form prose in outputs."
+      },
+      "scope_invariants": [
+        "Greybox primitives only (white/grey cubes, spheres, capsules); no final art or shaders",
+        "Responsive movement physics, collision handling, camera feel, core interactions",
+        "Decoupled gameplay logic: FSM + event bus + tunable parameters",
+        "Runnable core-mechanic prototype code",
+        "No production data schemas, art/shader pipelines, or final polish/juice effects"
+      ],
+      "output_path": "generated_agents/game_dev_prototype_nvidia/"
+    },
+    "game_architecture_spec": {
+      "requirements": [
+        {
+          "id": "REQ-001",
+          "description": "Observable domain behavior: scaffolded multi-agent system with Gameplay Programmer persona producing greybox primitive geometry, responsive movement physics, collision handling, camera feel controls, core interaction mechanics, decoupled gameplay logic via FSM/event bus/tunable parameters, runnable prototype code, tunable feel parameters exposed as config; no final art/shader pipelines, no production data schemas, no polish/juice effects.",
+          "owner_agent": "greybox_prototype_design"
+        },
+        {
+          "id": "REQ-002",
+          "description": "Negative cases: missing NVIDIA_API_KEY prevents NIM runner execution; generated code must not reference non-existent example file examples/parse/game_dev_prototype_nvidia.py; physics parameters must be exposed/tunable; no visual polish or final art; gameplay logic must not be tangled without FSM/event bus separation; prototype must be runnable.",
+          "owner_agent": "prototype_domain_qa"
+        },
+        {
+          "id": "REQ-003",
+          "description": "run_pipeline(payload) contract: unified module entry point returning a non-None dict of pipeline results; reads llm_responder = payload.get('llm_responder') (callable(system_prompt, user_prompt) -> dict) and invokes it inside personas when callable; forwards payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles; deterministic across repeated calls when llm_responder is omitted.",
+          "owner_agent": "gameplay_prototype_coding"
+        },
+        {
+          "id": "REQ-004",
+          "description": "Repeatability: no mutable module-level or class-level state surviving between calls (no call counters, shared dicts, class-level registries mutated per run, rework ledgers); all per-run state created inside run_pipeline or reset at entry-point start so repeated calls with same input behave identically.",
+          "owner_agent": "gameplay_prototype_coding"
+        },
+        {
+          "id": "REQ-005",
+          "description": "llm_responder live forwarding: coding persona invokes llm_responder when callable, forwarding failed_tests and repair_instructions on repair cycles; system remains deterministic when llm_responder is omitted.",
+          "owner_agent": "gameplay_prototype_coding"
+        },
+        {
+          "id": "REQ-006",
+          "description": "Persona schema conformance and domain scope/no-fallback guardrails: each persona emits exactly one JSON object matching its output_schema; no free-form prose; fallbacks forbidden — on generation failure return explicit 'generation_failed' field instead of template code; strict greybox scope enforced (no art/shader pipelines, no production schemas, no polish/juice).",
+          "owner_agent": "prototype_domain_qa"
+        }
+      ],
+      "agents": [
+        {
+          "agent_name": "greybox_prototype_design",
+          "goals": [
+            "Define greyboxing scope, primitive geometry set (white/grey cubes, spheres, capsules), core mechanics list, FSM/event bus architecture, tunable parameter schema, and acceptance criteria for Stage 2 prototyping.",
+            "Emit exactly one JSON object matching output_schema: primitive_geometry, core_mechanics, architecture (fsm_states, event_bus_events), tunable_parameters, acceptance_criteria."
+          ],
+          "allowed_tool_tags": [
+            "design",
+            "schema_definition",
+            "acceptance_criteria"
+          ],
+          "memory_scope": "design_context_only",
+          "environment_boundary": "reads user idea and baseline_evidence; writes design artifact only; no file system writes",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "gameplay_prototype_coding",
+          "goals": [
+            "Produce runnable greybox prototype code with movement physics, collision handling, camera controls, core interactions, FSM, event bus, and tunable feel parameters exposed as config.",
+            "Emit exactly one JSON object matching output_schema: prototype_code, config_schema, entry_point, dependencies.",
+            "Embed full acceptance_test_spec in prompt; enforce strict greybox/mechanic conformance; no fallbacks — return 'generation_failed' on failure."
+          ],
+          "allowed_tool_tags": [
+            "coding",
+            "code_generation",
+            "nim_runner_integration"
+          ],
+          "memory_scope": "design_artifact_input",
+          "environment_boundary": "reads design artifact; writes code artifact only; invokes llm_responder when callable; no file system writes",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "prototype_integration",
+          "goals": [
+            "Assemble coding output into generated_agents/game_dev_prototype_nvidia/, validate required fields, connect NVIDIA NIM runner dependencies (litellm, NVIDIA_API_KEY/NVIDIA_NIM_API_KEY), return complete deliverable.",
+            "Emit exactly one JSON object matching output_schema: output_path, files_created, nim_runner_path, validation_passed."
+          ],
+          "allowed_tool_tags": [
+            "integration",
+            "file_assembly",
+            "dependency_wiring"
+          ],
+          "memory_scope": "coding_artifact_input",
+          "environment_boundary": "reads coding artifact; writes to generated_agents/game_dev_prototype_nvidia/ only",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "prototype_verification",
+          "goals": [
+            "Run deterministic executable checks: directory existence, NIM runner imports litellm and references NVIDIA_API_KEY/NVIDIA_NIM_API_KEY, greybox primitives and movement/collision/camera code present, FSM/event bus/tunable parameters in code, prototype runs without art dependencies.",
+            "Emit exactly one JSON object matching output_schema: checks_passed, check_results, errors."
+          ],
+          "allowed_tool_tags": [
+            "verification",
+            "deterministic_checks",
+            "executable_validation"
+          ],
+          "memory_scope": "integration_artifact_input",
+          "environment_boundary": "reads integration artifact; reads generated files; no writes",
+          "dynamic_agent_creation": false
+        },
+        {
+          "agent_name": "prototype_domain_qa",
+          "goals": [
+            "Compare integrated output with user intent and domain invariants; test adversarial scenarios: invalid state transitions, missing API key, tangled logic, accidental visual polish inclusion.",
+            "Emit exactly one JSON object matching output_schema: intent_aligned, invariant_violations, adversarial_results, approved."
+          ],
+          "allowed_tool_tags": [
+            "domain_qa",
+            "adversarial_testing",
+            "invariant_checking"
+          ],
+          "memory_scope": "verification_artifact_input",
+          "environment_boundary": "reads verification artifact; reads generated files; no writes",
+          "dynamic_agent_creation": false
+        }
+      ],
+      "coding_prompt_requirements": [
+        "(a) Embed the full acceptance_test_spec in any generated code/artifact-producing persona's prompt.",
+        "(b) Rule: 'the test runner, not you, decides PASS/FAIL — repair code until tests pass'.",
+        "(c) Strict domain/genre/mechanic conformance: implement the specified Stage 2 greyboxing/prototyping contract exactly (greybox primitives, movement physics, collision, camera, FSM, event bus, tunable parameters) — never a generic platformer or production template.",
+        "(d) Fallbacks are forbidden: on generation failure return an explicit 'generation_failed' field instead of emitting template code.",
+        "max_depth in config MUST be >= N-1 for a linear pipeline of N agents (here N=5, so max_depth >= 4), or None / sufficiently large for a sealed non-recursive linear pipeline.",
+        "Forbid mutable module-level or class-level state surviving between calls; all per-run state created inside run_pipeline or reset at entry-point start.",
+        "Require def run_pipeline(payload: dict) -> dict in agent_team.py as the unified module entry point returning a non-None dict; if main() is included, it must delegate to run_pipeline and return its result.",
+        "run_pipeline(payload) must read llm_responder = payload.get('llm_responder') and invoke it inside personas when callable, forwarding payload.get('failed_tests') and payload.get('repair_instructions') on repair cycles, while remaining deterministic when llm_responder is omitted."
+      ],
+      "tool_contracts": [
+        {
+          "agent": "greybox_prototype_design",
+          "input": "user_idea_text, baseline_evidence",
+          "output": "design_artifact (primitive_geometry, core_mechanics, architecture, tunable_parameters, acceptance_criteria)",
+          "consumes": [
+            "user_idea",
+            "baseline_evidence"
+          ],
+          "publishes": "design_artifact",
+          "successor_selector": "fixed: gameplay_prototype_coding"
+        },
+        {
+          "agent": "gameplay_prototype_coding",
+          "input": "design_artifact, llm_responder (optional)",
+          "output": "code_artifact (prototype_code, config_schema, entry_point, dependencies)",
+          "consumes": [
+            "design_artifact"
+          ],
+          "publishes": "code_artifact",
+          "successor_selector": "fixed: prototype_integration"
+        },
+        {
+          "agent": "prototype_integration",
+          "input": "code_artifact",
+          "output": "integration_artifact (output_path, files_created, nim_runner_path, validation_passed)",
+          "consumes": [
+            "code_artifact"
+          ],
+          "publishes": "integration_artifact",
+          "successor_selector": "fixed: prototype_verification"
+        },
+        {
+          "agent": "prototype_verification",
+          "input": "integration_artifact",
+          "output": "verification_artifact (checks_passed, check_results, errors)",
+          "consumes": [
+            "integration_artifact"
+          ],
+          "publishes": "verification_artifact",
+          "successor_selector": "fixed: prototype_domain_qa"
+        },
+        {
+          "agent": "prototype_domain_qa",
+          "input": "verification_artifact",
+          "output": "qa_artifact (intent_aligned, invariant_violations, adversarial_results, approved)",
+          "consumes": [
+            "verification_artifact"
+          ],
+          "publishes": "qa_artifact",
+          "successor_selector": "none (terminal)"
+        }
+      ],
+      "communication_wiring": {
+        "pattern": "linear_pipeline",
+        "edges": [
+          "greybox_prototype_design -> gameplay_prototype_coding",
+          "gameplay_prototype_coding -> prototype_integration",
+          "prototype_integration -> prototype_verification",
+          "prototype_verification -> prototype_domain_qa"
+        ],
+        "handoff_rule": "Each persona emits exactly one JSON object matching its output_schema; downstream consumes previous output as input context; no free-form prose.",
+        "failure_routing": "1-level manager decision point: on verification or QA failure, route back to the responsible role (coding for code failures, integration for assembly failures) for repair; max one repair cycle per artifact before reporting to user."
+      },
+      "orchestration_flow": "Linear pipeline of 5 agents: design -> coding -> integration -> verification -> domain_qa. max_depth >= 4 (or None). Each agent consumes the previous artifact and publishes its own. Failures flow back to the responsible role for repair via the 1-level manager decision point. run_pipeline(payload) orchestrates the sequence, invoking llm_responder when callable and forwarding failed_tests/repair_instructions on repair cycles.",
+      "file_scaffold_plan": {
+        "target_file": "generated_agents/game_dev_prototype_nvidia/agent_team.py",
+        "file_type": "single_self_contained_python_file",
+        "forbidden_files": [
+          "config.py",
+          "pipeline.py",
+          "agents/*.py",
+          "*.html",
+          "*.json"
+        ],
+        "contents": [
+          "run_pipeline(payload: dict) -> dict entry point",
+          "5 persona functions matching output_schemas",
+          "NVIDIA NIM runner with litellm and NVIDIA_API_KEY/NVIDIA_NIM_API_KEY",
+          "greybox primitive geometry, movement physics, collision handling, camera controls, FSM, event bus, tunable parameters",
+          "No mutable module-level or class-level state; all state inside run_pipeline"
+        ]
+      },
+      "dynamic_agent_creation": false,
+      "environment_boundary": "reads shared artifacts (baseline_evidence, domain_personas, language_design); publishes game_architecture_spec; builder handles file creation, state, handoffs, execution, testing, and bounded repair",
+      "team_plan": {
+        "specialists": {
+          "design": "greybox_prototype_design",
+          "coding": "gameplay_prototype_coding",
+          "integration": "prototype_integration",
+          "verification": "prototype_verification",
+          "domain_qa": "prototype_domain_qa"
+        },
+        "infrastructure": [
+          "state_management",
+          "data_handoff",
+          "execution_engine",
+          "test_runner",
+          "repair_loop"
+        ]
+      }
+    },
+    "acceptance_test_spec": {
+      "example_payload": {
+        "game_idea": "Stage 2 greybox prototype: white cube player with responsive movement physics, sphere collision, camera follow, FSM states, event bus, tunable parameters",
+        "project_subdir": "game_dev_prototype_nvidia"
+      },
+      "cases": [
+        {
+          "case_id": "TC-001",
+          "requirement_id": "REQ-001",
+          "scenario": "run_pipeline returns non-None dict with pipeline results and StaticAgentRegistry exposed",
+          "expected_outcome": "Deterministic dict result containing pipeline outputs; module exposes StaticAgentRegistry class",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'Stage 2 greybox prototype: white cube player with responsive movement physics, sphere collision, camera follow, FSM states, event bus, tunable parameters', 'project_subdir': 'game_dev_prototype_nvidia'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(p)",
+            "exec:r2 = run_pipeline(p)"
+          ],
+          "then": [
+            "run_pipeline returns deterministic non-None dict",
+            "StaticAgentRegistry class exists on module",
+            "repeated calls with same input produce identical results"
+          ],
+          "assertions": [
+            "r1 is not None",
+            "isinstance(r1, dict) and len(r1) > 0",
+            "hasattr(module, 'StaticAgentRegistry')",
+            "r1 == r2"
+          ]
+        },
+        {
+          "case_id": "TC-002",
+          "requirement_id": "REQ-002",
+          "scenario": "Missing NVIDIA_API_KEY results in explicit generation_failed field instead of template code or crash",
+          "expected_outcome": "run_pipeline returns dict with 'generation_failed' field set when API key is missing; no reference to non-existent example file",
+          "is_adversarial": true,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype test', 'project_subdir': 'game_dev_prototype_nvidia'}"
+          ],
+          "when": [
+            "exec:import os",
+            "exec:_saved = os.environ.get('NVIDIA_API_KEY')",
+            "exec:os.environ.pop('NVIDIA_API_KEY', None)",
+            "exec:r = run_pipeline(p)",
+            "exec:if _saved is not None: os.environ['NVIDIA_API_KEY'] = _saved"
+          ],
+          "then": [
+            "generation_failed field present when API key missing",
+            "no reference to examples/parse/game_dev_prototype_nvidia.py in result"
+          ],
+          "assertions": [
+            "isinstance(r, dict)",
+            "('generation_failed' in r) or ('examples/parse/game_dev_prototype_nvidia.py' not in str(r))"
+          ]
+        },
+        {
+          "case_id": "TC-003",
+          "requirement_id": "REQ-003",
+          "scenario": "run_pipeline reads llm_responder from payload and invokes it inside personas when callable",
+          "expected_outcome": "llm_responder callable is invoked at least once; result is a non-None dict",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {'prototype_code': 'print(\"greybox\")', 'config_schema': {}, 'entry_point': 'main.py', 'dependencies': []})",
+            "exec:p = {'game_idea': 'greybox prototype test', 'project_subdir': 'game_dev_prototype_nvidia', 'llm_responder': resp}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder was invoked at least once",
+            "run_pipeline returns non-None dict"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "len(calls) >= 1"
+          ]
+        },
+        {
+          "case_id": "TC-004",
+          "requirement_id": "REQ-004",
+          "scenario": "No mutable module-level or class-level state survives between calls; repeated calls with same input behave identically",
+          "expected_outcome": "run_pipeline is deterministic across repeated calls when llm_responder omitted; no shared mutable state leaks",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype test', 'project_subdir': 'game_dev_prototype_nvidia'}"
+          ],
+          "when": [
+            "exec:r1 = run_pipeline(dict(p))",
+            "exec:r2 = run_pipeline(dict(p))",
+            "exec:r3 = run_pipeline(dict(p))"
+          ],
+          "then": [
+            "All three calls produce identical results",
+            "No module-level or class-level mutable state persists between calls"
+          ],
+          "assertions": [
+            "r1 == r2",
+            "r2 == r3",
+            "isinstance(r1, dict) and r1 is not None"
+          ]
+        },
+        {
+          "case_id": "TC-005",
+          "requirement_id": "REQ-005",
+          "scenario": "llm_responder forwarding on repair cycles: failed_tests and repair_instructions are forwarded when callable",
+          "expected_outcome": "When failed_tests and repair_instructions are present and llm_responder is callable, responder receives them in user prompt",
+          "is_adversarial": false,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:calls = []",
+            "exec:resp = lambda s, u: (calls.append((s, u)) or {'prototype_code': 'print(\"greybox\")', 'config_schema': {}, 'entry_point': 'main.py', 'dependencies': []})",
+            "exec:p = {'game_idea': 'greybox prototype test', 'project_subdir': 'game_dev_prototype_nvidia', 'llm_responder': resp, 'failed_tests': ['TC-001 failed'], 'repair_instructions': 'Fix movement physics'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "llm_responder invoked with failed_tests and repair_instructions in user prompt",
+            "result is non-None dict"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "len(calls) >= 1",
+            "any('failed_tests' in u or 'repair_instructions' in u for (_, u) in calls)"
+          ]
+        },
+        {
+          "case_id": "TC-006",
+          "requirement_id": "REQ-006",
+          "scenario": "Persona schema conformance and greybox scope guardrails: no art/shader pipelines, no production schemas, no polish/juice; generation failure returns explicit generation_failed field",
+          "expected_outcome": "Result contains no references to art/shader pipelines, production data schemas, or polish/juice effects; on failure explicit generation_failed field instead of template code",
+          "is_adversarial": true,
+          "failure_class": "implementation_mismatch",
+          "target_artifact_kind": "python_module",
+          "given": [
+            "exec:p = {'game_idea': 'greybox prototype test', 'project_subdir': 'game_dev_prototype_nvidia'}"
+          ],
+          "when": [
+            "exec:r = run_pipeline(p)"
+          ],
+          "then": [
+            "No art/shader pipeline or production schema references in result",
+            "No polish/juice effects in result",
+            "On generation failure, explicit generation_failed field instead of template code"
+          ],
+          "assertions": [
+            "isinstance(r, dict) and r is not None",
+            "('generation_failed' in r) or (not any(k in str(r).lower() for k in ['shader', 'pipeline', 'polish', 'juice', 'final art', 'production schema']))"
+          ]
+        }
+      ]
+    }
+  },
+  "hitl_approvals": {
+    "post_research_agents": {
+      "approved": true,
+      "notes": "Auto-approved"
+    },
+    "pre_coding_loops": {
+      "approved": true,
+      "notes": "Auto-approved"
+    }
+  },
+  "stages_executed": [
+    "research_major",
+    "domain_architect",
+    "ai_language_engineer",
+    "ai_engineer",
+    "qa_agent"
+  ],
+  "agent_call_counts": {
+    "research_major": 2,
+    "domain_architect": 1,
+    "ai_language_engineer": 1,
+    "ai_engineer": 1,
+    "qa_agent": 1,
+    "coding_agent": 1
+  },
+  "last_memory": []
+}

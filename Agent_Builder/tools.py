@@ -15,6 +15,10 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .capability_discovery import build_team_plan, file_scaffold, specialist_map
+from .requirement_analysis import validate_requirements
+from .team_generator import module_contract_cases, read_specialists, render_team, write_team
+
 from .core import (
     DEFAULT_TIMEOUT_SECONDS,
     MAX_ITERATIONS_CEILING,
@@ -307,7 +311,7 @@ def _validate_published_artifact(
     payload: Any,
     shared_state: Dict[str, Any],
 ) -> Dict[str, Any]:
-    """Enforce structural, single-file, and REQ-* traceability rules on published artifacts."""
+    """Enforce architecture, delivery and REQ-* traceability rules on published artifacts."""
     if not isinstance(payload, dict) or not payload:
         raise ValueError(
             f"Artifact '{artifact_key}' must be a non-empty JSON object (got {type(payload).__name__})."
@@ -317,12 +321,18 @@ def _validate_published_artifact(
     if set(payload.keys()) == {artifact_key} and isinstance(payload[artifact_key], dict) and payload[artifact_key]:
         payload = dict(payload[artifact_key])
 
-    if artifact_key == "domain_personas":
+    artifacts = shared_state.get("artifacts") or {}
+    if artifact_key == "baseline_evidence":
+        validate_requirements(payload)
+    elif artifact_key == "domain_personas":
         personas = payload.get("recommended_personas") or payload.get("personas")
         if not isinstance(personas, list) or not personas:
             raise ValueError(
                 "Artifact 'domain_personas' must include a non-empty 'recommended_personas' list."
             )
+
+        if (artifacts.get("baseline_evidence") or {}).get("requirement_analysis"):
+            specialist_map(personas, shared_state.get("required_roles", ()))
 
     elif artifact_key == "game_architecture_spec":
         if bool(payload.get("dynamic_agent_creation", False)):
@@ -340,12 +350,18 @@ def _validate_published_artifact(
                     "never include the meta-builder 'coding_agent'."
                 )
 
+        discovery = artifacts.get("domain_personas") or {}
+        if (artifacts.get("baseline_evidence") or {}).get("requirement_analysis"):
+            plan = build_team_plan(discovery, agents, shared_state.get("required_roles", ()))
+            plan["profile"] = shared_state.get("builder_profile", "general")
+            payload = {**payload, "team_plan": plan, "file_scaffold_plan": file_scaffold(plan)}
+
         # Enforce explicit REQ-* list whenever full design pipeline ran (language_design has personas)
         # or whenever full spec sections are present.
         lang_design = (shared_state.get("artifacts") or {}).get("language_design")
         requires_full_spec = (
             (isinstance(lang_design, dict) and bool(lang_design.get("personas")))
-            or any(k in payload for k in ("file_scaffold_plan", "tool_contracts", "coding_prompt_requirements"))
+            or any(k in payload for k in ("team_plan", "file_scaffold_plan", "tool_contracts", "coding_prompt_requirements"))
         )
         if requires_full_spec:
             req_ids = _extract_declared_requirement_ids(payload)
@@ -356,7 +372,7 @@ def _validate_published_artifact(
                 )
 
         scaffold = payload.get("file_scaffold_plan")
-        if scaffold is not None:
+        if scaffold is not None and not payload.get("team_plan"):
             scaffold_text = json.dumps(scaffold, ensure_ascii=False).lower()
             if "agent_team.py" not in scaffold_text:
                 raise ValueError(
@@ -452,6 +468,12 @@ def _validate_published_artifact(
                     normalized_assertions.append(a_item)
                 case["assertions"] = normalized_assertions
             normalized_cases.append(case)
+        if isinstance(arch_spec, dict) and arch_spec.get("team_plan"):
+            missing = declared_reqs - {case.get("requirement_id") for case in normalized_cases}
+            if missing:
+                raise ValueError(f"Missing acceptance cases for requirements: {sorted(missing)}")
+            if not isinstance(payload.get("example_payload"), dict):
+                raise ValueError("Include a valid example_payload object for end-to-end execution.")
         payload = {**payload, "cases": normalized_cases}
 
     return payload
@@ -483,6 +505,9 @@ def publish_shared_artifact(
             raise ValueError("Successfully write agent_team.py before publishing generated_files.")
         # Use the tool's verified path even when the model repeats an outdated path in its summary.
         normalized_payload = {**normalized_payload, "files": [written]}
+        if action_context.get("team_files"):
+            normalized_payload["package_files"] = action_context.get("team_files")
+            _shared_state.pop("coding_progress", None)
         normalized_payload.pop("file_path", None)
         normalized_payload.pop("path", None)
 
@@ -801,6 +826,21 @@ def validate_generated_py_source(
                 else:
                     seen_keys.add(typed_key)
 
+    if isinstance(arch_spec, dict) and arch_spec.get("team_plan"):
+        # The entry point and registry are owned by Builder. Validate model code separately.
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
+        expected = set(arch_spec["team_plan"]["specialists"].values())
+        if len(functions) != len(expected) or {fn.name for fn in functions} != expected:
+            errors.append(f"Provide exactly these independent functions: {sorted(expected)}")
+        for fn in functions:
+            args = fn.args
+            if (len(args.args) + len(args.posonlyargs) != 1 or args.kwonlyargs or args.vararg
+                    or args.kwarg or args.defaults or fn.decorator_list):
+                errors.append(f"{fn.name} must accept exactly one context argument.")
+        if "llm_responder" not in content:
+            errors.append("Producers must invoke ctx.get('llm_responder') when provided.")
+        return errors
+
     classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
     if not any(cls.name == "StaticAgentRegistry" for cls in classes):
         errors.append("missing required class 'StaticAgentRegistry'")
@@ -886,9 +926,10 @@ def write_generated_py_file(
     """Write a target agent .py file into `generated_agents/` for future refinement.
 
     Forbidden from modifying `Agent_Builder/`, `tests/acceptance/`, or building/running the final product.
-    Validates syntax, duplicate dict keys, StaticAgentRegistry, run_pipeline, persona alignment, and llm_responder wiring.
+    For a team_plan submit specialist functions together. Builder creates the package and registry.
     """
     action_context.properties.pop("written_agent_team", None)
+    action_context.properties.pop("team_files", None)
     scopes = getattr(getattr(action_agent, "environment", None), "allowed_scopes", None)
     target = _resolve_generated_py_path(
         relative_path=relative_path,
@@ -901,7 +942,7 @@ def write_generated_py_file(
             "written": False,
             "path": str(target),
             "errors": [
-                f"coding_agent must write ONLY a single self-contained 'agent_team.py' file (got '{target.name}')."
+                f"Submit specialist source via the 'agent_team.py' entry point (got '{target.name}')."
             ],
         }
     shared_state = action_context.get("shared_state") or {}
@@ -913,13 +954,24 @@ def write_generated_py_file(
             arch_spec = None
     errors = validate_generated_py_source(content, arch_spec=arch_spec if isinstance(arch_spec, dict) else None)
     if errors:
-        return {
-            "written": False,
-            "path": str(target),
-            "errors": errors,
-        }
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8")
+        return {"written": False, "path": str(target), "errors": errors}
+
+    if isinstance(arch_spec, dict) and arch_spec.get("team_plan"):
+        try:
+            root = (Path(_workspace_root) / _generated_output_dir).resolve()
+            project = shared_state.get("builder_project")
+            if target.parent.parent != root or (project and target.parent != root / project):
+                raise ValueError(f"Expected {project or '<project>'}/agent_team.py in the output directory.")
+            spec = shared_state["artifacts"]["acceptance_test_spec"]
+            probes = module_contract_cases(arch_spec, spec.get("example_payload"))
+            files = render_team(content, arch_spec, spec, probes)
+            write_team(target.parent, files)
+            action_context.properties["team_files"] = sorted(files)
+        except (ValueError, KeyError, OSError, SyntaxError) as exc:
+            return {"written": False, "path": str(target), "errors": [str(exc)]}
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
     base = Path(_workspace_root).resolve()
     root = Path(_generated_output_dir)
     action_context.properties["written_agent_team"] = target.relative_to(root.resolve() if root.is_absolute() else base).as_posix()
@@ -948,6 +1000,10 @@ def read_generated_py_file(
     )
     if not target.is_file():
         return f"Error: File '{relative_path}' not found in '{_generated_output_dir}'."
+    state = action_context.get("shared_state") or {}
+    arch = state.get("artifacts", {}).get("game_architecture_spec")
+    if target.name == "agent_team.py" and isinstance(arch, dict) and arch.get("team_plan"):
+        return read_specialists(target.parent, arch["team_plan"])
     return target.read_text(encoding="utf-8", errors="replace")
 
 

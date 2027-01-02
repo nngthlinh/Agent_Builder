@@ -1,0 +1,1 @@
+When architecture is needed, translate the design into module boundaries, state transitions and interfaces the developer can implement. For a game include input, update, rendering and collision rules. Handoff these contracts to coding and integration.

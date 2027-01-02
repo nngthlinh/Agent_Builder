@@ -1,0 +1,156 @@
+{
+  "example_payload": {
+    "game_idea": "A simple Pong clone with paddle, ball, and scoring",
+    "acceptance_test_spec": {
+      "checks": [
+        "canvas_exists",
+        "paddle_moves",
+        "ball_bounces",
+        "score_increments"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "case_id": "TC-001",
+      "requirement_id": "REQ-001",
+      "scenario": "Valid game_idea produces self-contained HTML5 Canvas game document with public result keys",
+      "expected_outcome": "run_pipeline returns non-None dict with playable_html, design, architecture, art keys",
+      "is_adversarial": false,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring'}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "then": [
+        "public result includes playable_html, design, architecture, art"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and len(r) > 0",
+        "'playable_html' in r and isinstance(r['playable_html'], str) and len(r['playable_html']) > 0",
+        "'design' in r and isinstance(r['design'], dict)",
+        "'architecture' in r and isinstance(r['architecture'], dict)",
+        "'art' in r and isinstance(r['art'], dict)"
+      ]
+    },
+    {
+      "case_id": "TC-002",
+      "requirement_id": "REQ-002",
+      "scenario": "Missing game_idea is rejected as a failure case",
+      "expected_outcome": "run_pipeline returns dict with generation_failed truthy",
+      "is_adversarial": true,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "then": [
+        "missing game_idea triggers generation_failed"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and len(r) > 0",
+        "('generation_failed' in r and r['generation_failed']) or ('error' in r and isinstance(r['error'], str) and len(r['error']) > 0)"
+      ]
+    },
+    {
+      "case_id": "TC-003",
+      "requirement_id": "REQ-003",
+      "scenario": "run_pipeline is deterministic with identical input and exposes StaticAgentRegistry",
+      "expected_outcome": "identical payloads yield identical results; StaticAgentRegistry exists in module namespace",
+      "is_adversarial": false,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring'}"
+      ],
+      "when": [
+        "exec:r1 = run_pipeline(p)",
+        "exec:r2 = run_pipeline(p)"
+      ],
+      "then": [
+        "deterministic repeatability and StaticAgentRegistry present"
+      ],
+      "assertions": [
+        "isinstance(r1, dict) and len(r1) > 0",
+        "r1 == r2",
+        "hasattr(module, 'StaticAgentRegistry')"
+      ]
+    },
+    {
+      "case_id": "TC-004",
+      "requirement_id": "REQ-004",
+      "scenario": "llm_responder callable is forwarded and invoked inside personas",
+      "expected_outcome": "run_pipeline accepts llm_responder and calls it at least once",
+      "is_adversarial": false,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:calls = []",
+        "exec:resp = lambda s, u: (calls.append((s, u)) or {'ok': True})",
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'llm_responder': resp}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "then": [
+        "llm_responder forwarded and invoked"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and len(r) > 0",
+        "len(calls) >= 1"
+      ]
+    },
+    {
+      "case_id": "TC-005",
+      "requirement_id": "REQ-005",
+      "scenario": "Verification and domain_qa return nonempty checks mappings with boolean values",
+      "expected_outcome": "result includes verification.checks and domain_qa.checks as nonempty flat boolean mappings",
+      "is_adversarial": false,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "then": [
+        "verification and domain_qa checks are nonempty boolean mappings"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and len(r) > 0",
+        "('verification' in r and isinstance(r['verification'], dict) and isinstance(r['verification'].get('checks'), dict) and len(r['verification']['checks']) > 0 and all(isinstance(v, bool) for v in r['verification']['checks'].values()))",
+        "('domain_qa' in r and isinstance(r['domain_qa'], dict) and isinstance(r['domain_qa'].get('checks'), dict) and len(r['domain_qa']['checks']) > 0 and all(isinstance(v, bool) for v in r['domain_qa']['checks'].values()))",
+        "('domain_qa' in r and isinstance(r['domain_qa'], dict) and 'evidence' in r['domain_qa'] and isinstance(r['domain_qa']['evidence'], dict))"
+      ]
+    },
+    {
+      "case_id": "TC-006",
+      "requirement_id": "REQ-006",
+      "scenario": "Generation failure returns explicit generation_failed field instead of template code",
+      "expected_outcome": "on failure, result contains generation_failed with a reason string",
+      "is_adversarial": true,
+      "failure_class": "implementation_mismatch",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': ''}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "then": [
+        "generation_failed field present with reason on invalid input"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and len(r) > 0",
+        "('generation_failed' in r and r['generation_failed'] is True and isinstance(r.get('failure_reason'), str) and len(r['failure_reason']) > 0) or ('error' in r and isinstance(r['error'], str) and len(r['error']) > 0)"
+      ]
+    }
+  ]
+}

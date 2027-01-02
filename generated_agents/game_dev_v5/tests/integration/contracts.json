@@ -1,0 +1,67 @@
+{
+  "cases": [
+    {
+      "id": "tdd.contract.return_dict",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "assertions": [
+        "isinstance(r, dict) and bool(r)"
+      ]
+    },
+    {
+      "id": "tdd.contract.repeatability",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}"
+      ],
+      "when": [
+        "exec:from copy import deepcopy",
+        "exec:first = deepcopy(run_pipeline(dict(p)))",
+        "exec:second = run_pipeline(dict(p))"
+      ],
+      "assertions": [
+        "first.get('execution_report', {}).get('status') == 'passed'",
+        "second.get('execution_report', {}).get('status') == 'passed'",
+        "first == second"
+      ]
+    },
+    {
+      "id": "tdd.contract.llm_responder_forwarded",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}",
+        "exec:calls = []",
+        "exec:p['llm_responder'] = lambda s, u: calls.append((s, u)) or {}"
+      ],
+      "when": [
+        "exec:r = run_pipeline(p)"
+      ],
+      "assertions": [
+        "isinstance(r, dict)",
+        "len(calls) >= 1"
+      ]
+    },
+    {
+      "id": "tdd.contract.integrated_game",
+      "target_artifact_kind": "python_module",
+      "given": [
+        "exec:p = {'game_idea': 'A simple Pong clone with paddle, ball, and scoring', 'acceptance_test_spec': {'checks': ['canvas_exists', 'paddle_moves', 'ball_bounces', 'score_increments']}}"
+      ],
+      "when": [
+        "exec:product = run_pipeline(p)"
+      ],
+      "assertions": [
+        "all(product.get(key) for key in ('design', 'architecture', 'art', 'playable_html'))",
+        "isinstance(product['playable_html'], str)",
+        "bool(product['execution_report']['quality']['quality_criteria'])",
+        "any(q['id'] == 'GAME-HTML-001' and q['status'] == 'passed' for q in product['execution_report']['quality']['results'])",
+        "'<canvas' in product['playable_html'].lower() and '<script' in product['playable_html'].lower()"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+When the product needs visual design, define rendering constraints, palette, composition and assets from the design and architecture. For a self-contained game, specify how the developer will draw the assets with the available renderer. Integration must check the visual contract.

@@ -1,0 +1,1 @@
+Independently compare the integrated output with user intent and domain invariants. Test an adversarial scenario that can fail even after technical verification passes. For games consider actual mechanics, state transitions and invalid actions. Return a nonempty mapping of check names to booleans backed by evidence.

@@ -1,0 +1,9 @@
+{
+  "design": "Define domain rules, constraints, and acceptance criteria from game_idea and acceptance_test_spec; preserve supplied design artifacts such as stage1_gdd and explicit test specifications.",
+  "architecture": "Translate design into module boundaries, state transitions, and interfaces including input, update, rendering, and collision rules; handoff contracts to coding and integration.",
+  "art": "Define rendering constraints, palette, composition, and assets from design and architecture; specify how the developer draws assets with the available Canvas renderer; integration must check the visual contract.",
+  "coding": "Produce playable gameplay from the design handoff; on repair use previous_candidate, failed_tests, and repair_instructions; forward acceptance_test_spec to the model; return generation_failed with a reason if production fails.",
+  "integration": "Assemble the coding handoff using the approved design; validate required fields and connect dependencies; return the actual deliverable in the public output schema including playable_html, design, architecture, and art; preserve failures and reject missing dependencies.",
+  "verification": "Evaluate the integrated result with deterministic executable checks; inspect the artifact itself including edge cases; return a nonempty flat mapping of check names to booleans; never infer behavioral success from syntax or successful startup alone.",
+  "domain_qa": "Independently compare the integrated output with user intent and domain invariants; test an adversarial scenario that can fail even after technical verification passes; return a nonempty mapping of check names to booleans backed by evidence."
+}

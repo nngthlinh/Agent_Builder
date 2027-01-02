@@ -256,11 +256,13 @@ def make_litellm_responder(
                     f"[{agent_name}] {model} finish_reason={finish_reason!r} "
                     f"max_tokens={kwargs.get('max_tokens', 'default')} "
                     f"completion_tokens={getattr(usage, 'completion_tokens', None)} "
-                    f"tool_calls={len(tool_calls or [])}",
+                    f"tool_calls={len(tool_calls or [])} "
+                    f"names={[getattr(getattr(c, 'function', None), 'name', '?') for c in tool_calls or []]} "
+                    f"elapsed={time.monotonic() - t0:.1f}s",
                     flush=True,
                 )
             if is_nemotron_super and finish_reason == "length" and not tool_calls:
-                raise _CodingOutputLimit("Output token limit reached before a tool call (finish_reason='length')")
+                raise _CodingOutputLimit("Output token limit reached (finish_reason='length')")
             if not tool_calls and not str(getattr(message, "content", None) or "").strip():
                 raise RuntimeError(f"Empty completion response (finish_reason={finish_reason!r})")
         except Exception as exc:

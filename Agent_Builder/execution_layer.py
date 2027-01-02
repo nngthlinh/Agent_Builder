@@ -60,6 +60,43 @@ def _as_list(val):
     return list(val)
 
 
+def _pipeline_evidence(expression, namespace):
+    # Report the rejected product referenced by this assertion. Ignore unrelated negative probes.
+    try:
+        tree = ast.parse(expression, mode="eval")
+        referenced = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    except SyntaxError:
+        return {}
+    # A callback counter can fail before the pipeline ever reaches the callback.
+    # Attribute it only when the case has a single unambiguous pipeline result.
+    if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "len"
+           and len(n.args) == 1 and isinstance(n.args[0], ast.Name)
+           and isinstance(namespace.get(n.args[0].id), list) and not namespace[n.args[0].id]
+           for n in ast.walk(tree)):
+        candidates = [key for key, value in namespace.items()
+                      if isinstance(value, dict) and isinstance(value.get("execution_report"), dict)]
+        if len(candidates) == 1:
+            referenced.add(candidates[0])
+    results = {}
+    for name in sorted(referenced):
+        value = namespace.get(name)
+        if not isinstance(value, dict):
+            continue
+        report = value.get("execution_report")
+        if not isinstance(report, dict) or report.get("status") != "failed":
+            continue
+        failures = report.get("failed") or []
+        results[name] = {
+            "reason": str(value.get("failure_reason", ""))[:500],
+            "failures": [
+                {"id": str(item.get("id", "")), "actual": str(item.get("actual", ""))[:500],
+                 **({"detail": str(item["detail"])[:300]} if item.get("detail") else {})}
+                for item in failures[:10] if isinstance(item, dict)
+            ],
+        }
+    return {"pipeline_failures": results} if results else {}
+
+
 spec = importlib.util.spec_from_file_location("target_artifact_mod", str(mod_path))
 if spec is None or spec.loader is None:
     print(json.dumps({
@@ -181,7 +218,7 @@ for case in cases:
                     "scenario": scenario,
                     "expected": expected,
                     "actual": actual,
-                    "evidence": {"failed_assertion": desc, "expression": expr},
+                    "evidence": {"failed_assertion": desc, "expression": expr, **_pipeline_evidence(expr, ns)},
                 })
                 case_failed = True
                 break
@@ -193,7 +230,7 @@ for case in cases:
                         "scenario": scenario,
                         "expected": expected,
                         "actual": f"{type(exec_exc).__name__}: {exec_exc}",
-                        "evidence": {"failed_assertion": desc, "expression": expr},
+                        "evidence": {"failed_assertion": desc, "expression": expr, **_pipeline_evidence(expr, ns)},
                     })
                     case_failed = True
                     break
@@ -215,7 +252,7 @@ for case in cases:
                 "scenario": scenario,
                 "expected": expected,
                 "actual": actual,
-                "evidence": {"phase": _failure_phase(exc, "assertions"), "failed_assertion": desc, "expression": expr},
+                "evidence": {"phase": _failure_phase(exc, "assertions"), "failed_assertion": desc, "expression": expr, **_pipeline_evidence(expr, ns)},
             })
             case_failed = True
             break
@@ -233,7 +270,7 @@ for case in cases:
                 "scenario": scenario,
                 "expected": expected,
                 "actual": actual,
-                "evidence": {"failed_assertion": desc, "expression": expr},
+                "evidence": {"failed_assertion": desc, "expression": expr, **_pipeline_evidence(expr, ns)},
             })
             case_failed = True
             break
@@ -595,13 +632,21 @@ def run_acceptance_tests(
         )
 
     if html_cases:
-        html_res = _run_html5_canvas_cases(
-            resolved_artifacts.get("html5_canvas"),
-            html_cases,
-            timeout_seconds=timeout_seconds,
-        )
-        passed.extend(html_res.get("passed") or [])
-        failed.extend(html_res.get("failed") or [])
+        try:
+            html_res = _run_html5_canvas_cases(
+                resolved_artifacts.get("html5_canvas"), html_cases, timeout_seconds=timeout_seconds,
+            )
+        except (subprocess.TimeoutExpired, ValueError, RuntimeError, OSError) as exc:
+            failed.append({
+                "id": "execution_layer.html_runner_error",
+                "scenario": "Execute HTML5 acceptance suite",
+                "expected": f"JSON report within {timeout_seconds}s",
+                "actual": f"Timeout after {timeout_seconds}s" if isinstance(exc, subprocess.TimeoutExpired) else str(exc),
+                "evidence": {},
+            })
+        else:
+            passed.extend(html_res.get("passed") or [])
+            failed.extend(html_res.get("failed") or [])
 
     if py_cases:
         try:
@@ -622,9 +667,14 @@ def run_acceptance_tests(
             passed.extend(py_res.get("passed") or [])
             failed.extend(py_res.get("failed") or [])
 
+    if not failed and len(passed) != len(cases):
+        failed.append({
+            "id": "execution_layer.incomplete_suite", "scenario": "Verify every case ran",
+            "expected": len(cases), "actual": len(passed), "evidence": {},
+        })
     return {
         "verdict_source": "test_runner",
-        "status": "passed" if (not failed and len(passed) > 0) else "failed",
+        "status": "failed" if failed else "passed",
         "passed": passed,
         "failed": failed,
         "tests_hash": current_hash,

@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "principles": [
+    {
+      "id": "canvas_delivery",
+      "principle": "A playable Canvas game needs a drawing surface and a working update loop.",
+      "avoid": "A screenshot, placeholder canvas or external script in place of a playable document.",
+      "criteria": [
+        {
+          "id": "GAME-HTML-001",
+          "roles": [
+            "architecture",
+            "coding",
+            "integration",
+            "verification"
+          ],
+          "requirement": "Supply a canvas and nonempty inline classic script in playable_html.",
+          "verification": "html_structure",
+          "severity": "required"
+        }
+      ]
+    },
+    {
+      "id": "bounded_play_area",
+      "match_any": [
+        "snake",
+        "ran san moi",
+        "rắn săn mồi",
+        "bounded play area",
+        "solid walls",
+        "wall collision",
+        "lethal walls",
+        "chạm tường",
+        "đụng tường",
+        "biên gây thua",
+        "pong",
+        "breakout"
+      ],
+      "exclude_any": [
+        "wrap around",
+        "wraparound",
+        "wraps around",
+        "toroidal",
+        "no walls",
+        "infinite grid",
+        "xuyên tường",
+        "không có tường"
+      ],
+      "principle": "A player should see the limits of a bounded play area before a collision.",
+      "avoid": "An invisible wall where the canvas blends into the surrounding page.",
+      "criteria": [
+        {
+          "id": "UX-SPATIAL-001",
+          "roles": [
+            "design",
+            "art",
+            "coding",
+            "verification",
+            "domain_qa"
+          ],
+          "requirement": "Keep the full playfield boundary visible. On the playfield canvas itself use inline style with background-color and a solid border or outline of at least 2px in contrasting hex colors (3:1 or higher), e.g. style=\"background-color:#101820;border:3px solid #65e9ff\". Keep the drawn background consistent with that color.",
+          "verification": "canvas_edge_style",
+          "severity": "required"
+        },
+        {
+          "id": "UX-SPATIAL-002",
+          "roles": [
+            "art",
+            "verification",
+            "domain_qa"
+          ],
+          "requirement": "Inspect the rendered board before play and during movement at desktop and small viewport sizes. All four edges must align with the playable area and remain visible without overlap.",
+          "verification": "manual",
+          "severity": "review"
+        }
+      ]
+    },
+    {
+      "id": "snake_feedback",
+      "match_any": [
+        "snake",
+        "ran san moi",
+        "rắn săn mồi"
+      ],
+      "principle": "Players need to recognize the moving head and understand why a run ends.",
+      "avoid": "Identical body segments and a generic game-over screen with no cause.",
+      "criteria": [
+        {
+          "id": "UX-FEEDBACK-001",
+          "roles": [
+            "design",
+            "art",
+            "coding",
+            "domain_qa"
+          ],
+          "requirement": "Distinguish the head from the body. Explain the actual collision cause and show the restart control on game over. Review these states in play.",
+          "verification": "manual",
+          "severity": "review"
+        }
+      ]
+    }
+  ]
+}
